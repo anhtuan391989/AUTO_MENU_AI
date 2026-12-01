@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const DEFAULT_SERVER_URL = 'https://menu-license-server.matuotluuly.workers.dev';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // cùng bảng ký tự với server
 const GRACE_MS = 72 * 3600 * 1000;      // mất mạng vẫn dùng tối đa 72 giờ kể từ lần kiểm tra thành công cuối
-const RECHECK_MS = 6 * 3600 * 1000;     // kiểm tra lại với server mỗi 6 giờ
+const RECHECK_MS = 4 * 60 * 1000;       // LICENSE-REVOKE-01: kiểm tra lại với server mỗi ~5 phút (nhịp TICK_MS) — thu hồi key có hiệu lực trong vài phút, không phải đợi 6 giờ
 const TICK_MS = 5 * 60 * 1000;          // đánh giá cục bộ mỗi 5 phút khi app đang chạy
 const CLOCK_SKEW_MS = 10 * 60 * 1000;   // dung sai đồng hồ trước khi coi là bị lùi giờ
 const FETCH_TIMEOUT_MS = 8000;
@@ -269,7 +269,9 @@ function createLicenseManager(opts) {
         loadPublicKey();
         loadCache();
         const st = evaluate(now());
-        if (cache && !pubKeyProblem && (st.code === 'NEED_ONLINE' || (st.licensed && now() - cache.lastOkLocal > RECHECK_MS))) await refresh();
+        // LICENSE-REVOKE-01: MỖI LẦN mở app đều hỏi server ngay (trước đây chỉ hỏi khi đã quá 6 giờ) -> key bị thu hồi thì mở lại là bị khoá liền.
+        // Mất mạng: refresh() trả NETWORK sau tối đa ~8 giây, license vẫn dùng tiếp trong hạn 72 giờ (GRACE_MS) như cũ.
+        if (cache && !pubKeyProblem) await refresh();
         bumpMaxLocal(now());
         return getStatus();
     }
