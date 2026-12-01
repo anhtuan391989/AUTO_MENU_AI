@@ -167,7 +167,8 @@ function createLicenseManager(opts) {
         const p = verifySigned(cache.payload, cache.sig);
         if (!p) return out(false, 'TAMPERED', 'Dữ liệu license không hợp lệ. Hãy nhập lại key.');
         if (!machine || p.machine !== machine.replace(/-/g, '')) return out(false, 'MACHINE_MISMATCH', 'License này thuộc máy khác. 1 key chỉ dùng cho 1 máy.');
-        const info = { plan: p.plan, planLabel: PLAN_LABEL[p.plan] || String(p.plan), activatedAt: p.activatedAt || null, expiresAt: p.expiresAt, keyHint: cache.key.slice(-4), lastCheckAt: cache.lastOkLocal || null };
+        const info = { plan: p.plan, planLabel: PLAN_LABEL[p.plan] || String(p.plan), activatedAt: p.activatedAt || null, expiresAt: p.expiresAt, keyHint: cache.key.slice(-4), lastCheckAt: cache.lastOkLocal || null,
+            note: (typeof p.note === 'string') ? p.note : '' }; // LICENSE-NAME-01: tên khách (ô "Ghi chú" lúc tạo key) do server ký kèm; license cũ không có => ''
         if (t >= p.expiresAt) return out(false, 'EXPIRED', 'License đã hết hạn ngày ' + fmtDate(p.expiresAt) + '. Hãy nhập key mới.', info);
         if (t < (cache.maxLocal || 0) - CLOCK_SKEW_MS) return out(false, 'NEED_ONLINE', 'Đồng hồ máy bị lùi so với lần dùng trước. Cần kết nối mạng để xác minh lại license.', info);
         // LICENSE-02 — bắt lùi giờ ngay cả khi app đang TẮT lúc bị chỉnh (lần mở lại trông vẫn "sau" maxLocal cũ nên qua được dòng trên):

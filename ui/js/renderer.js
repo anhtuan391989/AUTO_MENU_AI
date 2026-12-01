@@ -4482,6 +4482,11 @@ function bridgeSemitoneDelta(fromKeyName, toKeyName) {
             ? planEn + ", " + st.daysLeft + " days left (expires " + fmtDate(st.expiresAt) + ")"
             : planVi + ", còn " + st.daysLeft + " ngày (hết hạn " + fmtDate(st.expiresAt) + ")";
     }
+    // LICENSE-NAME-01: tên khách = ô "Ghi chú" lúc tạo key trên server License (đã được server ký, nằm trong status.note).
+    // Làm sạch: bỏ xuống dòng/ký tự "|" (không phá dòng chạy), gộp khoảng trắng, tối đa 40 ký tự. Chỉ gán bằng textContent.
+    function cleanName(note) {
+        return String(note == null ? "" : note).replace(/[\r\n\t|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+    }
     function buildLine(valid, en) {
         return en
             ? "✨ Tech support: Khói Studio | Service Key validity: " + valid + " | Contact Zalo: 0349.644.194 ✨"
@@ -4494,8 +4499,10 @@ function bridgeSemitoneDelta(fromKeyName, toKeyName) {
             if (!el || !api || typeof api.licenseStatus !== "function") return;
             Promise.resolve(api.licenseStatus()).then((st) => {
                 const en = !!(window.I18N && window.I18N.lang === "en");
-                const v = validityText(st, en);
+                let v = validityText(st, en);
                 if (v === null) return;
+                const name = cleanName(st && st.note);
+                if (name) v = name + " - " + v; // ví dụ: "Admin - Vĩnh viễn" / "A - 1 năm, còn 365 ngày (hết hạn 11/11/2027)"
                 el.setAttribute("data-i18n-skip", ""); // tự dịch theo ngôn ngữ ở đây, không để bộ dịch chuỗi cố định đụng vào
                 const line = buildLine(v, en);
                 if (el.textContent === line) return;
