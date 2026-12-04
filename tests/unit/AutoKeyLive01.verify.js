@@ -1,117 +1,133 @@
 'use strict';
-// AUTOKEY-TEMP-01 — chế độ "Auto Key tạm thời": thuật toán AutoKey Live Studio chạy trong Menu, chọn bằng chuột phải nút AUTO DETECT.
-// Kiểm tra: (A) thuật toán JS khớp bản Python gốc (đáp án vàng); (B) logic chốt/cập nhật; (C) engine chạy trên AudioContext giả;
-//           (D) thẻ chuột phải chạy thật (DOM giả); (E) các điểm nối trong renderer.js; (F) KHÔNG sửa HTML / KeyEngine.
+// AUTOKEY-TEMP-01/02 — chế độ "Auto Key tạm thời": chọn bằng chuột phải nút AUTO DETECT.
+// AUTOKEY-TEMP-02 (03/12/2026): thuật toán JS cũ (mô phỏng AutoKey Live Studio) đã bị THAY HẲN bằng
+// core/fast_key_detector.py (Python) gọi qua kênh IPC riêng "key-analyze-autokey-temp".
+// Kiểm tra: (A) hằng số; (B) mã hoá WAV; (C) đọc nhãn Key; (D) luật chốt/cập nhật (thuần);
+//           (E) engine chạy trên AudioContext + electronAPI giả (bất đồng bộ);
+//           (F) thẻ chuột phải chạy thật (DOM giả); (G) các điểm nối trong renderer.js + KHÔNG sửa HTML/KeyEngine.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const rd = (f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf-8').replace(/\r\n/g, '\n');
 let pass = 0, fail = 0; const ok = (c, m, x) => { c ? pass++ : fail++; console.log((c ? '  PASS  ' : '  FAIL  ') + m + (!c && x !== undefined ? '  -> ' + x : '')); };
-const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const AK = require(path.join(__dirname, '../../ui/js/engines/autoKeyLiveEngine.js'));
 const C = AK._core, K = C.constants, SR = 48000;
-const GOLD = {
-  chunk1Full: [1883631.067455493, 297763.722192965, 57290.97694167007, 316.320319201475, 791684.543644604, 1859.1077072488938, 12.365851684355267, 832131.1362878073, 89.65530498288128, 29.374003206754875, 308.21855370612764, 98019.67907430332],
-  chunk1Bass: [368959.33929905755, 231143.60445528178, 0.0, 0.048645091327689696, 0.09906892058036132, 0.20969097472880008, 0.5160837795977548, 1.4694515452327033, 5.323300296652161, 27.896848345721125, 297.2499391851227, 31075.855982495123],
-  keys: ["C", "C", "C"],
-  conf: [0.9217744064, 0.8301931038, 0.99]
-};
+const tone = (sec) => { const n = Math.floor(SR * sec), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = 0.2 * Math.sin(2 * Math.PI * 440 * i / SR); return o; };
 
-// ---- tín hiệu tổng hợp (giống hệt bản Python tạo đáp án vàng) ----
-function chord(notes, dur) {
-    dur = dur || 1.5; const n = Math.floor(SR * dur), y = new Float64Array(n);
-    for (const m of notes) { const f = 440 * Math.pow(2, (m - 69) / 12); for (const [h, a] of [[1, 1], [2, 0.5], [3, 0.3]]) for (let i = 0; i < n; i++) y[i] += a * Math.sin(2 * Math.PI * f * h * (i / SR)); }
-    let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(y[i]));
-    const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = y[i] / mx * 0.3; return o;
-}
-const P = { C: [48, 60, 64, 67], G: [43, 55, 59, 62], F: [41, 53, 57, 60], Am: [45, 57, 60, 64] };
-
-console.log('A. Hằng số đúng như AutoKey Live Studio');
-ok(JSON.stringify(K.MAJOR_TEMPLATE) === JSON.stringify([6.5, 2.0, 3.5, 2.1, 4.6, 4.0, 2.4, 5.3, 2.3, 3.7, 2.2, 3.3]), 'mẫu Trưởng');
-ok(JSON.stringify(K.MINOR_TEMPLATE) === JSON.stringify([6.5, 2.6, 3.5, 5.4, 2.5, 3.6, 2.4, 5.2, 4.0, 2.7, 4.1, 3.2]), 'mẫu Thứ');
-ok(K.CHUNK_SECONDS === 1.5 && K.BLOCK_SECONDS === 0.05 && K.SILENCE_THRESHOLD === 0.001, 'đoạn 1.5 s, khối 50 ms, ngưỡng im lặng 0.001');
-ok(K.N_FFT === 8192 && K.HOP === 2048 && K.FREQ_MIN === 32 && K.FREQ_MAX === 2000 && K.BASS_MAX === 135 && K.DONE_CONFIDENCE === 0.85, 'FFT 8192 / bước 2048 / 32–2000 Hz / bass <= 135 Hz / DÒ XONG 0.85');
+console.log('A. Hằng số mới (AUTOKEY-TEMP-02)');
 ok(K.NOTE_NAMES.join(',') === 'C,C#,D,D#,E,F,F#,G,G#,A,A#,B', 'tên 12 nốt (dấu thăng)');
+ok(K.ENGINE_TAG === 'autokey-live', 'giữ NGUYÊN engine tag "autokey-live" (để renderer.js không cần sửa: chặn Key Server / DB_BYPASS_AUTO vẫn đúng)');
+ok(JSON.stringify(K.CHECKPOINTS_SEC) === JSON.stringify([8, 20, 45, 90]), 'mốc gọi Python: 8s / 20s / 45s / 90s kể từ init()');
+ok(K.DONE_AFTER_CHECKPOINTS === 2, 'từ mốc thứ 3 (chỉ số 2) trở đi hiển thị "DÒ XONG"');
 
-console.log('B. Thuật toán JS khớp đáp án vàng từ bản Python (sai số < 1e-6)');
+console.log('B. Mã hoá WAV 16-bit mono đúng chuẩn (tự giải mã lại để đối chiếu)');
 {
-    const f = C.extractChunkFeatures(chord(P.C), SR);
-    ok(f && f.full.length === 12 && f.bass.length === 12, 'trích đặc trưng 12 nốt (toàn phổ + bass)');
-    ok(f.full.every((v, i) => close(v, GOLD.chunk1Full[i], 1e-5)), 'năng lượng toàn phổ khớp Python', JSON.stringify(Array.from(f.full).slice(0, 3)));
-    ok(f.bass.every((v, i) => close(v, GOLD.chunk1Bass[i], 1e-5)), 'năng lượng bass khớp Python');
-    const cumF = new Float64Array(12), cumB = new Float64Array(12); let allOk = true, detail = '';
-    [P.C, P.G, P.F].forEach((p, i) => {
-        const x = C.extractChunkFeatures(chord(p), SR); for (let j = 0; j < 12; j++) { cumF[j] += x.full[j]; cumB[j] += x.bass[j]; }
-        const ev = C.evaluateCumulativeKey(cumF, cumB); const name = K.NOTE_NAMES[ev.rootIndex] + (ev.mode === 'Minor' ? 'm' : '');
-        if (name !== GOLD.keys[i] || !close(ev.confidence, GOLD.conf[i], 1e-5)) { allOk = false; detail += ` [${i}: ${name}/${ev.confidence} vs ${GOLD.keys[i]}/${GOLD.conf[i]}]`; }
-    });
-    ok(allOk, 'Key + % tin cậy cộng dồn 3 đoạn khớp Python', detail);
-    ok(C.extractChunkFeatures(new Float32Array(72000), SR) === null, 'đoạn im lặng (RMS < 0.001) -> bỏ');
-    ok(C.evaluateCumulativeKey(new Float64Array(12), new Float64Array(12)) === null, 'chưa có năng lượng -> chưa có Key');
-    ok(C.pearsonCorr([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24]) > 0.9999999 && C.pearsonCorr(new Array(12).fill(3), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) === 0, 'Pearson: tương quan hoàn hảo = 1, mẫu phẳng = 0');
-    const t0 = Date.now(); C.extractChunkFeatures(chord(P.C), SR); ok(Date.now() - t0 < 200, 'xử lý 1 đoạn 1.5 s đủ nhanh (' + (Date.now() - t0) + ' ms, < 200 ms)');
+    const samples = new Float32Array([0, 0.5, -0.5, 1, -1, 0.999969482421875]);
+    const buf = C.encodeWavMono16(samples, 44100);
+    const v = new DataView(buf);
+    const str = (o, n) => String.fromCharCode(...new Uint8Array(buf, o, n));
+    ok(str(0, 4) === 'RIFF' && str(8, 4) === 'WAVE' && str(12, 4) === 'fmt ' && str(36, 4) === 'data', 'khối RIFF/WAVE/fmt /data đúng vị trí');
+    ok(v.getUint32(24, true) === 44100, 'sample rate ghi đúng vào header (44100)');
+    ok(v.getUint16(22, true) === 1 && v.getUint16(34, true) === 16, '1 kênh (mono), 16 bit/mẫu');
+    ok(v.getUint32(40, true) === samples.length * 2, 'độ dài khối data = số mẫu * 2 byte');
+    ok(buf.byteLength === 44 + samples.length * 2, 'tổng độ dài file = 44 (header) + data');
+    const got = []; for (let i = 0; i < samples.length; i++) got.push(v.getInt16(44 + i * 2, true));
+    ok(got[0] === 0 && got[1] === 16383 && got[2] === -16384 && got[3] === 32767 && got[4] === -32768, 'giá trị PCM16 đúng (làm tròn, kẹp -1..1): ' + JSON.stringify(got));
+    const silentWav = C.encodeWavMono16(new Float32Array(0), 48000);
+    ok(silentWav.byteLength === 44, 'mảng rỗng -> chỉ có header 44 byte, không lỗi');
 }
 
-console.log('C. Cắt đoạn: khối 50 ms im lặng bị BỎ QUA (không xoá bộ đệm)');
+console.log('C. Đọc nhãn Key (khớp đúng khuôn toKeyLabel của app/keyAnalyzer.js)');
 {
-    const got = []; const ck = C.createChunker(SR, (c) => got.push(c));
-    ok(ck.blockLen === 2400 && ck.chunkLen === 72000, 'khối 2400 mẫu, đoạn 72000 mẫu @48 kHz');
-    const tone = chord(P.C, 1.0); ck.push(tone);                 // 1.0 s có tiếng
-    ck.push(new Float32Array(Math.floor(SR * 0.2)));              // 0.2 s im lặng
-    ok(got.length === 0, 'chưa đủ 1.5 s tiếng -> chưa ra đoạn');
-    ck.push(chord(P.C, 0.6));                                     // thêm 0.6 s có tiếng => đủ 1.5 s tiếng
-    ok(got.length === 1 && got[0].length === 72000, 'đủ 1.5 s TIẾNG (bỏ qua im lặng) -> ra đúng 1 đoạn 72000 mẫu');
-    const ck2 = C.createChunker(SR, (c) => got.push(c)); ck2.push(new Float32Array(SR * 3)); ok(got.length === 1, '3 giây im lặng hoàn toàn -> không ra đoạn');
+    ok(JSON.stringify(C.parseKeyLabel('A Minor')) === JSON.stringify({ rootIndex: 9, mode: 'Minor' }), '"A Minor" -> rootIndex 9, Minor');
+    ok(JSON.stringify(C.parseKeyLabel('F# Major')) === JSON.stringify({ rootIndex: 6, mode: 'Major' }), '"F# Major" -> rootIndex 6, Major');
+    ok(JSON.stringify(C.parseKeyLabel('C Major')) === JSON.stringify({ rootIndex: 0, mode: 'Major' }), '"C Major" -> rootIndex 0, Major');
+    ok(C.parseKeyLabel('A') === null && C.parseKeyLabel('H Major') === null && C.parseKeyLabel('A Weird') === null && C.parseKeyLabel(null) === null && C.parseKeyLabel(undefined) === null, 'nhãn sai định dạng -> null, không throw');
 }
 
-console.log('D. Logic chốt: chốt ngay đoạn đầu; chỉ cập nhật khi tin cậy CAO HƠN và Key ĐỔI');
+console.log('D. Luật chốt/cập nhật (thuần, không cần trình duyệt/Python)');
 {
-    const s = C.createSession(SR); const r1 = s.pushChunk(chord(P.C));
-    ok(r1 && r1.key === 'C Major' && r1.reason === 'first-chunk' && r1.engine === 'autokey-live', 'đoạn đầu chốt NGAY: ' + (r1 && r1.key) + ' (' + Math.round((r1 ? r1.confidence : 0) * 100) + '%)');
-    ok(/^BẮT NHANH LIVE \(\d+%\)$/.test(s.state.status), 'trạng thái "BẮT NHANH LIVE (xx%)": ' + s.state.status);
-    ok(r1 && typeof r1.rootIndex === 'number' && /^(Major|Minor)$/.test(r1.mode) && /^[A-G]#? (Major|Minor)$/.test(r1.key) && r1.confidence >= 0.5 && r1.confidence <= 0.99 && r1.top2 && 'margin' in r1, 'kết quả CÙNG hình dạng KeyEngine ({key, rootIndex, mode, confidence, margin, top2}), tin cậy trong 50–99%');
-    ok(s.pushChunk(chord(P.G)) === null, 'đoạn 2: tin cậy thấp hơn mức đã chốt -> không báo');
-    const before = s.state.bestConf; ok(s.pushChunk(chord(P.F)) === null && s.state.bestConf > before, 'đoạn 3: tin cậy cao hơn nhưng CÙNG Key -> không báo lại, chỉ nâng mức');
-    ok(/^DÒ XONG \(\d+%\)$/.test(s.state.status), 'tin cậy >= 85% -> "DÒ XONG (xx%)": ' + s.state.status);
-    ok(s.pushChunk(new Float32Array(72000)) === null && s.state.chunks === 3, 'đoạn im lặng không tính, không báo');
-    // % tin cậy LUÔN hiện: trạng thái được báo ở đoạn đầu và MỖI lần mức đã chốt tăng — kể cả khi Key không đổi (pushChunk trả null)
-    const evs = []; const s3 = C.createSession(SR, (e) => evs.push(e));
-    s3.pushChunk(chord(P.C)); s3.pushChunk(chord(P.G)); s3.pushChunk(chord(P.F));
-    ok(evs.length === 2 && evs[0].kind === 'quick' && evs[0].text === 'BẮT NHANH LIVE (' + evs[0].percent + '%)' && evs[0].key === 'C Major', 'đoạn đầu báo "BẮT NHANH LIVE (xx%)" kèm Key: ' + (evs[0] && evs[0].text));
-    ok(evs[1] && evs[1].kind === 'done' && evs[1].percent > evs[0].percent && evs[1].key === 'C Major' && /^DÒ XONG \(\d+%\)$/.test(evs[1].text), '% tăng (cùng Key) vẫn được báo: ' + (evs[0] && evs[0].percent) + '% -> ' + (evs[1] && evs[1].text));
-    ok(s3.pushChunk(chord(P.F)) === null && evs.length === 2, 'mức không tăng -> không báo thừa (không nháy chữ)');
-    const s2 = C.createSession(SR); const seq = ['Am', 'F', 'C', 'G'].map((k) => s2.pushChunk(chord(P[k])));
-    ok(seq[0] && seq[0].key === 'A Minor' && !seq[1] && !seq[2] && seq[3] && seq[3].key === 'C Major' && seq[3].reason === 'confidence-up' && seq[3].confidence > seq[0].confidence, 'Key ĐỔI + tin cậy tăng -> báo lại: A Minor -> C Major (' + (seq[3] ? Math.round(seq[3].confidence * 100) : '?') + '%)');
+    const d1 = C.createDecision();
+    const r1 = d1.consider(0, 'Major', 0.30); // mốc 1: C Major, tin cậy thấp (giống thang Python, trần 0.54)
+    ok(r1 && r1.deliver === true && r1.result.key === 'C Major' && r1.result.reason === 'first-checkpoint' && r1.result.engine === 'autokey-live', 'mốc ĐẦU TIÊN chốt ngay dù tin cậy thấp: ' + (r1 && r1.result.key) + ' (' + r1.percent + '%)');
+    ok(r1.statusKind === 'quick' && r1.percent === 30, 'mốc 1 -> trạng thái "quick", % = 30');
+    const r2 = d1.consider(2, 'Major', 0.20); // mốc 2: Key khác NHƯNG tin cậy THẤP HƠN -> không cập nhật
+    ok(r2 && r2.deliver === false && r2.result === null && r2.statusKind === 'quick', 'mốc 2: tin cậy thấp hơn mức đã chốt -> KHÔNG cập nhật (dù Key khác)');
+    const r3 = d1.consider(0, 'Major', 0.40); // mốc 3: tin cậy CAO HƠN nhưng CÙNG Key -> chỉ nâng mức, không báo lại
+    ok(r3 && r3.deliver === false && r3.result === null && r3.statusKind === 'done' && r3.percent === 40, 'mốc 3 (đã đủ 3 mốc): tin cậy cao hơn nhưng CÙNG Key -> không báo lại, chỉ nâng %; trạng thái chuyển "done"');
+    const r4 = d1.consider(9, 'Minor', 0.50); // mốc 4: tin cậy cao hơn NỮA + Key ĐỔI -> báo lại
+    ok(r4 && r4.deliver === true && r4.result.key === 'A Minor' && r4.result.reason === 'confidence-up' && r4.statusKind === 'done', 'mốc 4: tin cậy cao hơn + Key ĐỔI -> báo lại: A Minor (confidence-up)');
+    ok(C.createDecision().consider(-1, 'Major', 0.5) === null && C.createDecision().consider(5, 'Weird', 0.5) === null, 'rootIndex/mode không hợp lệ -> bỏ qua (null), không throw');
 }
 
-console.log('E. Engine chạy trên AudioContext giả (SYSTEM_AUDIO)');
-{
-    const mk = () => { const nodes = []; const ctx = { sampleRate: SR, destination: {}, createScriptProcessor: () => { const n = { connect() { n.connected = true; }, disconnect() { n.connected = false; }, onaudioprocess: null }; nodes.push(n); return n; }, createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }; const src = { connect() {}, disconnect() {} }; return { ctx, src, nodes }; };
+console.log('E. Engine chạy trên AudioContext + electronAPI giả (bất đồng bộ, qua Python)');
+async function sectionE() {
+    const mkCtx = () => { const nodes = []; const ctx = { sampleRate: SR, destination: {}, createScriptProcessor: () => { const n = { connect() { n.connected = true; }, disconnect() { n.connected = false; }, onaudioprocess: null }; nodes.push(n); return n; }, createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }; const src = { connect() {}, disconnect() {} }; return { ctx, src, nodes }; };
     const feed = (n, samples) => { for (let i = 0; i < samples.length; i += 4096) { const blk = samples.subarray(i, Math.min(samples.length, i + 4096)); n.onaudioprocess({ inputBuffer: { getChannelData: () => blk } }); } };
-    const { ctx, src, nodes } = mk();
-    AK.setEnabled(false); AK.init(ctx, src);
-    ok(nodes.length === 0 && AK.getState().capturing === false, 'chế độ TẮT -> KHÔNG bắt âm thanh (không tốn CPU)');
-    AK.setEnabled(true); AK.init(ctx, src);
-    ok(nodes.length === 1 && AK.getState().capturing && AK.isReady(), 'chế độ BẬT + init -> bắt âm thanh từ nguồn');
-    const sts = []; AK.onStatus((e) => sts.push(e));
-    let got = null; AK.detectOnce((r) => { got = r; });
-    feed(nodes[0], chord(P.C, 1.6));
-    ok(sts.length >= 1 && sts[0].kind === 'quick' && sts[0].percent === Math.round(got.confidence * 100) && AK.getState().status === sts[sts.length - 1].text, 'engine báo % tin cậy ra ngoài qua onStatus: ' + (sts[0] && sts[0].text));
-    ok(got && got.key === 'C Major' && got.engine === 'autokey-live', 'nghe 1.6 s -> chốt: ' + (got && got.key));
-    ok(AK.getState().statusKind === 'quick' || AK.getState().statusKind === 'done', 'getState báo trạng thái');
-    // kết quả đến khi chưa có người nghe -> giữ lại, giao ở detectOnce kế tiếp (renderer gọi lại detectOnce sau mỗi kết quả)
-    AK.init(ctx, src); const n2 = nodes[nodes.length - 1]; feed(n2, chord(P.Am, 1.6));
-    let late = null; AK.detectOnce((r) => { late = r; });
-    setTimeout(() => {
-        ok(late && late.key === 'A Minor', 'kết quả đến trước khi có người nghe -> được giao ở detectOnce kế tiếp: ' + (late && late.key));
-        const nBefore = nodes.length; AK.init(ctx, src);
-        ok(AK.getState().chunks === 0 && nodes.length === nBefore + 1 && nodes[nBefore - 1].connected === false, 'init = chu trình MỚI: xoá dữ liệu cộng dồn, gỡ bộ bắt cũ');
-        let gone = false; const stopFn = AK.detectOnce(() => { gone = true; }); stopFn(); feed(nodes[nodes.length - 1], chord(P.C, 1.6));
+
+    { // E1: chưa đủ 8 giây -> chưa gọi Python, chưa có kết quả
+        const { ctx, src, nodes } = mkCtx(); let calls = 0;
+        global.window = { electronAPI: { analyzeAutoKeyTempClip: async () => { calls++; return { ok: true, key: 'C Major', confidence: 0.3 }; } } };
+        AK.setEnabled(true); AK.init(ctx, src);
+        let got = null; AK.detectOnce((r) => { got = r; });
+        feed(nodes[0], tone(5)); // chỉ 5 giây < mốc 8 giây đầu
+        await sleep(5);
+        ok(calls === 0 && got === null, 'mới 5 giây (< mốc 8s) -> CHƯA gọi Python, chưa có Key');
+        feed(nodes[0], tone(4)); // +4 giây = 9 giây -> vượt mốc 8s
+        await sleep(10);
+        ok(calls === 1 && got && got.key === 'C Major' && got.engine === 'autokey-live' && got.reason === 'first-checkpoint', 'đủ mốc 8 giây -> gọi Python đúng 1 lần, chốt NGAY: ' + (got && got.key));
+    }
+    { // E2: mốc sau tin cậy cao hơn + Key đổi -> cập nhật; getState phản ánh đúng
+        const { ctx, src, nodes } = mkCtx(); let i = 0;
+        const answers = [{ ok: true, key: 'C Major', confidence: 0.25 }, { ok: true, key: 'A Minor', confidence: 0.5 }];
+        global.window = { electronAPI: { analyzeAutoKeyTempClip: async () => answers[Math.min(i++, answers.length - 1)] } };
+        AK.setEnabled(true); AK.init(ctx, src);
+        const sts = []; AK.onStatus((e) => sts.push(e));
+        let got1 = null; AK.detectOnce((r) => { got1 = r; });
+        feed(nodes[0], tone(8)); await sleep(10);
+        ok(got1 && got1.key === 'C Major', 'mốc 1 (8s): chốt C Major');
+        let got2 = null; AK.detectOnce((r) => { got2 = r; });
+        feed(nodes[0], tone(12)); await sleep(10); // cộng dồn tới 20s -> mốc 2
+        ok(got2 && got2.key === 'A Minor' && got2.reason === 'confidence-up', 'mốc 2 (20s): tin cậy cao hơn + Key đổi -> báo lại A Minor');
+        ok(AK.getState().chunks === 2 && AK.getState().bestConfidence === 0.5, 'getState phản ánh đúng số mốc đã thử + tin cậy cao nhất');
+        AK.onStatus(null);
+    }
+    { // E3: đổi bài (init lại) trong lúc đang chờ Python -> kết quả trễ bị BỎ (gen token)
+        const { ctx, src, nodes } = mkCtx();
+        let resolveFirst = null;
+        global.window = { electronAPI: { analyzeAutoKeyTempClip: () => new Promise((res) => { resolveFirst = res; }) } };
+        AK.setEnabled(true); AK.init(ctx, src);
+        let got = null; AK.detectOnce((r) => { got = r; });
+        feed(nodes[0], tone(8)); await sleep(5); // tới mốc 8s -> gọi Python, CHƯA trả lời
+        AK.init(ctx, src); // đổi bài ngay trong lúc đang chờ
+        resolveFirst({ ok: true, key: 'G Major', confidence: 0.4 }); // kết quả của bài CŨ về trễ
+        await sleep(10);
+        ok(got === null, 'kết quả Python của bài CŨ về sau khi đã đổi bài -> bị BỎ, không gán nhầm cho bài mới');
+    }
+    { // E4: không có electronAPI (vd. môi trường test khác) -> không throw, không có kết quả
+        const { ctx, src, nodes } = mkCtx();
+        delete global.window;
+        AK.setEnabled(true); AK.init(ctx, src);
+        let threw = false, got = null;
+        try { AK.detectOnce((r) => { got = r; }); feed(nodes[0], tone(8)); await sleep(10); } catch (e) { threw = true; }
+        ok(!threw && got === null, 'thiếu electronAPI -> không throw, chỉ không ra kết quả (an toàn)');
+    }
+    { // E5: tắt chế độ -> dừng bắt âm thanh (giữ nguyên hành vi cũ)
+        const { ctx, src, nodes } = mkCtx();
+        global.window = { electronAPI: { analyzeAutoKeyTempClip: async () => ({ ok: true, key: 'C Major', confidence: 0.3 }) } };
+        AK.setEnabled(false); AK.init(ctx, src);
+        ok(nodes.length === 0 && AK.getState().capturing === false, 'chế độ TẮT -> KHÔNG bắt âm thanh (không tốn CPU)');
+        AK.setEnabled(true); AK.init(ctx, src);
+        ok(nodes.length === 1 && AK.getState().capturing && AK.isReady(), 'chế độ BẬT + init -> bắt âm thanh từ nguồn');
+        let gone = false; const stopFn = AK.detectOnce(() => { gone = true; }); stopFn();
+        feed(nodes[nodes.length - 1], tone(8)); await sleep(10);
         ok(gone === false, 'hàm huỷ watcher hoạt động (không báo sau khi huỷ)');
         AK.setEnabled(false); ok(AK.getState().capturing === false && AK.isReady() === false, 'tắt chế độ -> dừng bắt âm thanh');
-        AK.onStatus(null);
-        part2();
-    }, 20);
+    }
+    delete global.window;
+    part2();
 }
+sectionE();
 
 function part2() {
 console.log('F. Thẻ chuột phải nút AUTO DETECT chạy thật (DOM giả)');
