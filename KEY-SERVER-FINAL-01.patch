@@ -1,0 +1,219 @@
+diff --git a/tests/unit/KeyServerFinal01.verify.js b/tests/unit/KeyServerFinal01.verify.js
+new file mode 100644
+index 0000000..111f8ba
+--- /dev/null
++++ b/tests/unit/KeyServerFinal01.verify.js
+@@ -0,0 +1,122 @@
++/**
++ * KeyServerFinal01.verify.js — TASK KEY-SERVER-FINAL-01
++ * Yêu cầu: gửi Key lên Key Server lúc AI vừa chốt GIỮ NGUYÊN như cũ; THÊM 1 lần gửi lại khi bài sắp
++ * hết (hoặc đổi bài) NẾU AI tự tin hơn hẳn / Key đã đổi. Không gửi lại nếu chưa từng gửi lần đầu.
++ * Chạy ĐÚNG module thật (trích từ renderer.js) qua sandbox vm — không viết lại logic để test riêng.
++ */
++const fs = require('fs'), path = require('path'), vm = require('vm');
++let pass = 0, fail = 0;
++const ok = (c, m) => { if (c) { pass++; console.log('  OK  ', m); } else { fail++; console.error('  FAIL ', m); } };
++const src = fs.readFileSync(path.join(__dirname, '../../ui/js/renderer.js'), 'utf8');
++
++console.log('\n== A. Trích đúng module thật & chạy qua sandbox vm ==');
++const beginMark = '(function () {\n    "use strict";\n    const FINAL_WINDOW_SEC = 8;';
++const endMark = '/* ===== KEY-SERVER-FINAL-01 END ===== */';
++const bi = src.indexOf(beginMark), ei = src.indexOf(endMark);
++ok(bi > 0 && ei > bi, 'tìm thấy đúng khối KEY-SERVER-FINAL-01 trong renderer.js');
++const moduleSrc = src.slice(bi, ei); // bao gồm cả dấu ")();" đóng IIFE
++
++function freshSandbox() {
++    const calls = { submit: [], diag: [] };
++    const sb = {
++        window: { electronAPI: { submitDetectedKey: (d) => { calls.submit.push(d); return Promise.resolve({ ok: true }); } } },
++        aiDiag: (name, data) => calls.diag.push({ name, data }),
++        console
++    };
++    vm.createContext(sb);
++    vm.runInContext(moduleSrc, sb);
++    return { sb, calls };
++}
++
++console.log('\n== B. Chưa từng gửi lần đầu (Database đã có bài) -> KHÔNG được tự gửi hộ ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(1);
++    sb.window.__keyServerFinal.noteBest('A Minor', 0.9); // có kết quả AI nhưng CHƯA bao giờ submit (noteSubmitted không được gọi)
++    sb.window.__keyServerFinal.checkNearEnd(295, 300, 1); // còn 5s, cùng gen
++    sb.window.__keyServerFinal.checkSongChanging();
++    ok(calls.submit.length === 0, 'không có noteSubmitted trước đó -> không tự gửi lên Key Server');
++}
++
++console.log('\n== C. Đã gửi lần đầu, cuối bài tự tin hơn HẲN (cùng Key) -> gửi lại ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(1);
++    sb.window.__keyServerFinal.noteSubmitted('C Major', 0.60);
++    sb.window.__keyServerFinal.noteBest('C Major', 0.60);
++    sb.window.__keyServerFinal.checkNearEnd(293, 300, 1); // còn 7s <= 8s
++    ok(calls.submit.length === 0, 'tự tin như cũ (chưa đủ +0.03) -> CHƯA gửi lại');
++    sb.window.__keyServerFinal.noteBest('C Major', 0.95); // tự tin hơn hẳn
++    sb.window.__keyServerFinal.checkNearEnd(296, 300, 1);
++    ok(calls.submit.length === 1 && calls.submit[0].key === 'C Major' && calls.submit[0].confidence === 0.95, 'tự tin hơn hẳn (+0.03) -> gửi lại đúng Key + độ tin cậy mới nhất');
++}
++
++console.log('\n== D. Đã gửi lần đầu, Key ĐỔI ở cuối bài -> gửi lại dù độ tin cậy không tăng nhiều ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(2);
++    sb.window.__keyServerFinal.noteSubmitted('G Major', 0.70);
++    sb.window.__keyServerFinal.noteBest('E Minor', 0.68); // Key đổi (quan hệ song song), tin cậy còn thấp hơn chút
++    sb.window.__keyServerFinal.checkSongChanging();
++    ok(calls.submit.length === 1 && calls.submit[0].key === 'E Minor', 'Key đổi -> vẫn gửi lại (đổi bài là tín hiệu dự phòng)');
++}
++
++console.log('\n== E. Chỉ gửi lại ĐÚNG 1 LẦN mỗi bài (không spam cả 2 mốc near-end + song-changed) ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(3);
++    sb.window.__keyServerFinal.noteSubmitted('A Minor', 0.5);
++    sb.window.__keyServerFinal.noteBest('A Minor', 0.9);
++    sb.window.__keyServerFinal.checkNearEnd(295, 300, 3);
++    sb.window.__keyServerFinal.checkNearEnd(298, 300, 3); // mốc gần cuối gọi lại nhiều lần (nhiều sự kiện position)
++    sb.window.__keyServerFinal.checkSongChanging(); // rồi đổi bài ngay sau đó
++    ok(calls.submit.length === 1, 'chỉ gửi lại đúng 1 lần dù near-end bắn nhiều lần + rồi đổi bài');
++}
++
++console.log('\n== F. Còn > 8 giây -> chưa coi là sắp hết bài ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(1);
++    sb.window.__keyServerFinal.noteSubmitted('D Minor', 0.5);
++    sb.window.__keyServerFinal.noteBest('D Minor', 0.9);
++    sb.window.__keyServerFinal.checkNearEnd(100, 300, 1); // còn 200 giây
++    ok(calls.submit.length === 0, 'còn nhiều hơn 8 giây -> chưa gửi lại');
++}
++
++console.log('\n== G. Kết quả trễ của BÀI CŨ (gen cũ) không được tính cho bài MỚI ==');
++{
++    const { sb, calls } = freshSandbox();
++    sb.window.__keyServerFinal.reset(1);
++    sb.window.__keyServerFinal.noteSubmitted('F Major', 0.5);
++    sb.window.__keyServerFinal.noteBest('F Major', 0.9);
++    sb.window.__keyServerFinal.reset(2); // đổi bài -> gen mới, xoá hết dữ liệu bài cũ
++    sb.window.__keyServerFinal.checkNearEnd(295, 300, 1); // sự kiện position đến TRỄ, vẫn mang gen=1 cũ
++    ok(calls.submit.length === 0, 'sự kiện near-end mang gen CŨ (đến trễ sau khi đổi bài) -> bị bỏ qua');
++}
++
++console.log('\n== H. Lỗi submitDetectedKey (vd. mất mạng) không làm vỡ luồng ==');
++{
++    const sb = { window: { electronAPI: { submitDetectedKey: () => { throw new Error('network'); } } }, aiDiag: () => {}, console };
++    vm.createContext(sb); vm.runInContext(moduleSrc, sb);
++    let threw = false;
++    try {
++        sb.window.__keyServerFinal.reset(1);
++        sb.window.__keyServerFinal.noteSubmitted('A Major', 0.5);
++        sb.window.__keyServerFinal.noteBest('A Major', 0.9);
++        sb.window.__keyServerFinal.checkSongChanging();
++    } catch (e) { threw = true; }
++    ok(!threw, 'submitDetectedKey lỗi -> không throw ra ngoài (try/catch bọc kín)');
++}
++
++console.log('\n== I. 4 điểm nối trong renderer.js (không đụng cách gửi lần đầu đã có) ==');
++{
++    ok(/__aiCycleGen\+\+; \/\/ vô hiệu hoá mọi callback\/timer của bài trước\s*\n\s*window\.__keyServerFinal\?\.reset\?\.\(__aiCycleGen\)/.test(src), 'restartAiForNewSong: reset() ngay sau khi tăng gen cho bài mới');
++    ok(/if \(key !== lastNowPlayingKey\) \{\s*\n\s*window\.__keyServerFinal\?\.checkSongChanging\?\.\(\);/.test(src), 'dispatchNowPlayingPayload: checkSongChanging() ngay khi phát hiện đổi bài (dùng dữ liệu bài CŨ trước khi reset)');
++    const submitIdx = src.indexOf('window.electronAPI?.submitDetectedKey?.({ key: result.key');
++    const submitBlock = src.slice(submitIdx, submitIdx + 400);
++    ok(/noteSubmitted\?\.\(result\.key, result\.confidence\)/.test(submitBlock) && /noteBest\?\.\(result\.key, result\.confidence\)/.test(submitBlock), 'noteSubmitted + noteBest gọi ngay sau dòng gửi Key Server lần đầu (KHÔNG đổi dòng gửi cũ)');
++    ok(/window\.electronAPI\.onNowPlayingPosition\(render\);\s*\n\s*\}\s*\n\s*\}\)\(\);\s*\n\s*\/\/ KEY-SERVER-FINAL-01[\s\S]{0,600}checkNearEnd\?\.\(data\.positionSec, data\.durationSec, __aiCycleGen\)/.test(src), 'thêm 1 listener onNowPlayingPosition RIÊNG (không thay listener render() cũ)');
++    ok(!/autokey-live[\s\S]{0,30}noteSubmitted/.test(src), 'nhánh "autokey-live" (chế độ thử nghiệm) không gọi noteSubmitted (giữ đúng: không ghi Key Server)');
++}
++
++console.log(`\n${pass} PASS / ${fail} FAIL`); process.exit(fail ? 1 : 0);
+diff --git a/ui/js/renderer.js b/ui/js/renderer.js
+index e85254d..e5768ff 100644
+--- a/ui/js/renderer.js
++++ b/ui/js/renderer.js
+@@ -2465,9 +2465,54 @@ async function runAutoKeyDetect(reason, opts) {
+     } catch (e) { __autoKeyRun.busy = false; __autoKeyRun.status = "Lỗi: " + (e && e.message); return { ran: false, why: "error" }; }
+ }
+ 
++/* ==========================================================
++   KEY-SERVER-FINAL-01 (04/12/2026) — theo yêu cầu: Key gửi lên Key Server lúc AI vừa chốt vẫn GIỮ
++   NGUYÊN như cũ (không đổi gì ở chỗ gửi hiện có — xem submitDetectedKey bên dưới), CHỈ THÊM 1 lần
++   gửi lại khi bài SẮP HẾT (còn <= 8 giây) hoặc khi ĐỔI BÀI (nếu không bắt được mốc sắp hết, ví dụ
++   nguồn không báo thời lượng) — NẾU lúc đó AI tự tin hơn hẳn mức đã gửi HOẶC Key đã đổi.
++   Không gửi lại nếu lần đầu chưa từng gửi (nghĩa là Database/Key Server đã có sẵn bài — không phải
++   việc của bản thân AI để "chốt lại"). Độc lập hoàn toàn, không đụng keyEngine.js/HTML/cách gửi cũ.
++   Bị tắt tự nhiên cùng điều kiện với gửi lần đầu (autokey-live / Database đã có bài) vì chỉ được
++   "nuôi dữ liệu" (noteSubmitted/noteBest) từ đúng nhánh đã gửi lần đầu.
++   ========================================================== */
++(function () {
++    "use strict";
++    const FINAL_WINDOW_SEC = 8;    // còn <= 8 giây thì coi là "sắp hết bài"
++    const MIN_CONF_GAIN = 0.03;    // tự tin hơn ít nhất ngần này (cùng Key) mới đáng gửi lại
++    let gen = -1, lastKey = null, lastConf = 0, bestKey = null, bestConf = 0, done = false;
++
++    function reset(newGen) { gen = newGen; lastKey = null; lastConf = 0; bestKey = null; bestConf = 0; done = false; }
++    function noteSubmitted(key, confidence) { lastKey = key; lastConf = Number(confidence) || 0; }
++    function noteBest(key, confidence) {
++        const c = Number(confidence) || 0;
++        if (bestKey === null || c > bestConf) { bestKey = key; bestConf = c; }
++    }
++    function maybeFinalSubmit(reason) {
++        if (done || bestKey === null || lastKey === null) return; // chưa từng gửi lần đầu -> không phải việc của mình
++        const changed = bestKey !== lastKey;
++        const improved = bestConf >= lastConf + MIN_CONF_GAIN;
++        if (!changed && !improved) return;
++        done = true;
++        try { window.electronAPI?.submitDetectedKey?.({ key: bestKey, confidence: bestConf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
++        if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: bestKey, confidence: bestConf, prevKey: lastKey, prevConf: lastConf }); } catch (e) {} }
++    }
++    window.__keyServerFinal = {
++        reset,
++        noteSubmitted,
++        noteBest,
++        checkNearEnd(positionSec, durationSec, curGen) {
++            if (curGen !== gen) return; // bài khác (gen cũ gọi trễ) -> bỏ
++            if (typeof durationSec === "number" && durationSec > 0 && typeof positionSec === "number" && (durationSec - positionSec) <= FINAL_WINDOW_SEC) maybeFinalSubmit("near-end");
++        },
++        checkSongChanging() { maybeFinalSubmit("song-changed"); }
++    };
++})();
++/* ===== KEY-SERVER-FINAL-01 END ===== */
++
+ function restartAiForNewSong(songKey) {
+     __dbBypassClear(); // TASK AUTO-RELISTEN-01
+     __aiCycleGen++; // vô hiệu hoá mọi callback/timer của bài trước
++    window.__keyServerFinal?.reset?.(__aiCycleGen); // KEY-SERVER-FINAL-01
+     __aiDiagState.song = songKey;
+     aiDiag("CYCLE_START", { source: window.__systemAudioSource?.getState?.() });
+     console.log(`[NowPlaying][AI] Bài mới -> reset KEY/BPM/MOD về LISTENING và dò lại (gen=${__aiCycleGen})`);
+@@ -2510,6 +2555,7 @@ function dispatchNowPlayingPayload(payload) {
+ 
+     let __songChangedTune = false; // TUNE-ON-LOCK-01
+     if (key !== lastNowPlayingKey) {
++        window.__keyServerFinal?.checkSongChanging?.(); // KEY-SERVER-FINAL-01: chốt lại cho bài CŨ trước khi đổi
+         __songChangedTune = true;
+         console.log("[NowPlaying] Song Changed");
+         __dbBypassClear(); // TASK AUTO-RELISTEN-01: bài mới -> Database lại có hiệu lực
+@@ -2597,6 +2643,8 @@ function startAiRealtimeLoop() {
+         try {
+             if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
+                 window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
++                window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
++                window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
+             }
+         } catch (e) {}
+         refreshKeySourceDisplay();
+@@ -3515,6 +3563,14 @@ setInterval(updateSongPosition, 1000);
+ 
+ })();
+ 
++// KEY-SERVER-FINAL-01: lắng nghe THÊM (không thay __onNowPlayingPosition(render) ở trên) để biết khi nào
++// bài sắp hết. ipcRenderer.on cho phép nhiều listener cùng lúc nên không ảnh hưởng đồng hồ hiển thị phía trên.
++if (window.electronAPI && typeof window.electronAPI.onNowPlayingPosition === "function") {
++    window.electronAPI.onNowPlayingPosition((data) => {
++        if (data && data.hasTimeline) window.__keyServerFinal?.checkNearEnd?.(data.positionSec, data.durationSec, __aiCycleGen);
++    });
++}
++
+ /* ==========================================================
+    13. AUDIO ENGINE — khởi tạo audio dùng chung, giao việc cho 3 engine riêng
+    -----------------------------------------------------------
