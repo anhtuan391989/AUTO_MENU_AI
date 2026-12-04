@@ -154,7 +154,26 @@ function createKeyAnalyzer(deps) {
         }
     }
 
-    return { analyzeFile, analyzeRecording, status };
+    // AUTOKEY-TEMP-02: phân tích 1 đoạn ghi ngắn cho chế độ thử nghiệm "Auto Key tạm thời".
+    // LUÔN dùng bộ "fast" (core/fast_key_detector.py — đo chính xác hơn cả trên đoạn ngắn, xem báo cáo
+    // Claude B 03/12/2026). KHÔNG đi qua analyzeRecording(): tối thiểu chỉ 4 giây (MIN_SECONDS của bộ fast,
+    // không bắt buộc 10 giây như analyzeRecording), và nơi gọi (app/main.js) KHÔNG ghi kết quả lên Key Server.
+    async function analyzeQuickClip(buffer) {
+        let tmp = null;
+        try {
+            const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
+            if (buf.length < 44 + 44100 * 2 * 4) return { ok: false, reason: "too-short" }; // < ~4 giây mono 44.1k 16-bit
+            tmp = path.join(tmpDir, "automenu-autokeytemp-" + Date.now() + "-" + Math.floor(Math.random() * 1e6) + ".wav");
+            fsx.writeFileSync(tmp, buf);
+            return await analyzeFile(tmp, { engine: "fast" });
+        } catch (e) {
+            return { ok: false, reason: "error", detail: String((e && e.message) || e) };
+        } finally {
+            try { if (tmp && fsx.existsSync(tmp)) fsx.unlinkSync(tmp); } catch (e) { /* bỏ qua */ }
+        }
+    }
+
+    return { analyzeFile, analyzeRecording, analyzeQuickClip, status };
 }
 
 module.exports = { createKeyAnalyzer, toKeyLabel, parseResultJson };

@@ -1302,6 +1302,20 @@ ipcMain.handle("key-analyze-recording", async (event, data) => {
         return { ok: false, reason: "error" };
     }
 });
+// AUTOKEY-TEMP-02: kênh RIÊNG cho chế độ thử nghiệm "Auto Key tạm thời" — dùng bộ Python nhanh (fast_key_detector.py)
+// trên đoạn ghi ngắn tự động. KHÔNG dùng chung đường với "key-analyze-recording": KHÔNG BAO GIỜ ghi lên Key Server
+// (độ tin cậy đoạn ngắn thấp hơn hẳn phân tích cả file, không phù hợp chia sẻ cho người khác dùng chung).
+ipcMain.handle("key-analyze-autokey-temp", async (event, data) => {
+    try {
+        if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return { ok: false, reason: "not-allowed" };
+        const res = await getKeyAnalyzer().analyzeQuickClip(data && data.wav);
+        if (!res || !res.ok) return res || { ok: false, reason: "error" };
+        return { ok: true, key: res.key, confidence: res.confidence };
+    } catch (err) {
+        console.error("key-analyze-autokey-temp lỗi (không ảnh hưởng app):", err && err.message);
+        return { ok: false, reason: "error" };
+    }
+});
 ipcMain.handle("server-correct-key", async (event, data) => {
     try {
         if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return { ok: false, reason: "not-allowed" };

@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     correctServerKey: (data) => ipcRenderer.invoke("server-correct-key", data),
     keyAnalyzerStatus: () => ipcRenderer.invoke("key-analyzer-status"),
     analyzeKeyRecording: (data) => ipcRenderer.invoke("key-analyze-recording", data),
+    analyzeAutoKeyTempClip: (data) => ipcRenderer.invoke("key-analyze-autokey-temp", data), // AUTOKEY-TEMP-02
 
     // ---- Telemetry (Phase 4A): gửi 1 bản ghi JSON sang main process để ghi vào logs/*.jsonl ----
     // Fire-and-forget, không cần phản hồi — giống cơ chế reportAiResult đã có.
