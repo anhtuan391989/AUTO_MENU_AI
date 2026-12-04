@@ -2465,9 +2465,54 @@ async function runAutoKeyDetect(reason, opts) {
     } catch (e) { __autoKeyRun.busy = false; __autoKeyRun.status = "Lỗi: " + (e && e.message); return { ran: false, why: "error" }; }
 }
 
+/* ==========================================================
+   KEY-SERVER-FINAL-01 (04/12/2026) — theo yêu cầu: Key gửi lên Key Server lúc AI vừa chốt vẫn GIỮ
+   NGUYÊN như cũ (không đổi gì ở chỗ gửi hiện có — xem submitDetectedKey bên dưới), CHỈ THÊM 1 lần
+   gửi lại khi bài SẮP HẾT (còn <= 8 giây) hoặc khi ĐỔI BÀI (nếu không bắt được mốc sắp hết, ví dụ
+   nguồn không báo thời lượng) — NẾU lúc đó AI tự tin hơn hẳn mức đã gửi HOẶC Key đã đổi.
+   Không gửi lại nếu lần đầu chưa từng gửi (nghĩa là Database/Key Server đã có sẵn bài — không phải
+   việc của bản thân AI để "chốt lại"). Độc lập hoàn toàn, không đụng keyEngine.js/HTML/cách gửi cũ.
+   Bị tắt tự nhiên cùng điều kiện với gửi lần đầu (autokey-live / Database đã có bài) vì chỉ được
+   "nuôi dữ liệu" (noteSubmitted/noteBest) từ đúng nhánh đã gửi lần đầu.
+   ========================================================== */
+(function () {
+    "use strict";
+    const FINAL_WINDOW_SEC = 8;    // còn <= 8 giây thì coi là "sắp hết bài"
+    const MIN_CONF_GAIN = 0.03;    // tự tin hơn ít nhất ngần này (cùng Key) mới đáng gửi lại
+    let gen = -1, lastKey = null, lastConf = 0, bestKey = null, bestConf = 0, done = false;
+
+    function reset(newGen) { gen = newGen; lastKey = null; lastConf = 0; bestKey = null; bestConf = 0; done = false; }
+    function noteSubmitted(key, confidence) { lastKey = key; lastConf = Number(confidence) || 0; }
+    function noteBest(key, confidence) {
+        const c = Number(confidence) || 0;
+        if (bestKey === null || c > bestConf) { bestKey = key; bestConf = c; }
+    }
+    function maybeFinalSubmit(reason) {
+        if (done || bestKey === null || lastKey === null) return; // chưa từng gửi lần đầu -> không phải việc của mình
+        const changed = bestKey !== lastKey;
+        const improved = bestConf >= lastConf + MIN_CONF_GAIN;
+        if (!changed && !improved) return;
+        done = true;
+        try { window.electronAPI?.submitDetectedKey?.({ key: bestKey, confidence: bestConf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
+        if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: bestKey, confidence: bestConf, prevKey: lastKey, prevConf: lastConf }); } catch (e) {} }
+    }
+    window.__keyServerFinal = {
+        reset,
+        noteSubmitted,
+        noteBest,
+        checkNearEnd(positionSec, durationSec, curGen) {
+            if (curGen !== gen) return; // bài khác (gen cũ gọi trễ) -> bỏ
+            if (typeof durationSec === "number" && durationSec > 0 && typeof positionSec === "number" && (durationSec - positionSec) <= FINAL_WINDOW_SEC) maybeFinalSubmit("near-end");
+        },
+        checkSongChanging() { maybeFinalSubmit("song-changed"); }
+    };
+})();
+/* ===== KEY-SERVER-FINAL-01 END ===== */
+
 function restartAiForNewSong(songKey) {
     __dbBypassClear(); // TASK AUTO-RELISTEN-01
     __aiCycleGen++; // vô hiệu hoá mọi callback/timer của bài trước
+    window.__keyServerFinal?.reset?.(__aiCycleGen); // KEY-SERVER-FINAL-01
     __aiDiagState.song = songKey;
     aiDiag("CYCLE_START", { source: window.__systemAudioSource?.getState?.() });
     console.log(`[NowPlaying][AI] Bài mới -> reset KEY/BPM/MOD về LISTENING và dò lại (gen=${__aiCycleGen})`);
@@ -2510,6 +2555,7 @@ function dispatchNowPlayingPayload(payload) {
 
     let __songChangedTune = false; // TUNE-ON-LOCK-01
     if (key !== lastNowPlayingKey) {
+        window.__keyServerFinal?.checkSongChanging?.(); // KEY-SERVER-FINAL-01: chốt lại cho bài CŨ trước khi đổi
         __songChangedTune = true;
         console.log("[NowPlaying] Song Changed");
         __dbBypassClear(); // TASK AUTO-RELISTEN-01: bài mới -> Database lại có hiệu lực
@@ -2597,6 +2643,8 @@ function startAiRealtimeLoop() {
         try {
             if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
                 window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
+                window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
+                window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
             }
         } catch (e) {}
         refreshKeySourceDisplay();
@@ -3514,6 +3562,14 @@ setInterval(updateSongPosition, 1000);
     }
 
 })();
+
+// KEY-SERVER-FINAL-01: lắng nghe THÊM (không thay __onNowPlayingPosition(render) ở trên) để biết khi nào
+// bài sắp hết. ipcRenderer.on cho phép nhiều listener cùng lúc nên không ảnh hưởng đồng hồ hiển thị phía trên.
+if (window.electronAPI && typeof window.electronAPI.onNowPlayingPosition === "function") {
+    window.electronAPI.onNowPlayingPosition((data) => {
+        if (data && data.hasTimeline) window.__keyServerFinal?.checkNearEnd?.(data.positionSec, data.durationSec, __aiCycleGen);
+    });
+}
 
 /* ==========================================================
    13. AUDIO ENGINE — khởi tạo audio dùng chung, giao việc cho 3 engine riêng
