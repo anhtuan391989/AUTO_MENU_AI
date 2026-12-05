@@ -19,7 +19,7 @@ body { background: radial-gradient(circle at top, #0b2036, #020813 65%); font-fa
 .status-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; margin-bottom: 2px; }
 .status-card { height: 54px; padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(0,180,255,.25); background: linear-gradient(180deg,#081523,#05101a); display: flex; align-items: center; justify-content: flex-start; gap: 7px; } /* v3.0 Mục VI: giảm thêm ~10% từ 60px (v3.2), padding/icon đồng đều */
 .status-dot { width: 11px; height: 11px; border-radius: 50%; margin-left: auto;}
-.logo-dot { margin-left: 0; } /* v3.2: huỷ margin-left:auto kế thừa từ .status-dot — Dot AI phải dính sát cụm logo (cách 6-8px qua gap của .logo), không bị đẩy dạt sang cụm Now Playing */
+.logo-dot, #dot-online { margin-left: 0; } /* v3.2: huỷ margin-left:auto kế thừa từ .status-dot — Dot AI phải dính sát cụm logo (cách 6-8px qua gap của .logo), không bị đẩy dạt sang cụm Now Playing */
 .status-icon {font-size: 20px; display: flex; align-items: center; color: var(--cyan);} /* v3.0: giảm từ 24px (v3.2) theo yêu cầu giảm icon đồng đều */
 .status-left {display: flex; align-items: center; gap: 7px;}
 .status-title { font-size: 8px; color: #8fa5b8; font-weight: 700; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* v3.0: BỔ SUNG — thiếu hoàn toàn font-size (dùng mặc định trình duyệt 16px), rủi ro tràn card thật sự, đã sửa */

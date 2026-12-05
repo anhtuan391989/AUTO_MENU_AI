@@ -1,0 +1,612 @@
+{"event":"FX_AUTO","musicState":"SOURCE_UNAVAILABLE","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":null,"levelStats":{"n":0,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":0},"msSinceFrame":null,"framesSeen":0,"timestamp":1796470336006}
+{"event":"FX_AUTO","musicState":"UNKNOWN","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":-29.7,"levelStats":{"n":7,"finite":5,"min":-30.3,"avg":-25.9,"max":-22.8,"digitalSilence":2},"msSinceFrame":2,"framesSeen":7,"timestamp":1796470336896}
+{"event":"FIRST_EVIDENCE","frame":22}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":-14.4,"levelStats":{"n":75,"finite":75,"min":-59.4,"avg":-33.1,"max":-12.1,"digitalSilence":0},"msSinceFrame":8,"framesSeen":149,"timestamp":1796470338796}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":true,"lastResult":null,"lastDbfs":-14.4,"levelStats":{"n":75,"finite":75,"min":-59.4,"avg":-33.1,"max":-12.1,"digitalSilence":0},"msSinceFrame":8,"framesSeen":149,"timestamp":1796470338796}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1796470338800}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-14.4,"levelStats":{"n":75,"finite":75,"min":-59.4,"avg":-33.1,"max":-12.1,"digitalSilence":0},"msSinceFrame":12,"framesSeen":149,"timestamp":1796470338800}
+{"time":1.5,"top1":"G# Major","top2":"C# Major","confidence":0.24118884798900708,"margin":0.0713249645372655,"stability":0,"top1Stable":0,"decisionScore":0.13945569686198894,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"8-Major","locked":null,"streak":5,"groupStreak":5,"longSeconds":3.3,"confidence":0.191,"margin":0.101,"groupMargin":0.101,"modal":0.011,"timestamp":1796470341614}
+{"time":3,"top1":"G# Major","top2":"G# Minor","confidence":0.36730461140574644,"margin":0.10943097786726497,"stability":0,"top1Stable":1.478,"decisionScore":0.19185974348782026,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"G Major","time":4.5}
+{"time":4.5,"top1":"G Major","top2":"B Minor","confidence":0.18742328890392973,"margin":0.07534103104717699,"stability":0,"top1Stable":0,"decisionScore":0.12312220086514607,"votes":0,"window":0,"locked":false}
+{"event":"FIRST_PROVISIONAL","frame":511,"key":"B Minor","confidence":0.562990414438211}
+{"event":"KEY_LONG_GATE","why":"streak","long":"9-Major","locked":null,"streak":3,"groupStreak":3,"longSeconds":5.3,"confidence":0.093,"margin":0.093,"groupMargin":0.093,"modal":0.017,"timestamp":1796470343614}
+{"event":"TOP1_CHANGED","from":"G Major","to":"D Major","time":6}
+{"time":6,"top1":"D Major","top2":"B Minor","confidence":0.5806643204341653,"margin":0.1387560348054795,"stability":1,"top1Stable":0,"decisionScore":0.5819786871871273,"votes":1,"window":1,"locked":false,"highConfidenceStreak":0}
+{"event":"KEY_LONG_GATE","why":"streak","long":"9-Major","locked":null,"streak":8,"groupStreak":8,"longSeconds":7,"confidence":0.032,"margin":0.032,"groupMargin":0.032,"modal":0.013,"timestamp":1796470345613}
+{"event":"TOP1_CHANGED","from":"D Major","to":"B Minor","time":7.5}
+{"time":7.5,"top1":"B Minor","top2":"D Major","confidence":0.06008109215619872,"margin":0.04883166592435481,"stability":0,"top1Stable":0,"decisionScore":0.0905889829056101,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Major","locked":null,"streak":5,"groupStreak":5,"longSeconds":8.9,"confidence":0.131,"margin":0.053,"groupMargin":0.053,"modal":0.022,"timestamp":1796470347613}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Minor","time":9}
+{"time":9,"top1":"A# Minor","top2":"A Minor","confidence":0.2178080222343139,"margin":0.18572370818249484,"stability":0,"top1Stable":0,"decisionScore":0.1473517794281818,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"B Minor","time":10.5}
+{"time":10.5,"top1":"B Minor","top2":"G Major","confidence":0,"margin":0.08235000134307258,"stability":0,"top1Stable":0,"decisionScore":0.19760506936003208,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":10,"groupStreak":10,"longSeconds":10.4,"confidence":0.175,"margin":0.064,"groupMargin":0.064,"modal":0.026,"timestamp":1796470349614}
+{"time":12,"top1":"B Minor","top2":"G Major","confidence":0,"margin":0.10862539772424518,"stability":0,"top1Stable":1.496,"decisionScore":0.11238856938288222,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":15,"groupStreak":15,"longSeconds":11.6,"confidence":0.141,"margin":0.063,"groupMargin":0.063,"modal":0.03,"timestamp":1796470351618}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Minor","time":13.5}
+{"time":13.5,"top1":"A# Minor","top2":"A# Major","confidence":0.24399019562390747,"margin":0.08457701702798653,"stability":0,"top1Stable":0,"decisionScore":0.12205783706234627,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":20,"groupStreak":20,"longSeconds":13.4,"confidence":0.251,"margin":0.056,"groupMargin":0.056,"modal":0.033,"timestamp":1796470353613}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"D Major","time":15}
+{"time":15,"top1":"D Major","top2":"D Minor","confidence":0.3174006949459723,"margin":0.030928652753757224,"stability":0,"top1Stable":0,"decisionScore":0.15870034747298614,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Major","to":"A# Minor","time":16.5}
+{"time":16.5,"top1":"A# Minor","top2":"B Minor","confidence":0.039025407535843326,"margin":0.039025407535843326,"stability":0,"top1Stable":0,"decisionScore":0.027538662843851522,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":25,"groupStreak":25,"longSeconds":15.5,"confidence":0.244,"margin":0.054,"groupMargin":0.054,"modal":0.036,"timestamp":1796470355631}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A Minor","time":18}
+{"time":18,"top1":"A Minor","top2":"A# Minor","confidence":0.009472253701968136,"margin":0.009472253701968136,"stability":0,"top1Stable":0,"decisionScore":0.023036930780809033,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":30,"groupStreak":30,"longSeconds":16.8,"confidence":0.205,"margin":0.032,"groupMargin":0.032,"modal":0.025,"timestamp":1796470357631}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"A# Major","time":19.5}
+{"time":19.5,"top1":"A# Major","top2":"D Minor","confidence":0.1290731569606692,"margin":0.03368843623744172,"stability":0,"top1Stable":0,"decisionScore":0.08607539858913907,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":35,"groupStreak":35,"longSeconds":18.8,"confidence":0.249,"margin":0.031,"groupMargin":0.031,"modal":0.023,"timestamp":1796470359613}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"B Minor","time":21}
+{"time":21,"top1":"B Minor","top2":"G Major","confidence":0.39239518221451036,"margin":0.10908642924041523,"stability":0,"top1Stable":0,"decisionScore":0.20752137648113222,"votes":0,"window":1,"locked":false}
+{"time":22.5,"top1":"B Minor","top2":"G Major","confidence":0.36348732352484514,"margin":0.17957655929027383,"stability":0,"top1Stable":1.5,"decisionScore":0.2050094034608069,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":40,"groupStreak":40,"longSeconds":20.3,"confidence":0.24,"margin":0.044,"groupMargin":0.044,"modal":0.028,"timestamp":1796470361632}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Minor","time":24}
+{"time":24,"top1":"A# Minor","top2":"F# Major","confidence":0.21321438130059403,"margin":0.05120761986276545,"stability":0,"top1Stable":0,"decisionScore":0.13267105602800228,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":45,"groupStreak":45,"longSeconds":22.3,"confidence":0.244,"margin":0.05,"groupMargin":0.05,"modal":0.032,"timestamp":1796470363632}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"D Minor","time":25.5}
+{"time":25.5,"top1":"D Minor","top2":"A# Major","confidence":0.411254668831402,"margin":0.11179669504309042,"stability":0,"top1Stable":0,"decisionScore":0.22393162133567182,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":50,"groupStreak":50,"longSeconds":24.3,"confidence":0.27,"margin":0.055,"groupMargin":0.055,"modal":0.036,"timestamp":1796470365632}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"A# Minor","time":27}
+{"time":27,"top1":"A# Minor","top2":"A# Major","confidence":0.1878466603026705,"margin":0.06694291200372837,"stability":0,"top1Stable":0,"decisionScore":0.09467340930879972,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-54.5,"avg":-42.6,"max":-31.7,"digitalSilence":0},"msSinceFrame":1,"visibility":"visible","framesSeen":2188,"fxOn":true,"timestamp":1796470366008}
+{"event":"INSERTS","which":"MIC1","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1796470367288}
+{"time":28.5,"top1":"A# Minor","top2":"A# Major","confidence":0.4678286059364564,"margin":0.16559291312935348,"stability":0,"top1Stable":1.501,"decisionScore":0.24201068784079152,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":55,"groupStreak":55,"longSeconds":26.3,"confidence":0.207,"margin":0.023,"groupMargin":0.023,"modal":0.029,"timestamp":1796470367621}
+{"event":"INSERTS","which":"MIC2","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1796470368606}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A# Major","time":30}
+{"time":30,"top1":"A# Major","top2":"D Minor","confidence":0.2152195407787036,"margin":0.00794493756067538,"stability":0,"top1Stable":0,"decisionScore":0.13115282208925055,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":60,"groupStreak":60,"longSeconds":28.3,"confidence":0.235,"margin":0.032,"groupMargin":0.032,"modal":0.031,"timestamp":1796470369613}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"A# Minor","time":31.5}
+{"time":31.5,"top1":"A# Minor","top2":"A# Major","confidence":0.16918509110947222,"margin":0.01300338725614092,"stability":0,"top1Stable":0,"decisionScore":0.08982708298395087,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":65,"groupStreak":65,"longSeconds":30.2,"confidence":0.232,"margin":0.033,"groupMargin":0.033,"modal":0.033,"timestamp":1796470371613}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"D Minor","time":33}
+{"time":33,"top1":"D Minor","top2":"A# Major","confidence":0.21781057931938727,"margin":0.03846452480864604,"stability":0,"top1Stable":0,"decisionScore":0.11899360370088857,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"A# Minor","time":34.5}
+{"time":34.5,"top1":"A# Minor","top2":"A# Major","confidence":0,"margin":0.1764261899819637,"stability":0,"top1Stable":0,"decisionScore":0.19657078668343833,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":70,"groupStreak":70,"longSeconds":31.4,"confidence":0,"margin":0.027,"groupMargin":0.027,"modal":0.029,"timestamp":1796470373613}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"D Major","time":36}
+{"time":36,"top1":"D Major","top2":"D Minor","confidence":0.26591588262138505,"margin":0.012403927877917886,"stability":0,"top1Stable":0,"decisionScore":0.14305678857039292,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":75,"groupStreak":75,"longSeconds":33.3,"confidence":0.238,"margin":0.026,"groupMargin":0.026,"modal":0.031,"timestamp":1796470375614}
+{"time":37.5,"top1":"D Major","top2":"D Minor","confidence":0.3362946849406393,"margin":0.08814181451204939,"stability":0,"top1Stable":1.5,"decisionScore":0.20294148859062924,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":80,"groupStreak":80,"longSeconds":35.3,"confidence":0.233,"margin":0.033,"groupMargin":0.033,"modal":0.034,"timestamp":1796470377614}
+{"event":"TOP1_CHANGED","from":"D Major","to":"A# Minor","time":39}
+{"time":39,"top1":"A# Minor","top2":"A# Major","confidence":0.2771765432581375,"margin":0.05716745586269034,"stability":0,"top1Stable":0,"decisionScore":0.14342640567789738,"votes":0,"window":1,"locked":false}
+{"time":40.5,"top1":"A# Minor","top2":"F# Major","confidence":0.2223123916297158,"margin":0.043415393256298784,"stability":0,"top1Stable":1.5,"decisionScore":0.11995986364612012,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":85,"groupStreak":85,"longSeconds":37.3,"confidence":0.201,"margin":0.025,"groupMargin":0.025,"modal":0.033,"timestamp":1796470379614}
+{"time":42,"top1":"A# Minor","top2":"A# Major","confidence":0.4144993917524018,"margin":0.18582113841513914,"stability":0,"top1Stable":3,"decisionScore":0.2182496016076033,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":90,"groupStreak":90,"longSeconds":39.2,"confidence":0.205,"margin":0.023,"groupMargin":0.023,"modal":0.031,"timestamp":1796470381614}
+{"time":43.5,"top1":"A# Minor","top2":"A# Major","confidence":0,"margin":0.12670112071759554,"stability":0,"top1Stable":4.499,"decisionScore":0.1650301807388948,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":95,"groupStreak":95,"longSeconds":40.6,"confidence":0.18,"margin":0.018,"groupMargin":0.018,"modal":0.029,"timestamp":1796470383613}
+{"time":45,"top1":"A# Minor","top2":"F# Major","confidence":0,"margin":0.2826555705940469,"stability":0,"top1Stable":6,"decisionScore":0.3711146941079809,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A# Major","time":46.5}
+{"time":46.5,"top1":"A# Major","top2":"D Minor","confidence":0.28726536693982313,"margin":0.07279011801305418,"stability":0,"top1Stable":0,"decisionScore":0.16003851226630164,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":100,"groupStreak":100,"longSeconds":41.5,"confidence":0.197,"margin":0.027,"groupMargin":0.027,"modal":0.034,"timestamp":1796470385613}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"D Major","time":48}
+{"time":48,"top1":"D Major","top2":"D Minor","confidence":0.4009600386613537,"margin":0.07921140778849256,"stability":0,"top1Stable":0,"decisionScore":0.23306780507655,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":105,"groupStreak":105,"longSeconds":43.1,"confidence":0.222,"margin":0.034,"groupMargin":0.034,"modal":0.04,"timestamp":1796470387614}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D Minor","time":49.5}
+{"time":49.5,"top1":"D Minor","top2":"G Minor","confidence":0.2330514775314598,"margin":0.03292275632166575,"stability":0,"top1Stable":0,"decisionScore":0.12734415233974633,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":110,"groupStreak":110,"longSeconds":45.1,"confidence":0.23,"margin":0.035,"groupMargin":0.035,"modal":0.042,"timestamp":1796470389613}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"D Major","time":51}
+{"time":51,"top1":"D Major","top2":"D Minor","confidence":0.2553115036084177,"margin":0.10745686480572592,"stability":0,"top1Stable":0,"decisionScore":0.1499759122495169,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Major","to":"A# Minor","time":52.5}
+{"time":52.5,"top1":"A# Minor","top2":"C# Major","confidence":0.15883956097455573,"margin":0.14356535486764724,"stability":0,"top1Stable":0,"decisionScore":0.12111840533796298,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":115,"groupStreak":115,"longSeconds":46.9,"confidence":0.213,"margin":0.024,"groupMargin":0.024,"modal":0.038,"timestamp":1796470391613}
+{"time":54,"top1":"A# Minor","top2":"A# Major","confidence":0,"margin":0.15592869614875549,"stability":0,"top1Stable":1.5,"decisionScore":0.09547928747494079,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":120,"groupStreak":120,"longSeconds":47.3,"confidence":0,"margin":0.024,"groupMargin":0.024,"modal":0.038,"timestamp":1796470393614}
+{"time":55.5,"top1":"A# Minor","top2":"A# Major","confidence":0,"margin":0.15172910987075258,"stability":0,"top1Stable":3,"decisionScore":0.09441665690831966,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":125,"groupStreak":125,"longSeconds":47.5,"confidence":0,"margin":0.022,"groupMargin":0.022,"modal":0.037,"timestamp":1796470395613}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A# Major","time":57}
+{"time":57,"top1":"A# Major","top2":"A# Minor","confidence":0.09170832442749657,"margin":0.026324878458595657,"stability":0,"top1Stable":0,"decisionScore":0.053365215892315625,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-45.7,"avg":-36.5,"max":-29.4,"digitalSilence":0},"msSinceFrame":4,"visibility":"visible","framesSeen":4444,"fxOn":true,"timestamp":1796470396095}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"D Minor","time":58.5}
+{"time":58.5,"top1":"D Minor","top2":"D Major","confidence":0,"margin":0.05555859115064049,"stability":0,"top1Stable":0,"decisionScore":0.06197313798578143,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":130,"groupStreak":130,"longSeconds":49,"confidence":0.2,"margin":0.017,"groupMargin":0.017,"modal":0.036,"timestamp":1796470397613}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"A# Minor","time":60}
+{"time":60,"top1":"A# Minor","top2":"A# Major","confidence":0.24841828513287698,"margin":0.08833968535929132,"stability":0,"top1Stable":0,"decisionScore":0.12507075574567192,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":135,"groupStreak":135,"longSeconds":50.4,"confidence":0.195,"margin":0.015,"groupMargin":0.015,"modal":0.039,"timestamp":1796470399614}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"D Major","time":61.5}
+{"time":61.5,"top1":"D Major","top2":"B Minor","confidence":0.31128521971278506,"margin":0.011802721857229304,"stability":0,"top1Stable":0,"decisionScore":0.1935135674051579,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":140,"groupStreak":140,"longSeconds":52.2,"confidence":0.196,"margin":0.018,"groupMargin":0.018,"modal":0.038,"timestamp":1796470401613}
+{"event":"TOP1_CHANGED","from":"D Major","to":"A# Minor","time":63}
+{"time":63,"top1":"A# Minor","top2":"A# Major","confidence":0.2564752387679608,"margin":0.1595876256389473,"stability":0,"top1Stable":0,"decisionScore":0.14770431554634772,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A# Major","time":64.5}
+{"time":64.5,"top1":"A# Major","top2":"D Minor","confidence":0.19769148006903695,"margin":0.02282124130362806,"stability":0,"top1Stable":0,"decisionScore":0.114147654433386,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":145,"groupStreak":145,"longSeconds":54.2,"confidence":0.204,"margin":0.017,"groupMargin":0.017,"modal":0.036,"timestamp":1796470403613}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"A# Minor","time":66}
+{"time":66,"top1":"A# Minor","top2":"A# Major","confidence":0.20732891457844227,"margin":0.017045552563981214,"stability":0,"top1Stable":0,"decisionScore":0.11357265694541835,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":150,"groupStreak":150,"longSeconds":55.8,"confidence":0.193,"margin":0.01,"groupMargin":0.01,"modal":0.033,"timestamp":1796470405614}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"G Minor","time":67.5}
+{"time":67.5,"top1":"G Minor","top2":"A# Major","confidence":0.1591323812575216,"margin":0.06111899238043017,"stability":0,"top1Stable":0,"decisionScore":0.10108975016449212,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":155,"groupStreak":155,"longSeconds":57.6,"confidence":0.194,"margin":0.022,"groupMargin":0.022,"modal":0.036,"timestamp":1796470407614}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"B Minor","time":69}
+{"time":69,"top1":"B Minor","top2":"G Major","confidence":0.12301965460125269,"margin":0.037812821974495814,"stability":0,"top1Stable":0,"decisionScore":0.13636991928006742,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Major","time":70.5}
+{"time":70.5,"top1":"A# Major","top2":"B Minor","confidence":0.028768118775543416,"margin":0.028768118775543416,"stability":0,"top1Stable":0,"decisionScore":0.041841264902160495,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":160,"groupStreak":160,"longSeconds":59.6,"confidence":0.175,"margin":0.017,"groupMargin":0.017,"modal":0.033,"timestamp":1796470409614}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"A# Minor","time":72}
+{"time":72,"top1":"A# Minor","top2":"A# Major","confidence":0.2255708304607273,"margin":0.16507264811851455,"stability":0,"top1Stable":0,"decisionScore":0.1413511111737927,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":165,"groupStreak":165,"longSeconds":61.1,"confidence":0.174,"margin":0.016,"groupMargin":0.016,"modal":0.032,"timestamp":1796470411615}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"F# Minor","time":73.5}
+{"time":73.5,"top1":"F# Minor","top2":"G Minor","confidence":0.08592628425612539,"margin":0.029746638862973462,"stability":0,"top1Stable":0,"decisionScore":0.09227911781146866,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":170,"groupStreak":170,"longSeconds":63.1,"confidence":0.217,"margin":0.036,"groupMargin":0.036,"modal":0.035,"timestamp":1796470413615}
+{"time":75,"top1":"F# Minor","top2":"F Minor","confidence":0.02121943991023934,"margin":0.005902691314763564,"stability":0,"top1Stable":1.5,"decisionScore":0.025751720705124014,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"G Minor","time":76.5}
+{"time":76.5,"top1":"G Minor","top2":"G Major","confidence":0.12336846630410914,"margin":0.011178115105425435,"stability":0,"top1Stable":0,"decisionScore":0.062029140415731564,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":175,"groupStreak":175,"longSeconds":65.1,"confidence":0.246,"margin":0.049,"groupMargin":0.049,"modal":0.038,"timestamp":1796470415613}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"A Minor","time":78}
+{"time":78,"top1":"A Minor","top2":"B Minor","confidence":0.10533900837389656,"margin":0.07146947184820995,"stability":0,"top1Stable":0,"decisionScore":0.1443552497575209,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":180,"groupStreak":180,"longSeconds":66.4,"confidence":0,"margin":0.05,"groupMargin":0.05,"modal":0.035,"timestamp":1796470417613}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"B Minor","time":79.5}
+{"time":79.5,"top1":"B Minor","top2":"F# Minor","confidence":0,"margin":0.07011554478632309,"stability":0,"top1Stable":0,"decisionScore":0.16542172028480912,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":185,"groupStreak":185,"longSeconds":66.8,"confidence":0,"margin":0.047,"groupMargin":0.047,"modal":0.035,"timestamp":1796470419613}
+{"time":81,"top1":"B Minor","top2":"F# Minor","confidence":0,"margin":0.07149025074186205,"stability":0,"top1Stable":1.503,"decisionScore":0.1643119235634144,"votes":0,"window":1,"locked":false}
+{"time":82.5,"top1":"B Minor","top2":"F# Minor","confidence":0,"margin":0.07149025074186205,"stability":0,"top1Stable":3.001,"decisionScore":0.1643119235634144,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":190,"groupStreak":190,"longSeconds":66.8,"confidence":0,"margin":0.047,"groupMargin":0.047,"modal":0.035,"timestamp":1796470421613}
+{"time":84,"top1":"B Minor","top2":"F# Minor","confidence":0,"margin":0.07149025074186205,"stability":0,"top1Stable":4.5,"decisionScore":0.1643119235634144,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":195,"groupStreak":195,"longSeconds":67.2,"confidence":0.235,"margin":0.047,"groupMargin":0.047,"modal":0.035,"timestamp":1796470423613}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"D Major","time":85.5}
+{"time":85.5,"top1":"D Major","top2":"B Minor","confidence":0.48033226073540664,"margin":0.0797075988945205,"stability":0,"top1Stable":0,"decisionScore":0.2966252124985449,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":200,"groupStreak":200,"longSeconds":68.4,"confidence":0,"margin":0.053,"groupMargin":0.053,"modal":0.04,"timestamp":1796470425614}
+{"time":87,"top1":"D Major","top2":"B Minor","confidence":0,"margin":0.015765813208597934,"stability":0,"top1Stable":1.501,"decisionScore":0.273358404020429,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-154,"avg":-64.4,"max":-34.1,"digitalSilence":0},"msSinceFrame":1,"visibility":"visible","framesSeen":6694,"fxOn":true,"timestamp":1796470426097}
+{"time":88.5,"top1":"D Major","top2":"B Minor","confidence":0,"margin":0.015765813208597934,"stability":0,"top1Stable":3,"decisionScore":0.273358404020429,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":205,"groupStreak":205,"longSeconds":68.4,"confidence":0,"margin":0.053,"groupMargin":0.053,"modal":0.04,"timestamp":1796470427613}
+{"time":90,"top1":"D Major","top2":"D Minor","confidence":0.33589613591329276,"margin":0.058389432659007534,"stability":0,"top1Stable":4.5,"decisionScore":0.1897218949266269,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":210,"groupStreak":210,"longSeconds":70,"confidence":0.277,"margin":0.047,"groupMargin":0.047,"modal":0.039,"timestamp":1796470429613}
+{"time":91.5,"top1":"D Major","top2":"G Major","confidence":0.4002524998133076,"margin":0.12091725482784565,"stability":0,"top1Stable":6,"decisionScore":0.2801610272743635,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":215,"groupStreak":215,"longSeconds":71.5,"confidence":0,"margin":0.048,"groupMargin":0.048,"modal":0.041,"timestamp":1796470431613}
+{"time":93,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.14121023669723598,"stability":0,"top1Stable":7.501,"decisionScore":0.24096127181251495,"votes":0,"window":1,"locked":false}
+{"time":94.5,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.0811513529404595,"stability":0,"top1Stable":9.001,"decisionScore":0.18674033436254092,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":220,"groupStreak":220,"longSeconds":71.8,"confidence":0.278,"margin":0.046,"groupMargin":0.046,"modal":0.04,"timestamp":1796470433614}
+{"event":"TOP1_CHANGED","from":"D Major","to":"G# Major","time":96}
+{"time":96,"top1":"G# Major","top2":"F Minor","confidence":0.2786120602660249,"margin":0.036015789653998265,"stability":0,"top1Stable":0,"decisionScore":0.2087634986178799,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":225,"groupStreak":225,"longSeconds":73.1,"confidence":0,"margin":0.042,"groupMargin":0.042,"modal":0.037,"timestamp":1796470435613}
+{"time":97.5,"top1":"G# Major","top2":"A Minor","confidence":0.22054377116855142,"margin":0.08985393170633227,"stability":0,"top1Stable":1.5,"decisionScore":0.15671567848091122,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":230,"groupStreak":230,"longSeconds":73.6,"confidence":0,"margin":0.038,"groupMargin":0.038,"modal":0.035,"timestamp":1796470437613}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"D Major","time":99}
+{"time":99,"top1":"D Major","top2":"D Minor","confidence":0.2941858887594479,"margin":0.00786537133776033,"stability":0,"top1Stable":0,"decisionScore":0.14905882859033937,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Major","to":"F# Major","time":100.5}
+{"time":100.5,"top1":"F# Major","top2":"F# Minor","confidence":0,"margin":0.0010243103741396364,"stability":0,"top1Stable":0,"decisionScore":0.1711360273219224,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":235,"groupStreak":235,"longSeconds":73.9,"confidence":0,"margin":0.04,"groupMargin":0.04,"modal":0.036,"timestamp":1796470439613}
+{"event":"TOP1_CHANGED","from":"F# Major","to":"F Major","time":102}
+{"time":102,"top1":"F Major","top2":"D Minor","confidence":0.3237476991285322,"margin":0.11838532603983698,"stability":0,"top1Stable":0,"decisionScore":0.27125518258374814,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":240,"groupStreak":240,"longSeconds":74.4,"confidence":0,"margin":0.029,"groupMargin":0.029,"modal":0.031,"timestamp":1796470441614}
+{"time":103.5,"top1":"F Major","top2":"A Minor","confidence":0,"margin":0.0972368488625201,"stability":0,"top1Stable":1.5,"decisionScore":0.24828707513359335,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":245,"groupStreak":245,"longSeconds":74.8,"confidence":0,"margin":0.036,"groupMargin":0.036,"modal":0.033,"timestamp":1796470443614}
+{"event":"TOP1_CHANGED","from":"F Major","to":"F# Minor","time":105}
+{"time":105,"top1":"F# Minor","top2":"A Major","confidence":0,"margin":0.09557980778901898,"stability":0,"top1Stable":0,"decisionScore":0.3614317594839076,"votes":0,"window":1,"locked":false}
+{"time":106.5,"top1":"F# Minor","top2":"A Major","confidence":0,"margin":0.09557980778901898,"stability":0,"top1Stable":1.5,"decisionScore":0.3614317594839076,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":250,"groupStreak":250,"longSeconds":75,"confidence":0.271,"margin":0.035,"groupMargin":0.035,"modal":0.032,"timestamp":1796470445614}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"D Major","time":108}
+{"time":108,"top1":"D Major","top2":"D Minor","confidence":0.438584981503484,"margin":0.024455048264673485,"stability":0,"top1Stable":0,"decisionScore":0.23267147364863153,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":255,"groupStreak":255,"longSeconds":77,"confidence":0.281,"margin":0.031,"groupMargin":0.031,"modal":0.034,"timestamp":1796470447613}
+{"time":109.5,"top1":"D Major","top2":"B Minor","confidence":0,"margin":0.10611492049391336,"stability":0,"top1Stable":1.501,"decisionScore":0.27832008049923357,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":260,"groupStreak":260,"longSeconds":77.9,"confidence":0,"margin":0.033,"groupMargin":0.033,"modal":0.034,"timestamp":1796470449613}
+{"time":111,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.07311220842531263,"stability":0,"top1Stable":3,"decisionScore":0.19966006424711924,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D Minor","time":112.5}
+{"time":112.5,"top1":"D Minor","top2":"D Major","confidence":0.2586917019553805,"margin":0.06333047408851017,"stability":0,"top1Stable":0,"decisionScore":0.1297978985685571,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":265,"groupStreak":265,"longSeconds":78.8,"confidence":0,"margin":0.028,"groupMargin":0.028,"modal":0.032,"timestamp":1796470451614}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"G# Major","time":114}
+{"time":114,"top1":"G# Major","top2":"G# Minor","confidence":0.3148827423181983,"margin":0.13011391211383633,"stability":0,"top1Stable":0,"decisionScore":0.20472347666882107,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":270,"groupStreak":270,"longSeconds":79.6,"confidence":0,"margin":0.029,"groupMargin":0.029,"modal":0.031,"timestamp":1796470453613}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"D Minor","time":115.5}
+{"time":115.5,"top1":"D Minor","top2":"A# Major","confidence":0.08257095369505055,"margin":0.040057289968822296,"stability":0,"top1Stable":0,"decisionScore":0.055336842970947334,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":275,"groupStreak":275,"longSeconds":80.9,"confidence":0.279,"margin":0.032,"groupMargin":0.032,"modal":0.029,"timestamp":1796470455613}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"G# Major","time":117}
+{"time":117,"top1":"G# Major","top2":"C# Major","confidence":0.309462971643359,"margin":0.10838913137018619,"stability":0,"top1Stable":0,"decisionScore":0.19394916382767308,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-64.7,"avg":-38.4,"max":-15.5,"digitalSilence":0},"msSinceFrame":2,"visibility":"visible","framesSeen":8951,"fxOn":true,"timestamp":1796470456196}
+{"time":118.5,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.11935550301877479,"stability":0,"top1Stable":1.501,"decisionScore":0.20471367813372587,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":280,"groupStreak":280,"longSeconds":81.9,"confidence":0,"margin":0.027,"groupMargin":0.027,"modal":0.026,"timestamp":1796470457614}
+{"time":120,"top1":"G# Major","top2":"G# Minor","confidence":0,"margin":0.12609658699319692,"stability":0,"top1Stable":3,"decisionScore":0.14747681935453674,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":285,"groupStreak":285,"longSeconds":82.8,"confidence":0,"margin":0.016,"groupMargin":0.016,"modal":0.022,"timestamp":1796470459614}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"D Minor","time":121.5}
+{"time":121.5,"top1":"D Minor","top2":"F Major","confidence":0,"margin":0.15334111377040094,"stability":0,"top1Stable":0,"decisionScore":0.18548094174107566,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":null,"streak":290,"groupStreak":290,"longSeconds":83.6,"confidence":0,"margin":0.025,"groupMargin":0.025,"modal":0.026,"timestamp":1796470461614}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"F Minor","time":123}
+{"time":123,"top1":"F Minor","top2":"C# Major","confidence":0,"margin":0.09183781083599918,"stability":0,"top1Stable":0,"decisionScore":0.1198829580102167,"votes":0,"window":1,"locked":false}
+{"time":124.5,"top1":"F Minor","top2":"F# Minor","confidence":0.07570464063486326,"margin":0.016313520760745104,"stability":0,"top1Stable":1.499,"decisionScore":0.05638438932977388,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":295,"groupStreak":295,"longSeconds":85.4,"confidence":0.299,"margin":0.026,"groupMargin":0.026,"modal":0.023,"timestamp":1796470463613}
+{"event":"LOCK","time":125.2,"key":"D Major","decisionScore":0.319396454691938,"reason":"fallback-timeout","longSeconds":85.8,"margin":0.029755959946727195,"frame":9538,"framesToStable":9538,"firstEvidenceAt":1796470337082,"firstEvidenceFrame":22,"firstProvisionalAt":1796470343610,"firstProvisionalFrame":511}
+{"event":"KEY_LOG","song":"tnd106_4k_tm.muxed.logo.mp4|streamfree.vip","titleHint":null,"timestamp":1796470464015,"key":"D Major","key2":"D Minor","confidence":0.319396454691938,"margin":0.029755959946727195,"bassAgreement":1,"lockMs":127945}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"D Major","time":1.5}
+{"time":1.5,"top1":"D Major","top2":"D Minor","confidence":0.3210082634711463,"margin":0.04388318570428518,"stability":0,"top1Stable":0,"decisionScore":0.16722719423941731,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":301,"groupStreak":301,"longSeconds":87.6,"confidence":0.355,"margin":0.047,"groupMargin":0.047,"modal":0.026,"timestamp":1796470466819}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D# Major","time":3}
+{"time":3,"top1":"D# Major","top2":"G Minor","confidence":0.4335144855648559,"margin":0.21751630848286962,"stability":0,"top1Stable":0,"decisionScore":0.35766342644712656,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"D# Major","to":"G# Minor","time":4.5}
+{"time":4.5,"top1":"G# Minor","top2":"D# Major","confidence":0.23835334212551126,"margin":0.07928304443847989,"stability":0,"top1Stable":0,"decisionScore":0.16833028617935944,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":306,"groupStreak":306,"longSeconds":88.9,"confidence":0.364,"margin":0.056,"groupMargin":0.056,"modal":0.029,"timestamp":1796470468819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"C Major","time":6}
+{"time":6,"top1":"C Major","top2":"A Minor","confidence":0.26127467927335996,"margin":0.07384354011879224,"stability":0,"top1Stable":0,"decisionScore":0.21528347265225373,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":311,"groupStreak":311,"longSeconds":90.9,"confidence":0.367,"margin":0.068,"groupMargin":0.068,"modal":0.031,"timestamp":1796470470819}
+{"event":"TOP1_CHANGED","from":"C Major","to":"A Minor","time":7.5}
+{"time":7.5,"top1":"A Minor","top2":"A# Major","confidence":0.005955051741481865,"margin":0.005955051741481865,"stability":0,"top1Stable":0,"decisionScore":0.1056544657831897,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":316,"groupStreak":316,"longSeconds":92.5,"confidence":0.404,"margin":0.089,"groupMargin":0.089,"modal":0.038,"timestamp":1796470472819}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"G Minor","time":9}
+{"time":9,"top1":"G Minor","top2":"F# Major","confidence":0,"margin":0.11082489595927503,"stability":0,"top1Stable":0,"decisionScore":0.1315017544454623,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"A# Major","time":10.5}
+{"time":10.5,"top1":"A# Major","top2":"A# Minor","confidence":0.2001396189181996,"margin":0.08609038719852624,"stability":0,"top1Stable":0,"decisionScore":0.15835160166062712,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":321,"groupStreak":321,"longSeconds":93.5,"confidence":0,"margin":0.081,"groupMargin":0.081,"modal":0.037,"timestamp":1796470474819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"F Major","time":12}
+{"time":12,"top1":"F Major","top2":"A Minor","confidence":0,"margin":0.0565452802579014,"stability":0,"top1Stable":0,"decisionScore":0.22669910557555983,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":326,"groupStreak":326,"longSeconds":94.9,"confidence":0,"margin":0.081,"groupMargin":0.081,"modal":0.035,"timestamp":1796470476819}
+{"event":"TOP1_CHANGED","from":"F Major","to":"A Minor","time":13.5}
+{"time":13.5,"top1":"A Minor","top2":"F Major","confidence":0,"margin":0.25806684967538274,"stability":0,"top1Stable":0,"decisionScore":0.2972584951854428,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":331,"groupStreak":331,"longSeconds":95.9,"confidence":0.319,"margin":0.066,"groupMargin":0.066,"modal":0.028,"timestamp":1796470478819}
+{"time":15,"top1":"A Minor","top2":"G# Minor","confidence":0.014879404610944669,"margin":0.014879404610944669,"stability":0,"top1Stable":1.5,"decisionScore":0.0813534775304186,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"G# Minor","time":16.5}
+{"time":16.5,"top1":"G# Minor","top2":"B Major","confidence":0,"margin":0.030350276512718433,"stability":0,"top1Stable":0,"decisionScore":0.09616492749423367,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":336,"groupStreak":336,"longSeconds":97.7,"confidence":0.322,"margin":0.069,"groupMargin":0.069,"modal":0.03,"timestamp":1796470480819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"F# Major","time":18}
+{"time":18,"top1":"F# Major","top2":"F# Minor","confidence":0.27640217227075703,"margin":0.08304671211143372,"stability":0,"top1Stable":0,"decisionScore":0.15683995780078455,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":341,"groupStreak":341,"longSeconds":99.5,"confidence":0.361,"margin":0.083,"groupMargin":0.083,"modal":0.04,"timestamp":1796470482819}
+{"time":19.5,"top1":"F# Major","top2":"F# Minor","confidence":0.2726507131756359,"margin":0.08029151456484013,"stability":0,"top1Stable":1.501,"decisionScore":0.15495838873452755,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":346,"groupStreak":346,"longSeconds":101.5,"confidence":0.286,"margin":0.04,"groupMargin":0.04,"modal":0.042,"timestamp":1796470484819}
+{"event":"TOP1_CHANGED","from":"F# Major","to":"A# Minor","time":21}
+{"time":21,"top1":"A# Minor","top2":"F# Major","confidence":0.2918960173051993,"margin":0.1188959506492786,"stability":0,"top1Stable":0,"decisionScore":0.1489172543337011,"votes":0,"window":0,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-74.4,"avg":-32.1,"max":-16.6,"digitalSilence":0},"msSinceFrame":3,"visibility":"visible","framesSeen":11208,"fxOn":true,"timestamp":1796470486296}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A# Major","time":22.5}
+{"time":22.5,"top1":"A# Major","top2":"A# Minor","confidence":0,"margin":0.06582161675928105,"stability":0,"top1Stable":0,"decisionScore":0.16631349463411574,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":351,"groupStreak":351,"longSeconds":102.6,"confidence":0,"margin":0.015,"groupMargin":0.015,"modal":0.036,"timestamp":1796470486819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"G Major","time":24}
+{"time":24,"top1":"G Major","top2":"G Minor","confidence":0.0986711234572908,"margin":0.031223814930150084,"stability":0,"top1Stable":0,"decisionScore":0.07534112475852983,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":356,"groupStreak":356,"longSeconds":104.2,"confidence":0.254,"margin":0.03,"groupMargin":0.03,"modal":0.04,"timestamp":1796470488819}
+{"event":"TOP1_CHANGED","from":"G Major","to":"G# Minor","time":25.5}
+{"time":25.5,"top1":"G# Minor","top2":"E Major","confidence":0,"margin":0.09885073206994244,"stability":0,"top1Stable":0,"decisionScore":0.17766525260340255,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":361,"groupStreak":361,"longSeconds":105.8,"confidence":0.246,"margin":0.025,"groupMargin":0.025,"modal":0.038,"timestamp":1796470490819}
+{"time":27,"top1":"G# Minor","top2":"E Major","confidence":0,"margin":0.02606911833132114,"stability":0,"top1Stable":1.5,"decisionScore":0.08414769176656173,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"A Major","time":28.5}
+{"time":28.5,"top1":"A Major","top2":"D Major","confidence":0.20925891353552656,"margin":0.06744809787088302,"stability":0,"top1Stable":0,"decisionScore":0.15490797041616086,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":366,"groupStreak":366,"longSeconds":106.4,"confidence":0.262,"margin":0.038,"groupMargin":0.038,"modal":0.041,"timestamp":1796470492819}
+{"event":"TOP1_CHANGED","from":"A Major","to":"D Major","time":30}
+{"time":30,"top1":"D Major","top2":"A Major","confidence":0.22564723807517156,"margin":0.04677591967901468,"stability":0,"top1Stable":0,"decisionScore":0.1305112400212409,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":371,"groupStreak":371,"longSeconds":108.3,"confidence":0,"margin":0.048,"groupMargin":0.048,"modal":0.037,"timestamp":1796470494819}
+{"event":"TOP1_CHANGED","from":"D Major","to":"A Major","time":31.5}
+{"time":31.5,"top1":"A Major","top2":"D Major","confidence":0.26676888896064055,"margin":0.10809644657325346,"stability":0,"top1Stable":0,"decisionScore":0.18060666085176452,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":376,"groupStreak":376,"longSeconds":109.9,"confidence":0.259,"margin":0.041,"groupMargin":0.041,"modal":0.034,"timestamp":1796470496819}
+{"time":33,"top1":"A Major","top2":"D Major","confidence":0.26200567297573973,"margin":0.10251984169497674,"stability":0,"top1Stable":1.5,"decisionScore":0.17842747440076395,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"A Major","to":"B Minor","time":34.5}
+{"time":34.5,"top1":"B Minor","top2":"D Major","confidence":0,"margin":0.22297740506801894,"stability":0,"top1Stable":0,"decisionScore":0.407335309311896,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":381,"groupStreak":381,"longSeconds":110.9,"confidence":0.259,"margin":0.038,"groupMargin":0.038,"modal":0.03,"timestamp":1796470498819}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"D Major","time":36}
+{"time":36,"top1":"D Major","top2":"D Minor","confidence":0.16071491917414593,"margin":0.09921745261993353,"stability":0,"top1Stable":0,"decisionScore":0.08239916421096782,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":386,"groupStreak":386,"longSeconds":112.8,"confidence":0.263,"margin":0.035,"groupMargin":0.035,"modal":0.029,"timestamp":1796470500819}
+{"event":"TOP1_CHANGED","from":"D Major","to":"C# Major","time":37.5}
+{"time":37.5,"top1":"C# Major","top2":"C# Minor","confidence":0.23526778059371298,"margin":0.06816754458408819,"stability":0,"top1Stable":0,"decisionScore":0.20920564101172123,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":391,"groupStreak":391,"longSeconds":114.8,"confidence":0.244,"margin":0.032,"groupMargin":0.032,"modal":0.032,"timestamp":1796470502819}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"G# Major","time":39}
+{"time":39,"top1":"G# Major","top2":"A Minor","confidence":0,"margin":0.12030028967709094,"stability":0,"top1Stable":0,"decisionScore":0.1507283875573197,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"C Major","time":40.5}
+{"time":40.5,"top1":"C Major","top2":"C Minor","confidence":0.10471871185495994,"margin":0.006488928871579258,"stability":0,"top1Stable":0,"decisionScore":0.07657618220740123,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":396,"groupStreak":396,"longSeconds":116.5,"confidence":0.224,"margin":0.033,"groupMargin":0.033,"modal":0.024,"timestamp":1796470504820}
+{"event":"TOP1_CHANGED","from":"C Major","to":"E Minor","time":42}
+{"time":42,"top1":"E Minor","top2":"E Major","confidence":0,"margin":0.018232209622670303,"stability":0,"top1Stable":0,"decisionScore":0.0853104282909559,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":401,"groupStreak":401,"longSeconds":117.9,"confidence":0,"margin":0.038,"groupMargin":0.038,"modal":0.025,"timestamp":1796470506819}
+{"event":"TOP1_CHANGED","from":"E Minor","to":"G# Minor","time":43.5}
+{"time":43.5,"top1":"G# Minor","top2":"E Minor","confidence":0.26012184172792385,"margin":0.045538475316162175,"stability":0,"top1Stable":0,"decisionScore":0.18164665017406673,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":406,"groupStreak":406,"longSeconds":119.3,"confidence":0,"margin":0.039,"groupMargin":0.039,"modal":0.024,"timestamp":1796470508819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"G# Major","time":45}
+{"time":45,"top1":"G# Major","top2":"C# Major","confidence":0.1326279887013339,"margin":0.06411538613685192,"stability":0,"top1Stable":0,"decisionScore":0.09973083133446722,"votes":0,"window":0,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"A# Major","time":46.5}
+{"time":46.5,"top1":"A# Major","top2":"A# Minor","confidence":0.19652170773563207,"margin":0.06158475182933576,"stability":0,"top1Stable":0,"decisionScore":0.12547312802952496,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":411,"groupStreak":411,"longSeconds":120.5,"confidence":0.224,"margin":0.03,"groupMargin":0.03,"modal":0.025,"timestamp":1796470510819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"F Minor","time":48}
+{"time":48,"top1":"F Minor","top2":"G# Major","confidence":0,"margin":0.011748783345123415,"stability":0,"top1Stable":0,"decisionScore":0.09879920451812696,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":416,"groupStreak":416,"longSeconds":121.7,"confidence":0.166,"margin":0.009,"groupMargin":0.009,"modal":0.021,"timestamp":1796470512819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"A# Minor","time":49.5}
+{"time":49.5,"top1":"A# Minor","top2":"G# Major","confidence":0.5730067648479507,"margin":0.3038323807615132,"stability":1,"top1Stable":0,"decisionScore":0.621870355575447,"votes":1,"window":1,"locked":false,"highConfidenceStreak":0}
+{"event":"KEY_LONG_GATE","why":"streak","long":"7-Minor","locked":"2-Major","streak":4,"groupStreak":4,"longSeconds":123.5,"confidence":0.19,"margin":0.014,"groupMargin":0.014,"modal":0.041,"timestamp":1796470514819}
+{"time":51,"top1":"A# Minor","top2":"F# Major","confidence":0.057952527801626706,"margin":0.005676887784864082,"stability":0,"top1Stable":1.5,"decisionScore":0.04017190018784496,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-73.1,"avg":-41.3,"max":-16.9,"digitalSilence":0},"msSinceFrame":11,"visibility":"visible","framesSeen":13457,"fxOn":true,"timestamp":1796470516295}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"F# Minor","time":52.5}
+{"time":52.5,"top1":"F# Minor","top2":"A# Minor","confidence":0.21501513824696883,"margin":0.13840187013278193,"stability":0,"top1Stable":0,"decisionScore":0.13737518497685144,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":4,"groupStreak":4,"longSeconds":125.2,"confidence":0,"margin":0.012,"groupMargin":0.012,"modal":0.021,"timestamp":1796470516819}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"C# Major","time":54}
+{"time":54,"top1":"C# Major","top2":"C# Minor","confidence":0,"margin":0.06903776207223644,"stability":0,"top1Stable":0,"decisionScore":0.17393969549701035,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":9,"groupStreak":9,"longSeconds":126.7,"confidence":0,"margin":0.023,"groupMargin":0.023,"modal":0.026,"timestamp":1796470518819}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"G Major","time":55.5}
+{"time":55.5,"top1":"G Major","top2":"G Minor","confidence":0,"margin":0.01995661551343264,"stability":0,"top1Stable":0,"decisionScore":0.01358691957253989,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":14,"groupStreak":14,"longSeconds":128.1,"confidence":0.2,"margin":0.013,"groupMargin":0.013,"modal":0.015,"timestamp":1796470520820}
+{"event":"TOP1_CHANGED","from":"G Major","to":"G# Minor","time":57}
+{"time":57,"top1":"G# Minor","top2":"G# Major","confidence":0.22924771095746788,"margin":0.06910772536085191,"stability":0,"top1Stable":0,"decisionScore":0.12077960976201357,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"A Minor","time":58.5}
+{"time":58.5,"top1":"A Minor","top2":"F Major","confidence":0,"margin":0.21403182263215065,"stability":0,"top1Stable":0,"decisionScore":0.2502725015586014,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":5,"groupStreak":5,"longSeconds":129.8,"confidence":0,"margin":0.121,"groupMargin":0.121,"modal":0.034,"timestamp":1796470522820}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"G# Minor","time":60}
+{"time":60,"top1":"G# Minor","top2":"F Minor","confidence":0.13657050318175973,"margin":0.047470309537577804,"stability":0,"top1Stable":0,"decisionScore":0.08548552134214267,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":10,"groupStreak":10,"longSeconds":131.7,"confidence":0.387,"margin":0.127,"groupMargin":0.127,"modal":0.037,"timestamp":1796470524821}
+{"time":61.5,"top1":"G# Minor","top2":"F Minor","confidence":0.08327962527932462,"margin":0.01807013802954005,"stability":0,"top1Stable":1.499,"decisionScore":0.05963542374007641,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":15,"groupStreak":15,"longSeconds":133.5,"confidence":0.409,"margin":0.153,"groupMargin":0.153,"modal":0.049,"timestamp":1796470526821}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"A# Major","time":63}
+{"time":63,"top1":"A# Major","top2":"A# Minor","confidence":0,"margin":0.07057137715886658,"stability":0,"top1Stable":0,"decisionScore":0.14778016952648607,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"F Minor","time":64.5}
+{"time":64.5,"top1":"F Minor","top2":"G# Major","confidence":0.28532162078801965,"margin":0.06649271087242564,"stability":0,"top1Stable":0,"decisionScore":0.26610851132926927,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":20,"groupStreak":20,"longSeconds":135.1,"confidence":0.368,"margin":0.119,"groupMargin":0.119,"modal":0.041,"timestamp":1796470528821}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"G Major","time":66}
+{"time":66,"top1":"G Major","top2":"F Minor","confidence":0,"margin":0.021859435222135293,"stability":0,"top1Stable":0,"decisionScore":0.052428251886930705,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":25,"groupStreak":25,"longSeconds":136.4,"confidence":0.477,"margin":0.181,"groupMargin":0.181,"modal":0.086,"timestamp":1796470530821}
+{"event":"TOP1_CHANGED","from":"G Major","to":"D Minor","time":67.5}
+{"time":67.5,"top1":"D Minor","top2":"A# Major","confidence":0.36293434306964345,"margin":0.21699199421158927,"stability":0,"top1Stable":0,"decisionScore":0.23944611508291888,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":30,"groupStreak":30,"longSeconds":138.1,"confidence":0,"margin":0.228,"groupMargin":0.228,"modal":0.125,"timestamp":1796470532820}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"B Minor","time":69}
+{"time":69,"top1":"B Minor","top2":"B Major","confidence":0,"margin":0.006927671664524682,"stability":0,"top1Stable":0,"decisionScore":0.1186652051626406,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"G Minor","time":70.5}
+{"time":70.5,"top1":"G Minor","top2":"G Major","confidence":0.2549579824336904,"margin":0.11337047641769415,"stability":0,"top1Stable":0,"decisionScore":0.1862360536575161,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"modal","long":"2-Minor","locked":"2-Major","streak":35,"groupStreak":35,"longSeconds":139.6,"confidence":0.645,"margin":0.245,"groupMargin":0.245,"modal":0.097,"timestamp":1796470534819}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"C Major","time":72}
+{"time":72,"top1":"C Major","top2":"A Minor","confidence":0,"margin":0.039671567038013056,"stability":0,"top1Stable":0,"decisionScore":0.17798752334191348,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"modal","long":"2-Minor","locked":"2-Major","streak":40,"groupStreak":40,"longSeconds":141,"confidence":0.646,"margin":0.251,"groupMargin":0.251,"modal":0.092,"timestamp":1796470536819}
+{"event":"TOP1_CHANGED","from":"C Major","to":"F Minor","time":73.5}
+{"time":73.5,"top1":"F Minor","top2":"G# Major","confidence":0.20594343449026536,"margin":0.07286623911199475,"stability":0,"top1Stable":0,"decisionScore":0.25041966321059217,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"modal","long":"2-Minor","locked":"2-Major","streak":45,"groupStreak":45,"longSeconds":142.6,"confidence":0.626,"margin":0.237,"groupMargin":0.237,"modal":0.074,"timestamp":1796470538819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"F# Minor","time":75}
+{"time":75,"top1":"F# Minor","top2":"C# Major","confidence":0.33214048636127963,"margin":0.07485232456707158,"stability":0,"top1Stable":0,"decisionScore":0.20338657713849145,"votes":0,"window":1,"locked":false}
+{"time":76.5,"top1":"F# Minor","top2":"C# Major","confidence":0,"margin":0.07113846640260202,"stability":0,"top1Stable":1.5,"decisionScore":0.19818062193021918,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"modal","long":"2-Minor","locked":"2-Major","streak":50,"groupStreak":50,"longSeconds":143,"confidence":0.614,"margin":0.228,"groupMargin":0.228,"modal":0.069,"timestamp":1796470540819}
+{"time":78,"top1":"F# Minor","top2":"C# Major","confidence":0.3365907410247731,"margin":0.07710805667136822,"stability":0,"top1Stable":3,"decisionScore":0.20073816731972596,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"modal","long":"2-Minor","locked":"2-Major","streak":55,"groupStreak":55,"longSeconds":144.3,"confidence":0.616,"margin":0.229,"groupMargin":0.229,"modal":0.072,"timestamp":1796470542819}
+{"time":79.5,"top1":"F# Minor","top2":"C# Major","confidence":0.3742527956542312,"margin":0.10468819418513109,"stability":0,"top1Stable":4.5,"decisionScore":0.2159278040971611,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":60,"groupStreak":60,"longSeconds":146.2,"confidence":0.515,"margin":0.165,"groupMargin":0.165,"modal":0.056,"timestamp":1796470544819}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"G Major","time":81}
+{"time":81,"top1":"G Major","top2":"G Minor","confidence":0.09733464920734665,"margin":0.020307430802659676,"stability":0,"top1Stable":0,"decisionScore":0.06590667611695784,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-56.9,"avg":-37.7,"max":-17.9,"digitalSilence":0},"msSinceFrame":7,"visibility":"visible","framesSeen":15707,"fxOn":true,"timestamp":1796470546296}
+{"event":"TOP1_CHANGED","from":"G Major","to":"F# Minor","time":82.5}
+{"time":82.5,"top1":"F# Minor","top2":"D Major","confidence":0.6085753624383473,"margin":0.31248051244658337,"stability":0.25,"top1Stable":0,"decisionScore":0.4414785424232879,"votes":1,"window":2,"locked":false,"highConfidenceStreak":0}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":65,"groupStreak":65,"longSeconds":147.9,"confidence":0.48,"margin":0.143,"groupMargin":0.143,"modal":0.048,"timestamp":1796470546819}
+{"time":84,"top1":"F# Minor","top2":"D Major","confidence":0.24684487261029153,"margin":0.05062414914758551,"stability":0,"top1Stable":1.5,"decisionScore":0.1464624824900817,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":70,"groupStreak":70,"longSeconds":149.6,"confidence":0.434,"margin":0.134,"groupMargin":0.134,"modal":0.046,"timestamp":1796470548819}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"D Major","time":85.5}
+{"time":85.5,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.016777763501626408,"stability":0,"top1Stable":0,"decisionScore":0.018883887731832007,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":75,"groupStreak":75,"longSeconds":151.2,"confidence":0.403,"margin":0.118,"groupMargin":0.118,"modal":0.044,"timestamp":1796470550819}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D Minor","time":87}
+{"time":87,"top1":"D Minor","top2":"A Major","confidence":0,"margin":0.006541527765825728,"stability":0,"top1Stable":0,"decisionScore":0.03546341154965546,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"D Major","time":88.5}
+{"time":88.5,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.03034809403989369,"stability":0,"top1Stable":0,"decisionScore":0.023933713456301443,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":80,"groupStreak":80,"longSeconds":152.1,"confidence":0,"margin":0.103,"groupMargin":0.103,"modal":0.041,"timestamp":1796470552819}
+{"time":90,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.009441609330250067,"stability":0,"top1Stable":1.5,"decisionScore":0.00732037080099112,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":85,"groupStreak":85,"longSeconds":152.1,"confidence":0,"margin":0.103,"groupMargin":0.103,"modal":0.041,"timestamp":1796470554820}
+{"time":91.5,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.0871904549133119,"stability":0,"top1Stable":3,"decisionScore":0.08390074585448153,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":90,"groupStreak":90,"longSeconds":152.2,"confidence":0,"margin":0.098,"groupMargin":0.098,"modal":0.039,"timestamp":1796470556819}
+{"time":93,"top1":"D Major","top2":"D Minor","confidence":0,"margin":0.0820456608066259,"stability":0,"top1Stable":4.5,"decisionScore":0.08058535166086955,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D Minor","time":94.5}
+{"time":94.5,"top1":"D Minor","top2":"D Major","confidence":0,"margin":0.08317701747273681,"stability":0,"top1Stable":0,"decisionScore":0.07028529916146585,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":95,"groupStreak":95,"longSeconds":152.4,"confidence":0.362,"margin":0.1,"groupMargin":0.1,"modal":0.04,"timestamp":1796470558819}
+{"time":96,"top1":"D Minor","top2":"D Major","confidence":0,"margin":0.056778079087530964,"stability":0,"top1Stable":1.5,"decisionScore":0.049980790829549614,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":100,"groupStreak":100,"longSeconds":152.9,"confidence":0,"margin":0.09,"groupMargin":0.09,"modal":0.037,"timestamp":1796470560819}
+{"time":97.5,"top1":"D Minor","top2":"D Major","confidence":0,"margin":0.049571279226713894,"stability":0,"top1Stable":3,"decisionScore":0.03970509644358412,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":105,"groupStreak":105,"longSeconds":153.4,"confidence":0,"margin":0.087,"groupMargin":0.087,"modal":0.036,"timestamp":1796470562819}
+{"time":99,"top1":"D Minor","top2":"D Major","confidence":0.057342071827140406,"margin":0.057342071827140406,"stability":0,"top1Stable":4.5,"decisionScore":0.048409489644573866,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"A# Major","time":100.5}
+{"time":100.5,"top1":"A# Major","top2":"D Minor","confidence":0,"margin":0.13606680163811258,"stability":0,"top1Stable":0,"decisionScore":0.18234409171316854,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":110,"groupStreak":110,"longSeconds":153.6,"confidence":0,"margin":0.095,"groupMargin":0.095,"modal":0.038,"timestamp":1796470564819}
+{"time":102,"top1":"A# Major","top2":"D Minor","confidence":0.27517341138845697,"margin":0.11076323540599203,"stability":0,"top1Stable":1.499,"decisionScore":0.16402977937804689,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":115,"groupStreak":115,"longSeconds":154.2,"confidence":0,"margin":0.091,"groupMargin":0.091,"modal":0.038,"timestamp":1796470566819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"D Minor","time":103.5}
+{"time":103.5,"top1":"D Minor","top2":"A# Major","confidence":0,"margin":0.058456933663881494,"stability":0,"top1Stable":0,"decisionScore":0.05660771603602201,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":120,"groupStreak":120,"longSeconds":154.5,"confidence":0.315,"margin":0.094,"groupMargin":0.094,"modal":0.039,"timestamp":1796470568819}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"C Major","time":105}
+{"time":105,"top1":"C Major","top2":"C Minor","confidence":0,"margin":0.03811496614923543,"stability":0,"top1Stable":0,"decisionScore":0.15414533287577836,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"C Major","to":"F Minor","time":106.5}
+{"time":106.5,"top1":"F Minor","top2":"C# Major","confidence":0,"margin":0.023043875854236784,"stability":0,"top1Stable":0,"decisionScore":0.03924241335189505,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":125,"groupStreak":125,"longSeconds":156.1,"confidence":0.341,"margin":0.092,"groupMargin":0.092,"modal":0.04,"timestamp":1796470570819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"E Minor","time":108}
+{"time":108,"top1":"E Minor","top2":"F Major","confidence":0.08322752213248356,"margin":0.016926095373171968,"stability":0,"top1Stable":0,"decisionScore":0.1415829289923407,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":130,"groupStreak":130,"longSeconds":157.8,"confidence":0,"margin":0.079,"groupMargin":0.079,"modal":0.033,"timestamp":1796470572819}
+{"event":"TOP1_CHANGED","from":"E Minor","to":"F# Minor","time":109.5}
+{"time":109.5,"top1":"F# Minor","top2":"D Major","confidence":0.2561504303201376,"margin":0.10845220821501877,"stability":0,"top1Stable":0,"decisionScore":0.23224735294055976,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":135,"groupStreak":135,"longSeconds":159.6,"confidence":0.296,"margin":0.048,"groupMargin":0.048,"modal":0.024,"timestamp":1796470574819}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"C Major","time":111}
+{"time":111,"top1":"C Major","top2":"C Minor","confidence":0.2193072133367838,"margin":0.045378277552033996,"stability":0,"top1Stable":0,"decisionScore":0.11786805089995564,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-58.7,"avg":-32,"max":-16.4,"digitalSilence":0},"msSinceFrame":8,"visibility":"visible","framesSeen":17964,"fxOn":true,"timestamp":1796470576395}
+{"event":"TOP1_CHANGED","from":"C Major","to":"A Major","time":112.5}
+{"time":112.5,"top1":"A Major","top2":"D Major","confidence":0.07056426529449453,"margin":0.05883696109300224,"stability":0,"top1Stable":0,"decisionScore":0.07211474534635519,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":140,"groupStreak":140,"longSeconds":161.6,"confidence":0.283,"margin":0.033,"groupMargin":0.033,"modal":0.02,"timestamp":1796470576819}
+{"time":114,"top1":"A Major","top2":"D Major","confidence":0.06418335330392505,"margin":0.03019215626023375,"stability":0,"top1Stable":1.5,"decisionScore":0.05399307866710604,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":145,"groupStreak":145,"longSeconds":163.5,"confidence":0.258,"margin":0.013,"groupMargin":0.013,"modal":0.015,"timestamp":1796470578819}
+{"event":"TOP1_CHANGED","from":"A Major","to":"G# Minor","time":115.5}
+{"time":115.5,"top1":"G# Minor","top2":"E Minor","confidence":0.09636389552190447,"margin":0.054142087622484625,"stability":0,"top1Stable":0,"decisionScore":0.13781378669673838,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":150,"groupStreak":150,"longSeconds":164.6,"confidence":0,"margin":0.008,"groupMargin":0.008,"modal":0.012,"timestamp":1796470580819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"D# Minor","time":117}
+{"time":117,"top1":"D# Minor","top2":"B Major","confidence":0.3327921186585213,"margin":0.16336930591292637,"stability":0,"top1Stable":0,"decisionScore":0.23817766864513906,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"D# Minor","to":"B Major","time":118.5}
+{"time":118.5,"top1":"B Major","top2":"E Major","confidence":0.07007947436990378,"margin":0.017859334234214375,"stability":0,"top1Stable":0,"decisionScore":0.07898488295176699,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":2,"groupStreak":2,"longSeconds":166.2,"confidence":0.259,"margin":0.007,"groupMargin":0.007,"modal":0.014,"timestamp":1796470582819}
+{"event":"TOP1_CHANGED","from":"B Major","to":"F Minor","time":120}
+{"time":120,"top1":"F Minor","top2":"C# Major","confidence":0.08703868526108574,"margin":0.08703868526108574,"stability":0,"top1Stable":0,"decisionScore":0.10970608120570165,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":3,"groupStreak":3,"longSeconds":168,"confidence":0.247,"margin":0.004,"groupMargin":0.004,"modal":0.008,"timestamp":1796470584819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"F# Major","time":121.5}
+{"time":121.5,"top1":"F# Major","top2":"F# Minor","confidence":0.004715354815427811,"margin":0.0004373303561847619,"stability":0,"top1Stable":0,"decisionScore":0.01032610352207356,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":169.9,"confidence":0.177,"margin":0.002,"groupMargin":0.002,"modal":0.004,"timestamp":1796470586819}
+{"event":"TOP1_CHANGED","from":"F# Major","to":"B Minor","time":123}
+{"time":123,"top1":"B Minor","top2":"D Major","confidence":0.2909542245564094,"margin":0.03984873793017635,"stability":0,"top1Stable":0,"decisionScore":0.2095393927937818,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"B Major","time":124.5}
+{"time":124.5,"top1":"B Major","top2":"B Minor","confidence":0,"margin":0.02918212801129133,"stability":0,"top1Stable":0,"decisionScore":0.042248363875499295,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":6,"groupStreak":6,"longSeconds":171.6,"confidence":0.183,"margin":0.007,"groupMargin":0.007,"modal":0.001,"timestamp":1796470588819}
+{"event":"TOP1_CHANGED","from":"B Major","to":"F Major","time":126}
+{"time":126,"top1":"F Major","top2":"F Minor","confidence":0,"margin":0.055148426561453356,"stability":0,"top1Stable":0,"decisionScore":0.10900201101408247,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":11,"groupStreak":11,"longSeconds":172.2,"confidence":0.18,"margin":0.007,"groupMargin":0.007,"modal":0.001,"timestamp":1796470590819}
+{"event":"TOP1_CHANGED","from":"F Major","to":"G Major","time":127.5}
+{"time":127.5,"top1":"G Major","top2":"E Minor","confidence":0.26447347759972106,"margin":0.04145509698145888,"stability":0,"top1Stable":0,"decisionScore":0.19556249477545307,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":2,"groupStreak":2,"longSeconds":173.3,"confidence":0.183,"margin":0.004,"groupMargin":0.004,"modal":0.007,"timestamp":1796470592819}
+{"event":"TOP1_CHANGED","from":"G Major","to":"C Major","time":129}
+{"time":129,"top1":"C Major","top2":"E Minor","confidence":0,"margin":0.010895309217818727,"stability":0,"top1Stable":0,"decisionScore":0.1506114763831195,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"C Major","to":"C# Major","time":130.5}
+{"time":130.5,"top1":"C# Major","top2":"F Minor","confidence":0,"margin":0.02607169043478541,"stability":0,"top1Stable":0,"decisionScore":0.256172510403604,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":3,"groupStreak":3,"longSeconds":174.9,"confidence":0.192,"margin":0.01,"groupMargin":0.01,"modal":0.002,"timestamp":1796470594819}
+{"time":132,"top1":"C# Major","top2":"F Minor","confidence":0,"margin":0.026021968688406116,"stability":0,"top1Stable":1.5,"decisionScore":0.25579840287874583,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":175.6,"confidence":0.201,"margin":0.008,"groupMargin":0.008,"modal":0.003,"timestamp":1796470596819}
+{"time":133.5,"top1":"C# Major","top2":"F Minor","confidence":0.22105507554192258,"margin":0.02283861293880396,"stability":0,"top1Stable":3,"decisionScore":0.25043763504314265,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-76,"levelStats":{"n":75,"finite":75,"min":-79.1,"avg":-72.3,"max":-65.9,"digitalSilence":0},"msSinceFrame":12,"framesSeen":19606,"timestamp":1796470598296}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":6,"groupStreak":6,"longSeconds":177.5,"confidence":0,"margin":0.032,"groupMargin":0.032,"modal":0.001,"timestamp":1796470598819}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"A# Minor","time":135}
+{"time":135,"top1":"A# Minor","top2":"F Major","confidence":0.2786549346396438,"margin":0.07505318558332658,"stability":0,"top1Stable":0,"decisionScore":0.2046760207746014,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-23.4,"levelStats":{"n":75,"finite":75,"min":-77.9,"avg":-49.2,"max":-15.9,"digitalSilence":0},"msSinceFrame":12,"framesSeen":19666,"timestamp":1796470599096}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"F Major","time":136.5}
+{"time":136.5,"top1":"F Major","top2":"C Major","confidence":0.11525135012934921,"margin":0.010065270339183696,"stability":0,"top1Stable":0,"decisionScore":0.11352058005304423,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":11,"groupStreak":11,"longSeconds":178.9,"confidence":0.373,"margin":0.115,"groupMargin":0.115,"modal":0.03,"timestamp":1796470600819}
+{"event":"TOP1_CHANGED","from":"F Major","to":"B Minor","time":138}
+{"time":138,"top1":"B Minor","top2":"C Major","confidence":0.04575864368677618,"margin":0.01747032207029031,"stability":0,"top1Stable":0,"decisionScore":0.04052489672180436,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":16,"groupStreak":16,"longSeconds":180.8,"confidence":0.452,"margin":0.156,"groupMargin":0.156,"modal":0.042,"timestamp":1796470602820}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"G# Major","time":139.5}
+{"time":139.5,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.2953684655375768,"stability":0,"top1Stable":0,"decisionScore":0.4090283343168206,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":21,"groupStreak":21,"longSeconds":181.4,"confidence":0,"margin":0.151,"groupMargin":0.151,"modal":0.04,"timestamp":1796470604820}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"C# Major","time":141}
+{"time":141,"top1":"C# Major","top2":"G# Major","confidence":0.3673395551217945,"margin":0.058523764747748785,"stability":0,"top1Stable":0,"decisionScore":0.24869146140169657,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-72.2,"avg":-50.9,"max":-34.8,"digitalSilence":0},"msSinceFrame":3,"visibility":"visible","framesSeen":20214,"fxOn":true,"timestamp":1796470606395}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"F# Minor","time":142.5}
+{"time":142.5,"top1":"F# Minor","top2":"D Major","confidence":0.23145853915408288,"margin":0.1091536937901586,"stability":0,"top1Stable":0,"decisionScore":0.2704194064263024,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":26,"groupStreak":26,"longSeconds":182.9,"confidence":0.441,"margin":0.134,"groupMargin":0.134,"modal":0.035,"timestamp":1796470606819}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"G# Minor","time":144}
+{"time":144,"top1":"G# Minor","top2":"A Minor","confidence":0,"margin":0.06474314922936458,"stability":0,"top1Stable":0,"decisionScore":0.13915899858580172,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":31,"groupStreak":31,"longSeconds":184,"confidence":0.444,"margin":0.129,"groupMargin":0.129,"modal":0.038,"timestamp":1796470608821}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"A Minor","time":145.5}
+{"time":145.5,"top1":"A Minor","top2":"A Major","confidence":0,"margin":0.09059006511797627,"stability":0,"top1Stable":0,"decisionScore":0.0634330158822335,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":36,"groupStreak":36,"longSeconds":185.5,"confidence":0.398,"margin":0.11,"groupMargin":0.11,"modal":0.033,"timestamp":1796470610819}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"G Minor","time":147}
+{"time":147,"top1":"G Minor","top2":"G Major","confidence":0.4165728690468085,"margin":0.10503755179830976,"stability":0,"top1Stable":0,"decisionScore":0.21217134322682168,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"A# Major","time":148.5}
+{"time":148.5,"top1":"A# Major","top2":"G Minor","confidence":0.06244275857260134,"margin":0.03617889314055739,"stability":0,"top1Stable":0,"decisionScore":0.07567263693039371,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":41,"groupStreak":41,"longSeconds":186.5,"confidence":0.396,"margin":0.113,"groupMargin":0.113,"modal":0.034,"timestamp":1796470612819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"G Minor","time":150}
+{"time":150,"top1":"G Minor","top2":"G Major","confidence":0.3350334037128438,"margin":0.07686077735025676,"stability":0,"top1Stable":0,"decisionScore":0.18264808299569005,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":46,"groupStreak":46,"longSeconds":188.2,"confidence":0.364,"margin":0.084,"groupMargin":0.084,"modal":0.031,"timestamp":1796470614819}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"D# Minor","time":151.5}
+{"time":151.5,"top1":"D# Minor","top2":"B Major","confidence":0,"margin":0.07800948308040973,"stability":0,"top1Stable":0,"decisionScore":0.1424291659033569,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":51,"groupStreak":51,"longSeconds":189.6,"confidence":0.336,"margin":0.058,"groupMargin":0.058,"modal":0.025,"timestamp":1796470616820}
+{"event":"TOP1_CHANGED","from":"D# Minor","to":"A# Major","time":153}
+{"time":153,"top1":"A# Major","top2":"D# Minor","confidence":0.06772423118851717,"margin":0.06772423118851717,"stability":0,"top1Stable":0,"decisionScore":0.10600463612456304,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"A# Minor","time":154.5}
+{"time":154.5,"top1":"A# Minor","top2":"G# Major","confidence":0,"margin":0.21384326178458996,"stability":0,"top1Stable":0,"decisionScore":0.24464826745088,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":56,"groupStreak":56,"longSeconds":191.2,"confidence":0.352,"margin":0.07,"groupMargin":0.07,"modal":0.028,"timestamp":1796470618819}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"C Major","time":156}
+{"time":156,"top1":"C Major","top2":"A Minor","confidence":0.27610183171618313,"margin":0.01385388153471756,"stability":0,"top1Stable":0,"decisionScore":0.1919453537982557,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":61,"groupStreak":61,"longSeconds":193.1,"confidence":0.304,"margin":0.021,"groupMargin":0.021,"modal":0.018,"timestamp":1796470620819}
+{"time":157.5,"top1":"C Major","top2":"C Minor","confidence":0.29383431402415944,"margin":0.03664326707454002,"stability":0,"top1Stable":1.5,"decisionScore":0.14691715701207972,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":194.5,"confidence":0,"margin":0.006,"groupMargin":0.006,"modal":0.021,"timestamp":1796470622819}
+{"event":"TOP1_CHANGED","from":"C Major","to":"F Major","time":159}
+{"time":159,"top1":"F Major","top2":"C Major","confidence":0,"margin":0.10363475631073316,"stability":0,"top1Stable":0,"decisionScore":0.24974311299650265,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"F Major","to":"F Minor","time":160.5}
+{"time":160.5,"top1":"F Minor","top2":"A Minor","confidence":0.1558705332064264,"margin":0.08445857521909539,"stability":0,"top1Stable":0,"decisionScore":0.10203649552806056,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"7-Major","locked":"2-Major","streak":2,"groupStreak":2,"longSeconds":196,"confidence":0.319,"margin":0.007,"groupMargin":0.007,"modal":0.028,"timestamp":1796470624819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"D# Major","time":162}
+{"time":162,"top1":"D# Major","top2":"C Minor","confidence":0.042098508668906465,"margin":0.03006722689177349,"stability":0,"top1Stable":0,"decisionScore":0.06488560924975639,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":4,"groupStreak":4,"longSeconds":197.7,"confidence":0.376,"margin":0.043,"groupMargin":0.043,"modal":0.021,"timestamp":1796470626819}
+{"event":"TOP1_CHANGED","from":"D# Major","to":"D Minor","time":163.5}
+{"time":163.5,"top1":"D Minor","top2":"D Major","confidence":0.31260734826632586,"margin":0.12574035799328087,"stability":0,"top1Stable":0,"decisionScore":0.1569725745810602,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":9,"groupStreak":9,"longSeconds":199.4,"confidence":0.505,"margin":0.121,"groupMargin":0.121,"modal":0.04,"timestamp":1796470628819}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"F Major","time":165}
+{"time":165,"top1":"F Major","top2":"D Minor","confidence":0.29553885417052,"margin":0.1100425623182017,"stability":0,"top1Stable":0,"decisionScore":0.203782175925801,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"F Major","to":"G# Minor","time":166.5}
+{"time":166.5,"top1":"G# Minor","top2":"A Minor","confidence":0,"margin":0.023882589965380563,"stability":0,"top1Stable":0,"decisionScore":0.08539811235267414,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":14,"groupStreak":14,"longSeconds":200.5,"confidence":0,"margin":0.119,"groupMargin":0.119,"modal":0.039,"timestamp":1796470630819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"B Minor","time":168}
+{"time":168,"top1":"B Minor","top2":"B Major","confidence":0,"margin":0.23653945557925798,"stability":0,"top1Stable":0,"decisionScore":0.3158125229700328,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":19,"groupStreak":19,"longSeconds":201.9,"confidence":0.461,"margin":0.107,"groupMargin":0.107,"modal":0.036,"timestamp":1796470632819}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Minor","time":169.5}
+{"time":169.5,"top1":"A# Minor","top2":"D# Minor","confidence":0.056152541059694916,"margin":0.0007629550515783623,"stability":0,"top1Stable":0,"decisionScore":0.03905242226859546,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":24,"groupStreak":24,"longSeconds":203.3,"confidence":0.501,"margin":0.136,"groupMargin":0.136,"modal":0.044,"timestamp":1796470634819}
+{"event":"TOP1_CHANGED","from":"A# Minor","to":"A Minor","time":171}
+{"time":171,"top1":"A Minor","top2":"A Major","confidence":0.22076320416649364,"margin":0.04806416762358007,"stability":0,"top1Stable":0,"decisionScore":0.12882067794527607,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-69.2,"avg":-46.3,"max":-17.6,"digitalSilence":0},"msSinceFrame":11,"visibility":"visible","framesSeen":22463,"fxOn":true,"timestamp":1796470636395}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"F Major","time":172.5}
+{"time":172.5,"top1":"F Major","top2":"F# Major","confidence":0.036015000761472626,"margin":0.036015000761472626,"stability":0,"top1Stable":0,"decisionScore":0.04548481393550162,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":29,"groupStreak":29,"longSeconds":204.9,"confidence":0.453,"margin":0.112,"groupMargin":0.112,"modal":0.042,"timestamp":1796470636819}
+{"event":"TOP1_CHANGED","from":"F Major","to":"E Major","time":174}
+{"time":174,"top1":"E Major","top2":"A Minor","confidence":0.035561824497722,"margin":0.009947615941248988,"stability":0,"top1Stable":0,"decisionScore":0.15198099518728714,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":34,"groupStreak":34,"longSeconds":206.6,"confidence":0.466,"margin":0.109,"groupMargin":0.109,"modal":0.043,"timestamp":1796470638819}
+{"event":"TOP1_CHANGED","from":"E Major","to":"B Minor","time":175.5}
+{"time":175.5,"top1":"B Minor","top2":"G Major","confidence":0,"margin":0.08639284740285841,"stability":0,"top1Stable":0,"decisionScore":0.19980788813800254,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":39,"groupStreak":39,"longSeconds":207.8,"confidence":0.421,"margin":0.077,"groupMargin":0.077,"modal":0.032,"timestamp":1796470640819}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"C Major","time":177}
+{"time":177,"top1":"C Major","top2":"C Minor","confidence":0.3459109783239501,"margin":0.09195965937658285,"stability":0,"top1Stable":0,"decisionScore":0.17295548916197506,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"C Major","to":"E Major","time":178.5}
+{"time":178.5,"top1":"E Major","top2":"E Minor","confidence":0.09878869571934709,"margin":0.00031835164939658656,"stability":0,"top1Stable":0,"decisionScore":0.07840464588847207,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":44,"groupStreak":44,"longSeconds":209.4,"confidence":0,"margin":0.089,"groupMargin":0.089,"modal":0.031,"timestamp":1796470642819}
+{"event":"TOP1_CHANGED","from":"E Major","to":"G# Minor","time":180}
+{"time":180,"top1":"G# Minor","top2":"G# Major","confidence":0.24603389377121587,"margin":0.053432603300632875,"stability":0,"top1Stable":0,"decisionScore":0.12540949519146943,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":49,"groupStreak":49,"longSeconds":210.7,"confidence":0,"margin":0.068,"groupMargin":0.068,"modal":0.025,"timestamp":1796470644819}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"G# Major","time":181.5}
+{"time":181.5,"top1":"G# Major","top2":"G# Minor","confidence":0.010133949474927684,"margin":0.010133949474927684,"stability":0,"top1Stable":0,"decisionScore":0.013370793919766127,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":54,"groupStreak":54,"longSeconds":212.6,"confidence":0.41,"margin":0.08,"groupMargin":0.08,"modal":0.031,"timestamp":1796470646819}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"F Major","time":183}
+{"time":183,"top1":"F Major","top2":"C Major","confidence":0.1437675591793631,"margin":0.03786222808486711,"stability":0,"top1Stable":0,"decisionScore":0.0735189334277028,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"F Major","to":"A Minor","time":184.5}
+{"time":184.5,"top1":"A Minor","top2":"G# Minor","confidence":0.05499841183081855,"margin":0.016401984875482334,"stability":0,"top1Stable":0,"decisionScore":0.05963714603275971,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":59,"groupStreak":59,"longSeconds":214.1,"confidence":0.352,"margin":0.045,"groupMargin":0.045,"modal":0.031,"timestamp":1796470648819}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"B Minor","time":186}
+{"time":186,"top1":"B Minor","top2":"G Major","confidence":0.059862564919411665,"margin":0.059862564919411665,"stability":0,"top1Stable":0,"decisionScore":0.19235016409500363,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":64,"groupStreak":64,"longSeconds":216.1,"confidence":0.351,"margin":0.048,"groupMargin":0.048,"modal":0.022,"timestamp":1796470650819}
+{"event":"TOP1_CHANGED","from":"B Minor","to":"A# Major","time":187.5}
+{"time":187.5,"top1":"A# Major","top2":"A# Minor","confidence":0.011636685269852454,"margin":0.011636685269852454,"stability":0,"top1Stable":0,"decisionScore":0.006782701811441419,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":69,"groupStreak":69,"longSeconds":217.4,"confidence":0,"margin":0.087,"groupMargin":0.087,"modal":0.026,"timestamp":1796470652819}
+{"event":"TOP1_CHANGED","from":"A# Major","to":"G# Minor","time":189}
+{"time":189,"top1":"G# Minor","top2":"G# Major","confidence":0.22270005420594194,"margin":0.10427375067586758,"stability":0,"top1Stable":0,"decisionScore":0.13103378299752894,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"D# Major","time":190.5}
+{"time":190.5,"top1":"D# Major","top2":"A# Major","confidence":0.19189878253760304,"margin":0.01061037045551827,"stability":0,"top1Stable":0,"decisionScore":0.16826442595337754,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":74,"groupStreak":74,"longSeconds":219,"confidence":0,"margin":0.108,"groupMargin":0.108,"modal":0.033,"timestamp":1796470654819}
+{"event":"TOP1_CHANGED","from":"D# Major","to":"G Major","time":192}
+{"time":192,"top1":"G Major","top2":"C Major","confidence":0,"margin":0.056693728678927746,"stability":0,"top1Stable":0,"decisionScore":0.06749046200394038,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":79,"groupStreak":79,"longSeconds":220,"confidence":0.402,"margin":0.081,"groupMargin":0.081,"modal":0.025,"timestamp":1796470656819}
+{"event":"TOP1_CHANGED","from":"G Major","to":"D Major","time":193.5}
+{"time":193.5,"top1":"D Major","top2":"G Minor","confidence":0.07749147932025481,"margin":0.04012447865753754,"stability":0,"top1Stable":0,"decisionScore":0.06822262622236953,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"7-Minor","locked":"2-Major","streak":3,"groupStreak":3,"longSeconds":221.9,"confidence":0.308,"margin":0.018,"groupMargin":0.018,"modal":0.033,"timestamp":1796470658819}
+{"event":"TOP1_CHANGED","from":"D Major","to":"G# Major","time":195}
+{"time":195,"top1":"G# Major","top2":"F Minor","confidence":0.3910203571356465,"margin":0.0528028781124954,"stability":0,"top1Stable":0,"decisionScore":0.29574281605801783,"votes":0,"window":2,"locked":false}
+{"time":196.5,"top1":"G# Major","top2":"F Minor","confidence":0.3890141646477012,"margin":0.05320336477638865,"stability":0,"top1Stable":1.5,"decisionScore":0.29439292768037434,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":223.4,"confidence":0.315,"margin":0.011,"groupMargin":0.011,"modal":0.011,"timestamp":1796470660819}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"C# Major","time":198}
+{"time":198,"top1":"C# Major","top2":"C# Minor","confidence":0,"margin":0.017638790665317317,"stability":0,"top1Stable":0,"decisionScore":0.04806677901811035,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":6,"groupStreak":6,"longSeconds":224.9,"confidence":0,"margin":0.041,"groupMargin":0.041,"modal":0.017,"timestamp":1796470662819}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"G# Major","time":199.5}
+{"time":199.5,"top1":"G# Major","top2":"F Minor","confidence":0.20990622937059358,"margin":0.0953401934010934,"stability":0,"top1Stable":0,"decisionScore":0.15446152113755232,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":11,"groupStreak":11,"longSeconds":226.4,"confidence":0,"margin":0.035,"groupMargin":0.035,"modal":0.014,"timestamp":1796470664819}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"C# Major","time":201}
+{"time":201,"top1":"C# Major","top2":"C# Minor","confidence":0.2229291945271674,"margin":0.04778519542269505,"stability":0,"top1Stable":0,"decisionScore":0.15003021456196158,"votes":0,"window":2,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-75,"avg":-66,"max":-54.9,"digitalSilence":0},"msSinceFrame":7,"visibility":"visible","framesSeen":24713,"fxOn":true,"timestamp":1796470666396}
+{"time":202.5,"top1":"C# Major","top2":"C# Minor","confidence":0.21736197648379085,"margin":0.04730253642412724,"stability":0,"top1Stable":1.5,"decisionScore":0.1467996337575185,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":16,"groupStreak":16,"longSeconds":228.3,"confidence":0.389,"margin":0.037,"groupMargin":0.037,"modal":0.019,"timestamp":1796470666819}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"A Minor","time":204}
+{"time":204,"top1":"A Minor","top2":"A Major","confidence":0.3526475340478712,"margin":0.22175113864929719,"stability":0,"top1Stable":0,"decisionScore":0.27211830717578545,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":21,"groupStreak":21,"longSeconds":229.8,"confidence":0.373,"margin":0.037,"groupMargin":0.037,"modal":0.019,"timestamp":1796470668819}
+{"time":205.5,"top1":"A Minor","top2":"A Major","confidence":0.15938227557522042,"margin":0.060488154998341814,"stability":0,"top1Stable":1.5,"decisionScore":0.0853722439765423,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":"2-Major","streak":26,"groupStreak":26,"longSeconds":231.5,"confidence":0.332,"margin":0.009,"groupMargin":0.009,"modal":0.01,"timestamp":1796470670819}
+{"event":"TOP1_CHANGED","from":"A Minor","to":"F# Minor","time":207}
+{"time":207,"top1":"F# Minor","top2":"F# Major","confidence":0.28886520847858804,"margin":0.10569277455375725,"stability":0,"top1Stable":0,"decisionScore":0.18394513353231862,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"F# Minor","to":"D Minor","time":208.5}
+{"time":208.5,"top1":"D Minor","top2":"A# Major","confidence":0.27427935436328676,"margin":0.13701824049184114,"stability":0,"top1Stable":0,"decisionScore":0.1588833600993281,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":233.2,"confidence":0.337,"margin":0.006,"groupMargin":0.006,"modal":0.005,"timestamp":1796470672819}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"C Major","time":210}
+{"time":210,"top1":"C Major","top2":"F Minor","confidence":0.10141274656811104,"margin":0.005327928216582123,"stability":0,"top1Stable":0,"decisionScore":0.10335344258992782,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":6,"groupStreak":6,"longSeconds":234.4,"confidence":0,"margin":0.024,"groupMargin":0.024,"modal":0.004,"timestamp":1796470674819}
+{"event":"TOP1_CHANGED","from":"C Major","to":"F Minor","time":211.5}
+{"time":211.5,"top1":"F Minor","top2":"G# Major","confidence":0.12110466875301834,"margin":0.051750049348715466,"stability":0,"top1Stable":0,"decisionScore":0.13930763266711604,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":3,"groupStreak":3,"longSeconds":236.2,"confidence":0.363,"margin":0.014,"groupMargin":0.014,"modal":0.021,"timestamp":1796470676819}
+{"event":"TOP1_CHANGED","from":"F Minor","to":"B Major","time":213}
+{"time":213,"top1":"B Major","top2":"G# Minor","confidence":0,"margin":0.03327766420610867,"stability":0,"top1Stable":0,"decisionScore":0.10427244847557149,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"B Major","to":"G Minor","time":214.5}
+{"time":214.5,"top1":"G Minor","top2":"D# Major","confidence":0.33429582424867976,"margin":0.1928586177438149,"stability":0,"top1Stable":0,"decisionScore":0.2575162910428936,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Major","streak":2,"groupStreak":2,"longSeconds":237.4,"confidence":0,"margin":0.004,"groupMargin":0.004,"modal":0.016,"timestamp":1796470678819}
+{"time":216,"top1":"G Minor","top2":"D# Major","confidence":0.3735181739499449,"margin":0.22503446310244268,"stability":0,"top1Stable":1.5,"decisionScore":0.2754060297406344,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":4,"groupStreak":4,"longSeconds":238.9,"confidence":0.349,"margin":0.012,"groupMargin":0.012,"modal":0.011,"timestamp":1796470680819}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"B Major","time":217.5}
+{"time":217.5,"top1":"B Major","top2":"B Minor","confidence":0.1870617113612934,"margin":0.0878028043493348,"stability":0,"top1Stable":0,"decisionScore":0.1753435630797519,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":240.6,"confidence":0.364,"margin":0.01,"groupMargin":0.01,"modal":0.018,"timestamp":1796470682820}
+{"time":219,"top1":"B Major","top2":"B Minor","confidence":0.18651506951258848,"margin":0.08779807987364996,"stability":0,"top1Stable":1.501,"decisionScore":0.17439838170569566,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"B Major","to":"E Major","time":220.5}
+{"time":220.5,"top1":"E Major","top2":"B Major","confidence":0.06531076180864778,"margin":0.01892267028731809,"stability":0,"top1Stable":0,"decisionScore":0.05511883670943704,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":2,"groupStreak":2,"longSeconds":242.3,"confidence":0,"margin":0.003,"groupMargin":0.003,"modal":0.019,"timestamp":1796470684820}
+{"event":"TOP1_CHANGED","from":"E Major","to":"D Major","time":222}
+{"time":222,"top1":"D Major","top2":"G Minor","confidence":0.09552127123334357,"margin":0.049240265861672905,"stability":0,"top1Stable":0,"decisionScore":0.047760635616671786,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Major","locked":"2-Major","streak":7,"groupStreak":7,"longSeconds":243.6,"confidence":0.363,"margin":0.021,"groupMargin":0.021,"modal":0.012,"timestamp":1796470686821}
+{"event":"TOP1_CHANGED","from":"D Major","to":"G Minor","time":223.5}
+{"time":223.5,"top1":"G Minor","top2":"G Major","confidence":0.22194223290873052,"margin":0.14784772502473875,"stability":0,"top1Stable":0,"decisionScore":0.1115480476126989,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Major","streak":12,"groupStreak":12,"longSeconds":244.9,"confidence":0,"margin":0.034,"groupMargin":0.034,"modal":0.006,"timestamp":1796470688819}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"F# Major","time":225}
+{"time":225,"top1":"F# Major","top2":"A# Minor","confidence":0.2091711960992561,"margin":0.013986204123982882,"stability":0,"top1Stable":0,"decisionScore":0.19438072608943352,"votes":0,"window":2,"locked":false}
+{"event":"TOP1_CHANGED","from":"F# Major","to":"F Minor","time":226.5}
+{"time":226.5,"top1":"F Minor","top2":"F Major","confidence":0.009213675493763951,"margin":0.009213675493763951,"stability":0,"top1Stable":0,"decisionScore":0.011301712921053057,"votes":0,"window":2,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":"2-Major","streak":1,"groupStreak":1,"longSeconds":246.1,"confidence":0.358,"margin":0.004,"groupMargin":0.004,"modal":0.017,"timestamp":1796470690822}
