@@ -1,0 +1,15 @@
+diff --git a/ui/css/style.css b/ui/css/style.css
+index 1392c50..124fdee 100644
+--- a/ui/css/style.css
++++ b/ui/css/style.css
+@@ -185,7 +185,9 @@ không đọc kích thước phần tử, nên đổi số đo ở đây không
+ /* MENU UI FIX (Claude 2, Mục 2): dot trạng thái KEY/BPM/MOD giờ nằm NGAY TRONG dòng title
+    (.analyzer-icon), luôn dính sát chữ, không còn absolute-position ở góc card (dễ trông như
+    trạng thái chung của cả card, đúng lỗi Mục 2 mô tả). Không đổi vị trí/kích thước card. */
+-.inline-dot { flex-shrink: 0; margin-left: 0; } /* .analyzer-icon đã có gap:6px lo khoảng cách với chữ — không cộng dồn thêm margin */
++.inline-dot { flex-shrink: 0; margin-left: 0; }
++/* MENU-DOT-KEY-01: ép chấm KEY/BPM/MOD dính sát chữ tiêu đề (độ ưu tiên cao hơn .status-dot{margin-left:auto}) */
++.analyzer-icon > .status-dot.inline-dot { margin-left: 0; margin-right: auto; } /* .analyzer-icon đã có gap:6px lo khoảng cách với chữ — không cộng dồn thêm margin */
+ /* TASK A73-04 — nhãn trạng thái AI phụ trợ (NO SOURCE/STARTING/NO SIGNAL/ANALYZING/ERROR), thuần
+    hiển thị, KHÔNG ảnh hưởng logic — chữ/giá trị BPM/Key chính (bao gồm sentinel "LISTENING" mà
+    Auto-Tune có kiểm tra) giữ nguyên 100%, không đụng. */
