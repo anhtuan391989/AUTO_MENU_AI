@@ -16,7 +16,7 @@ const RETRYABLE = new Set(['too-early', 'key-unstable']);
 const DEFAULT_RETRY_MS = 10 * 1000;
 const DEFAULT_MAX_RETRIES = 90; // 90 x 10 s = 15 phút
 
-function createLiveSubmitRetrier({ submit, getSong, retryMs = DEFAULT_RETRY_MS, maxRetries = DEFAULT_MAX_RETRIES, setTimer = setTimeout, clearTimer = clearTimeout, logger = console } = {}) {
+function createLiveSubmitRetrier({ submit, getSong, retryMs = DEFAULT_RETRY_MS, maxRetries = DEFAULT_MAX_RETRIES, setTimer = setTimeout, clearTimer = clearTimeout, logger = console, onSent = null } = {}) {
     let state = null; // { songId, latest:{key,confidence}, timer, tries }
 
     const songIdOf = (s) => (s ? String(s.title || '') + '|' + String(s.artist || '') : null);
@@ -24,6 +24,11 @@ function createLiveSubmitRetrier({ submit, getSong, retryMs = DEFAULT_RETRY_MS, 
     const buildArgs = (song, latest) => ({
         title: song.title, artist: song.artist, key: latest.key, confidence: latest.confidence, durationSec: song.durationSec, live: true
     });
+
+    // KEY-SERVER-SENT-NOTE-01: báo cho bên ngoài khi Key THẬT SỰ vừa được gửi lên Server (reason 'submitted'; không báo 'already-submitted' / 'server-already-has'). Không bao giờ throw.
+    const notifySent = (r, args) => {
+        try { if (typeof onSent === 'function' && r && r.ok === true && r.reason === 'submitted') onSent(r, args); } catch (e) { /* bỏ qua */ }
+    };
 
     function schedule() {
         if (!state || state.timer) return;
@@ -39,6 +44,7 @@ function createLiveSubmitRetrier({ submit, getSong, retryMs = DEFAULT_RETRY_MS, 
             if (++state.tries > maxRetries) { stop(); return; }
             const r = await submit(buildArgs(song, state.latest));
             if (!state) return; // trong lúc chờ đã đổi bài/dừng
+            notifySent(r, buildArgs(song, state.latest));
             if (r && r.ok === false && RETRYABLE.has(r.reason)) schedule(); else stop(); // gửi được / lý do khác -> xong
         } catch (e) {
             try { logger.error && logger.error('[LiveSubmitRetry] lỗi (không ảnh hưởng app):', e && e.message); } catch (e2) { /* bỏ qua */ }
@@ -55,6 +61,7 @@ function createLiveSubmitRetrier({ submit, getSong, retryMs = DEFAULT_RETRY_MS, 
         if (!state || state.songId !== id) { stop(); state = { songId: id, latest: null, timer: null, tries: 0 }; }
         state.latest = { key: d.key, confidence: d.confidence };
         const r = await submit(buildArgs(song, state.latest));
+        if (state && state.songId === id) notifySent(r, buildArgs(song, state.latest));
         if (r && r.ok === false && RETRYABLE.has(r.reason)) schedule();
         else if (state && state.songId === id) stop();
         return r;

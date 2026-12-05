@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // ---- Key Server (Task C): báo Key vừa dò xong để main gửi lên server ----
     // Chỉ gửi { key, confidence }; tên bài do main process tự biết. Trả { ok, reason } — luôn resolve, không throw.
     submitDetectedKey: (data) => ipcRenderer.invoke("server-submit-key", data),
+    // KEY-SERVER-SENT-NOTE-01: main báo "Key vừa gửi lên Server thành công" -> callback({ key, title }); chỉ để hiển thị chữ thông báo.
+    onKeyServerSubmitted: (callback) => ipcRenderer.on("key-server-submitted", (event, info) => callback(info)),
 
     // ---- KEY-SERVER-CORRECT-01: sửa Key bài đang phát trên Server + songs.json. Gửi { key, token }; trả { ok, reason, key? } — luôn resolve ----
     correctServerKey: (data) => ipcRenderer.invoke("server-correct-key", data),

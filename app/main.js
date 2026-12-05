@@ -1232,7 +1232,11 @@ ipcMain.handle("get-control-source", () => ControlSource.getControlSource());
 // Không bao giờ throw: lỗi mạng chỉ trả { ok:false, reason } để renderer bỏ qua.
 let lastServerSubmitLogAt = 0; // chống spam log: vòng dò khóa Key gọi lặp lại liên tục
 const { createLiveSubmitRetrier } = require("../core/integration/LiveSubmitRetry"); // LIVE-SUBMIT-RETRY-01
-const liveKeySubmitter = createLiveSubmitRetrier({ submit: (a) => keyServerSync.submit(a), getSong: () => currentNowPlayingForSync, logger: console });
+const liveKeySubmitter = createLiveSubmitRetrier({
+    submit: (a) => keyServerSync.submit(a), getSong: () => currentNowPlayingForSync, logger: console,
+    // KEY-SERVER-SENT-NOTE-01: Key AI vừa lên Server thành công -> báo cho Menu hiện chữ "Đã gửi Key lên Server" cạnh chữ KEY (chỉ hiển thị, không ghi gì)
+    onSent: (r, a) => { try { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("key-server-submitted", { key: a && a.key, title: a && a.title }); } catch (e) { /* bỏ qua */ } }
+});
 ipcMain.handle("server-submit-key", async (event, data) => {
     try {
         const cur = currentNowPlayingForSync;

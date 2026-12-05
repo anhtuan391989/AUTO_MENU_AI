@@ -307,3 +307,8 @@ NÚT HIỆU ỨNG + BẢNG HIỆU ỨNG — đồng bộ màu với phần còn 
 /* MOD-TIME-01: thời gian đưa lên ngang hàng chữ MOD (bên phải chấm), để chữ MOD, chấm và chữ lớn đứng yên giống ô KEY */
 .analyzer-card:has(#dot-mod) .info-side { position: relative; }
 #modTime { position: absolute; top: 0; left: 78px; max-width: none; font-size: 13px; line-height: 14px; }
+
+/* KEY-SERVER-SENT-NOTE-01: chữ "Đã gửi Key lên Server" cạnh chữ KEY — hiện thoáng qua rồi mờ dần; không chiếm chỗ, không đẩy khối KEY lệch */
+.analyzer-icon.has-key-note > .status-dot.inline-dot { margin-right: 0; } /* nhường margin-right:auto cho chữ thông báo (vị trí các phần tử khác không đổi) */
+.analyzer-icon.has-key-note > .key-server-note { margin-right: auto; font-size: 11px; font-weight: 600; color: #00ff88; white-space: nowrap; opacity: 0; transition: opacity 0.4s ease; pointer-events: none; }
+.analyzer-icon.has-key-note > .key-server-note.show { opacity: 1; }

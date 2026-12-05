@@ -4725,3 +4725,30 @@ try { if (__akTempOn()) __akLoadEngine(); } catch (e) { /* bỏ qua */ } // đan
     new MutationObserver(update).observe(el, { childList: true, characterData: true, subtree: true });
     update();
 })();
+
+// KEY-SERVER-SENT-NOTE-01 begin
+// Hiện chữ "Đã gửi Key lên Server" cạnh chữ KEY khi main báo Key AI vừa lên Server thành công; tự mất sau vài giây. Phần tử tạo bằng JS (KHÔNG sửa HTML).
+(function () {
+    const SHOW_MS = 4000;
+    try {
+        const dot = document.getElementById("dot-key");
+        const bar = dot && dot.parentElement;
+        if (!bar || !window.electronAPI || typeof window.electronAPI.onKeyServerSubmitted !== "function") return;
+        const note = document.createElement("span");
+        note.id = "keyServerSentNote";
+        note.className = "key-server-note";
+        note.textContent = "✓ Đã gửi Key lên Server";
+        bar.classList.add("has-key-note");
+        bar.appendChild(note);
+        let timer = null;
+        window.electronAPI.onKeyServerSubmitted(function (info) {
+            try {
+                note.title = info && info.key ? "Key đã lưu lên Server: " + info.key : "";
+                note.classList.add("show");
+                if (timer) clearTimeout(timer);
+                timer = setTimeout(function () { note.classList.remove("show"); timer = null; }, SHOW_MS);
+            } catch (e) { /* bỏ qua */ }
+        });
+    } catch (e) { /* thông báo chỉ để hiển thị: lỗi không ảnh hưởng app */ }
+})();
+// KEY-SERVER-SENT-NOTE-01 end

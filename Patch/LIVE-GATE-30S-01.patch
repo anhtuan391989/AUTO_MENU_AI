@@ -1,0 +1,137 @@
+diff --git a/core/integration/KeyServerSync.js b/core/integration/KeyServerSync.js
+index f558141..5736182 100644
+--- a/core/integration/KeyServerSync.js
++++ b/core/integration/KeyServerSync.js
+@@ -47,7 +47,9 @@ const MIN_SUBMIT_CONFIDENCE = 0.55;
+ // tự sửa vài chục giây sau (đo 29 bài: chốt trước 10 giây chỉ đúng 5/15). Trước đây Key chốt sớm bị gửi ngay và nằm lại Server mãi.
+ // Điều kiện: (1) đã nghe >= LIVE_MIN_LISTEN_MS kể từ lần báo Key đầu tiên của bài; (2) Key không đổi >= LIVE_KEY_HOLD_MS.
+ // Đường gửi khác (phân tích cả file, bản ghi âm, tay người dùng) KHÔNG bị ảnh hưởng. Muốn tắt: đặt liveMinListenMs = 0 và liveKeyHoldMs = 0.
+-const LIVE_MIN_LISTEN_MS = 90 * 1000;
++// LIVE-GATE-30S-01 (06/12/2026) — HẠ mốc nghe từ 90 giây xuống 30 giây theo yêu cầu: Key nằm trong ô Key liên tục >= 30 giây là được chốt và gửi lên Server.
++// (Vì Key giữ >= 30 giây thì chắc chắn đã nghe >= 30 giây, hai điều kiện nay trùng nhau.) Muốn về như cũ: đặt LIVE_MIN_LISTEN_MS = 90 * 1000.
++const LIVE_MIN_LISTEN_MS = 30 * 1000;
+ const LIVE_KEY_HOLD_MS = 30 * 1000;
+ const LIVE_GATE_IDLE_RESET_MS = 120 * 1000; // im quá lâu = lần phát khác của bài -> bắt đầu đếm lại (không thừa hưởng mốc cũ)
+ const LIVE_GATE_MAX_ENTRIES = 200;
+diff --git a/tests/unit/KeyServerLiveGate01.verify.js b/tests/unit/KeyServerLiveGate01.verify.js
+index 7954d58..2bec1f1 100644
+--- a/tests/unit/KeyServerLiveGate01.verify.js
++++ b/tests/unit/KeyServerLiveGate01.verify.js
+@@ -48,25 +48,31 @@ const call = (s, o) => {
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+   r = await call(s, { key: 'G#' });
+   ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'Key chốt sớm (giây 0) -> bị chặn "too-early", server chưa nhận gì');
+-  clock.t = 60 * S; r = await call(s, { key: 'G#' });
+-  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 60 giây -> vẫn chặn');
++  clock.t = 20 * S; r = await call(s, { key: 'G#' });
++  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 20 giây -> vẫn chặn (LIVE-GATE-30S-01: mốc 30 giây)');
++  clock.t = 29.9 * S; r = await call(s, { key: 'G#' });
++  ok(!r.ok && srv.sent.length === 0, '29,9 giây -> vẫn chặn');
++  clock.t = 30 * S; r = await call(s, { key: 'G#' });
++  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1, 'đúng 30 giây giữ Key -> gửi');
+ 
+   // 3) Kịch bản bài 2: G# sai lúc đầu, sửa thành C lúc 18 giây -> server chỉ nhận C, không bao giờ nhận G#
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+-  for (const [t, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C'], [50, 'C'], [70, 'C'], [90, 'C']]) { clock.t = t * S; r = await call(s, { key: k }); }
+-  ok(!r.ok && r.reason === 'too-early', 'lần báo đầu ở giây 4: đến giây 90 mới nghe 86 giây -> chưa đủ');
+-  clock.t = 95 * S; r = await call(s, { key: 'C' });
+-  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 95 (đã nghe 91 giây, giữ C 77 giây) -> gửi C');
+-  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# KHÔNG BAO GIỜ tới server');
++  for (const [t0, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
++  ok(!r.ok && (r.reason === 'too-early' || r.reason === 'key-unstable'), 'giây 30: C mới giữ 12 giây (và mới nghe 26 giây) -> chưa gửi');
++  clock.t = 47 * S; r = await call(s, { key: 'C' });
++  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'giây 47: C giữ 29 giây -> vẫn chưa gửi');
++  clock.t = 50 * S; r = await call(s, { key: 'C' });
++  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 50 (giữ C 32 giây) -> gửi C');
++  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# (chỉ giữ 14 giây rồi bị sửa) KHÔNG BAO GIỜ tới server');
+   clock.t = 100 * S; r = await call(s, { key: 'C' });
+   ok(r.ok && r.reason === 'already-submitted' && srv.sent.length === 1, 'sau khi gửi: các lần sau là already-submitted, không gửi trùng');
+ 
+-  // 4) Key đổi muộn (bài 12: G# đến giây 68, sau đó Bm): phải chờ giữ Key mới đủ 30 giây
++  // 4) Key đổi lúc 20 giây (G# -> A#): phải chờ giữ Key mới đủ 30 giây
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+-  for (const [t, k] of [[0, 'G#'], [30, 'G#'], [60, 'G#'], [68, 'A#']]) { clock.t = t * S; r = await call(s, { key: k }); }
+-  clock.t = 92 * S; r = await call(s, { key: 'A#' });
+-  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 68s, giây 92 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
+-  clock.t = 100 * S; r = await call(s, { key: 'A#' });
++  for (const [t0, k] of [[0, 'G#'], [10, 'G#'], [20, 'A#']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
++  clock.t = 44 * S; r = await call(s, { key: 'A#' });
++  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 20s, giây 44 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
++  clock.t = 52 * S; r = await call(s, { key: 'A#' });
+   ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'A#', 'giữ đủ 32 giây -> gửi Key mới (A#), không phải G#');
+ 
+   // 5) Độ tin cậy thấp vẫn bị chặn như cũ (kể cả đã đủ thời gian)
+@@ -85,7 +91,7 @@ const call = (s, o) => {
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+   clock.t = 0; await call(s, { title: 'Bai Mot Ab', key: 'C' }); clock.t = 80 * S; await call(s, { title: 'Bai Hai Cd', key: 'D' });
+   clock.t = 100 * S; const a = await call(s, { title: 'Bai Mot Ab', key: 'C' }); const b = await call(s, { title: 'Bai Hai Cd', key: 'D' });
+-  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây)');
++  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây < 30)');
+ 
+   // 8) Bộ nhớ của cổng bị chặn trên (không phình mãi)
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+diff --git a/tests/unit/LiveSubmitRetry01.verify.js b/tests/unit/LiveSubmitRetry01.verify.js
+--- a/tests/unit/LiveSubmitRetry01.verify.js
++++ b/tests/unit/LiveSubmitRetry01.verify.js
+@@ -51,17 +51,17 @@
+ const key = (k) => ({ key: k + ' Major', confidence: 0.8 });
+ 
+ (async () => {
+-    // 1) Bộ dò chỉ báo 1 LẦN (giây 5) -> trước đây KHÔNG BAO GIỜ lên Server; nay tự thử lại và gửi sau khi đủ 90 giây
++    // 1) Bộ dò chỉ báo 1 LẦN (giây 5) -> trước đây KHÔNG BAO GIỜ lên Server; nay tự thử lại và gửi sau khi đủ 30 giây (LIVE-GATE-30S-01)
+     let e = makeEnv();
+     e.clock.t = 5 * S; let r = await e.retrier.report(key('C'));
+     ok(!r.ok && r.reason === 'too-early' && e.sent.length === 0, 'báo lần đầu ở giây 5 -> chưa gửi (too-early) như cổng quy định');
+     ok(e.timers.length === 1, 'đã hẹn giờ thử lại');
+-    await e.advanceTo(60);
+-    ok(e.sent.length === 0, 'giây 60: vẫn chưa gửi (mới nghe 55 giây)');
+-    await e.advanceTo(94);
+-    ok(e.sent.length === 0, 'giây 94: vẫn chưa gửi (mới nghe 89 giây)');
+-    await e.advanceTo(105);
+-    ok(e.sent.length === 1 && e.sent[0].key === 'C', 'giây ~105: ĐÃ GỬI Key C lên Server (chỉ 1 lần báo từ bộ dò)');
++    await e.advanceTo(20);
++    ok(e.sent.length === 0, 'giây 20: vẫn chưa gửi (mới nghe 15 giây)');
++    await e.advanceTo(33);
++    ok(e.sent.length === 0, 'giây 33: vẫn chưa gửi (mới nghe 28 giây)');
++    await e.advanceTo(45);
++    ok(e.sent.length === 1 && e.sent[0].key === 'C', 'giây ~35-45: ĐÃ GỬI Key C lên Server (chỉ 1 lần báo từ bộ dò)');
+     ok(e.timers.length === 0, 'gửi xong -> hết hẹn giờ');
+     await e.advanceTo(300);
+     ok(e.sent.length === 1, 'không gửi trùng sau đó');
+@@ -76,10 +76,10 @@
+     // 3) Đổi bài -> dừng thử lại cho bài cũ, không gửi Key bài cũ
+     e = makeEnv();
+     e.clock.t = 5 * S; await e.retrier.report(key('C'));
+-    await e.advanceTo(40);
++    await e.advanceTo(20);
+     e.cur = { title: 'Bai Khac', artist: 'Ai Do', durationSec: 200 };
+     await e.advanceTo(300);
+-    ok(e.sent.length === 0 && e.timers.length === 0, 'đổi bài lúc giây 40 -> không gửi Key bài cũ, hết hẹn giờ');
++    ok(e.sent.length === 0 && e.timers.length === 0, 'đổi bài lúc giây 20 -> không gửi Key bài cũ, hết hẹn giờ');
+ 
+     // 4) Mất bài (không biết tên bài) -> no-song, không hẹn giờ
+     e = makeEnv(); e.cur = null;
+@@ -91,17 +91,17 @@
+     r = await e.retrier.report({ key: 'C Major', confidence: 0.3 });
+     ok(!r.ok && r.reason === 'low-confidence' && e.timers.length === 0, 'tin cậy thấp -> không hẹn giờ (chỉ too-early/key-unstable mới thử lại)');
+ 
+-    // 6) Key đổi ở giây 70 -> phải giữ >= 30 giây mới gửi Key mới (không gửi Key cũ)
++    // 6) Key đổi ở giây 20 -> phải giữ >= 30 giây mới gửi Key mới (không gửi Key cũ)
+     e = makeEnv();
+     e.clock.t = 2 * S; await e.retrier.report(key('C'));
+-    await e.advanceTo(70); await e.retrier.report(key('D'));
+-    await e.advanceTo(95);
+-    ok(e.sent.length === 0, 'Key vừa đổi lúc 70 giây, giây 95 mới giữ 25 giây -> chưa gửi');
+-    await e.advanceTo(110);
++    await e.advanceTo(20); await e.retrier.report(key('D'));
++    await e.advanceTo(45);
++    ok(e.sent.length === 0, 'Key vừa đổi lúc 20 giây, giây 45 mới giữ 25 giây -> chưa gửi');
++    await e.advanceTo(60);
+     ok(e.sent.length === 1 && e.sent[0].key === 'D', 'giữ Key D đủ 30 giây -> gửi D, không gửi C cũ');
+ 
+     // 7) Giới hạn số lần thử lại (không chạy mãi)
+-    e = makeEnv({ maxRetries: 3 });
++    e = makeEnv({ maxRetries: 2 });
+     e.clock.t = 1 * S; await e.retrier.report(key('C'));
+     await e.advanceTo(500);
+     ok(e.sent.length === 0 && e.timers.length === 0, 'quá maxRetries -> dừng hẳn, không treo hẹn giờ');
