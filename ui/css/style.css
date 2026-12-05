@@ -298,3 +298,8 @@ NÚT HIỆU ỨNG + BẢNG HIỆU ỨNG — đồng bộ màu với phần còn 
 
 /* MOD-TOP-01: chữ MOD nằm góc trên trái giống KEY */
 .analyzer-card:has(#dot-mod) .info-side { align-self: flex-start; margin-top: -3px; }
+
+/* MOD-BIG-01: chữ trạng thái ngắn của MOD (ĐANG NGHE...) giống chữ bên KEY; câu dài (báo lỗi) giữ cỡ nhỏ. Cỡ chữ do renderer.js đặt như KEY */
+#modStatus.mod-big { line-height: 1.1; font-weight: 900; color: #13dfff; opacity: 1; }
+/* DOT-KEY-02: setStatus() ghi đè class của chấm, nên phải bám theo id */
+.analyzer-icon > #dot-key, .analyzer-icon > #dot-mod { margin-left: 0; margin-right: 0; flex-shrink: 0; }

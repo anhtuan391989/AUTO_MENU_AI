@@ -4710,3 +4710,18 @@ function initAutoKeyTempCard() {
 }
 try { if (__akTempOn()) __akLoadEngine(); } catch (e) { /* bỏ qua */ } // đang ở chế độ Auto Key tạm thời từ lần trước: nạp sẵn engine
 /* AUTOKEY-TEMP-01 END */
+
+// MOD-BIG-01: chữ trạng thái MOD ngắn (tối đa 12 ký tự) co font giống KEY (38px, tối thiểu 20px); câu dài giữ cỡ nhỏ để không bị cắt
+(function () {
+    const el = typeof document !== "undefined" && document.getElementById("modStatus");
+    if (!el || typeof MutationObserver === "undefined" || !el.classList) return;
+    const update = () => {
+        const big = el.textContent.trim().length <= 12;
+        el.classList.toggle("mod-big", big);
+        let size = 38;
+        el.style.fontSize = big ? size + "px" : "";
+        while (big && el.scrollWidth > el.clientWidth && size > 20) el.style.fontSize = (--size) + "px";
+    };
+    new MutationObserver(update).observe(el, { childList: true, characterData: true, subtree: true });
+    update();
+})();
