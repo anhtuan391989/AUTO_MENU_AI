@@ -1,0 +1,88 @@
+{"event":"FX_AUTO","musicState":"SOURCE_UNAVAILABLE","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":null,"levelStats":{"n":0,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":0},"msSinceFrame":null,"framesSeen":0,"timestamp":1796470836521}
+{"event":"FX_AUTO","musicState":"UNKNOWN","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":-73.1,"levelStats":{"n":3,"finite":1,"min":-73.1,"avg":-73.1,"max":-73.1,"digitalSilence":2},"msSinceFrame":12,"framesSeen":3,"timestamp":1796470837417}
+{"event":"FIRST_EVIDENCE","frame":15}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":-20,"levelStats":{"n":75,"finite":75,"min":-63.6,"avg":-42.3,"max":-15.7,"digitalSilence":0},"msSinceFrame":2,"framesSeen":109,"timestamp":1796470838820}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":true,"lastResult":null,"lastDbfs":-20,"levelStats":{"n":75,"finite":75,"min":-63.6,"avg":-42.3,"max":-15.7,"digitalSilence":0},"msSinceFrame":2,"framesSeen":109,"timestamp":1796470838820}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1796470838824}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-20,"levelStats":{"n":75,"finite":75,"min":-63.6,"avg":-42.3,"max":-15.7,"digitalSilence":0},"msSinceFrame":6,"framesSeen":109,"timestamp":1796470838824}
+{"time":1.5,"top1":"G# Minor","top2":"G Major","confidence":0.17776456400429735,"margin":0.10112367645970832,"stability":0,"top1Stable":0,"decisionScore":0.1630517898926688,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Major","locked":null,"streak":4,"groupStreak":4,"longSeconds":4.2,"confidence":0.383,"margin":0.15,"groupMargin":0.15,"modal":0.074,"timestamp":1796470842185}
+{"event":"TOP1_CHANGED","from":"G# Minor","to":"G Major","time":3}
+{"time":3,"top1":"G Major","top2":"B Minor","confidence":0.4077483359894034,"margin":0.1495133666502958,"stability":0,"top1Stable":0,"decisionScore":0.23992206639814037,"votes":0,"window":0,"locked":false}
+{"time":4.5,"top1":"G Major","top2":"G Minor","confidence":0.3543811097205077,"margin":0.011210671612638445,"stability":0,"top1Stable":1.5,"decisionScore":0.1924817468744024,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Major","locked":null,"streak":9,"groupStreak":9,"longSeconds":6.2,"confidence":0.318,"margin":0.043,"groupMargin":0.043,"modal":0.172,"timestamp":1796470844185}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-69.5,"levelStats":{"n":75,"finite":75,"min":-72.2,"avg":-66.4,"max":-57.1,"digitalSilence":0},"msSinceFrame":11,"framesSeen":528,"timestamp":1796470844417}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":null,"lastDbfs":-69.5,"levelStats":{"n":75,"finite":75,"min":-72.2,"avg":-66.4,"max":-57.1,"digitalSilence":0},"msSinceFrame":12,"framesSeen":528,"timestamp":1796470844417}
+{"event":"FX_SENDS","target":false,"value":127,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1796470844423}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-69,"levelStats":{"n":75,"finite":75,"min":-72.2,"avg":-66.5,"max":-57.1,"digitalSilence":0},"msSinceFrame":4,"framesSeen":529,"timestamp":1796470844423}
+{"event":"TOP1_CHANGED","from":"G Major","to":"D Major","time":6}
+{"time":6,"top1":"D Major","top2":"G Major","confidence":0.2537494254087786,"margin":0.017197353161640616,"stability":0,"top1Stable":0,"decisionScore":0.1268747127043893,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Major","locked":null,"streak":14,"groupStreak":14,"longSeconds":8.2,"confidence":0.295,"margin":0.007,"groupMargin":0.007,"modal":0.25,"timestamp":1796470846185}
+{"event":"TOP1_CHANGED","from":"D Major","to":"D Minor","time":7.5}
+{"time":7.5,"top1":"D Minor","top2":"A# Major","confidence":0.3480396983368915,"margin":0.05207801831754,"stability":0,"top1Stable":0,"decisionScore":0.23302734762995997,"votes":0,"window":0,"locked":false}
+{"event":"FIRST_PROVISIONAL","frame":782,"key":"D Minor","confidence":0.6931994844970494}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":null,"streak":1,"groupStreak":1,"longSeconds":10.2,"confidence":0.258,"margin":0,"groupMargin":0,"modal":0.025,"timestamp":1796470848185}
+{"time":9,"top1":"D Minor","top2":"F Major","confidence":0.5737557005678326,"margin":0.16968680859218266,"stability":1,"top1Stable":1.501,"decisionScore":0.6476402747370857,"votes":1,"window":1,"locked":false,"highConfidenceStreak":0}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-47.5,"levelStats":{"n":75,"finite":75,"min":-73.2,"avg":-51.7,"max":-19.2,"digitalSilence":0},"msSinceFrame":11,"framesSeen":933,"timestamp":1796470849817}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":null,"lastDbfs":-47.5,"levelStats":{"n":75,"finite":75,"min":-73.2,"avg":-51.7,"max":-19.2,"digitalSilence":0},"msSinceFrame":11,"framesSeen":933,"timestamp":1796470849817}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1796470849823}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-49.7,"levelStats":{"n":75,"finite":75,"min":-73.2,"avg":-51.6,"max":-19.2,"digitalSilence":0},"msSinceFrame":3,"framesSeen":934,"timestamp":1796470849823}
+{"event":"TOP1_CHANGED","from":"D Minor","to":"A Major","time":10.5}
+{"time":10.5,"top1":"A Major","top2":"D Major","confidence":0.439271904015362,"margin":0.13892266288974997,"stability":0,"top1Stable":0,"decisionScore":0.2622358752010625,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"streak","long":"2-Minor","locked":null,"streak":6,"groupStreak":6,"longSeconds":12,"confidence":0.44,"margin":0.102,"groupMargin":0.102,"modal":0.083,"timestamp":1796470850184}
+{"event":"TOP1_CHANGED","from":"A Major","to":"G# Major","time":12}
+{"time":12,"top1":"G# Major","top2":"G# Minor","confidence":0.07362249245398961,"margin":0.01670165101630805,"stability":0,"top1Stable":0,"decisionScore":0.05307463594731478,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":11,"groupStreak":11,"longSeconds":12.8,"confidence":0,"margin":0.116,"groupMargin":0.116,"modal":0.083,"timestamp":1796470852185}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"D# Major","time":13.5}
+{"time":13.5,"top1":"D# Major","top2":"F# Major","confidence":0,"margin":0.04167797925183908,"stability":0,"top1Stable":0,"decisionScore":0.03665370435986103,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":16,"groupStreak":16,"longSeconds":13.2,"confidence":0,"margin":0.115,"groupMargin":0.115,"modal":0.084,"timestamp":1796470854184}
+{"event":"TOP1_CHANGED","from":"D# Major","to":"G Minor","time":15}
+{"time":15,"top1":"G Minor","top2":"G Major","confidence":0,"margin":0.17593830592946114,"stability":0,"top1Stable":0,"decisionScore":0.27808083614189766,"votes":0,"window":1,"locked":false}
+{"time":16.5,"top1":"G Minor","top2":"G Major","confidence":0,"margin":0.1799082278409072,"stability":0,"top1Stable":1.499,"decisionScore":0.2715519712759243,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":21,"groupStreak":21,"longSeconds":13.6,"confidence":0,"margin":0.106,"groupMargin":0.106,"modal":0.078,"timestamp":1796470856185}
+{"time":18,"top1":"G Minor","top2":"G Major","confidence":0,"margin":0.17990822784090715,"stability":0,"top1Stable":2.999,"decisionScore":0.27155197127592423,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":26,"groupStreak":26,"longSeconds":13.6,"confidence":0,"margin":0.106,"groupMargin":0.106,"modal":0.078,"timestamp":1796470858184}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"G Major","time":19.5}
+{"time":19.5,"top1":"G Major","top2":"G Minor","confidence":0.17985397802865322,"margin":0.011119295200130497,"stability":0,"top1Stable":0,"decisionScore":0.09822059775016793,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":31,"groupStreak":31,"longSeconds":14.6,"confidence":0,"margin":0.085,"groupMargin":0.085,"modal":0.067,"timestamp":1796470860185}
+{"time":21,"top1":"G Major","top2":"G Minor","confidence":0.2583768795943684,"margin":0.03528649356498026,"stability":0,"top1Stable":1.499,"decisionScore":0.14882613508851622,"votes":0,"window":1,"locked":false}
+{"event":"TOP1_CHANGED","from":"G Major","to":"G Minor","time":22.5}
+{"time":22.5,"top1":"G Minor","top2":"G Major","confidence":0.30344639898509423,"margin":0.034346210455824866,"stability":0,"top1Stable":0,"decisionScore":0.15475454761759846,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":36,"groupStreak":36,"longSeconds":15.4,"confidence":0,"margin":0.093,"groupMargin":0.093,"modal":0.067,"timestamp":1796470862185}
+{"event":"TOP1_CHANGED","from":"G Minor","to":"C# Major","time":24}
+{"time":24,"top1":"C# Major","top2":"C# Minor","confidence":0,"margin":0.07633165978149675,"stability":0,"top1Stable":0,"decisionScore":0.10814437389317756,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":null,"streak":41,"groupStreak":41,"longSeconds":15.5,"confidence":0.384,"margin":0.091,"groupMargin":0.091,"modal":0.066,"timestamp":1796470864185}
+{"event":"TOP1_CHANGED","from":"C# Major","to":"G# Major","time":25.5}
+{"time":25.5,"top1":"G# Major","top2":"C# Minor","confidence":0,"margin":0.04011355097617092,"stability":0,"top1Stable":0,"decisionScore":0.1822045891686728,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":null,"streak":46,"groupStreak":46,"longSeconds":16,"confidence":0.345,"margin":0.07,"groupMargin":0.07,"modal":0.053,"timestamp":1796470866185}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"G Major","time":27}
+{"time":27,"top1":"G Major","top2":"B Minor","confidence":0,"margin":0.10824890941585547,"stability":0,"top1Stable":0,"decisionScore":0.17831997007181022,"votes":0,"window":1,"locked":false}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-59,"avg":-41.2,"max":-18.5,"digitalSilence":0},"msSinceFrame":7,"visibility":"visible","framesSeen":2190,"fxOn":true,"timestamp":1796470866617}
+{"time":28.5,"top1":"G Major","top2":"C Major","confidence":0.20172646407217426,"margin":0.03284784152464537,"stability":0,"top1Stable":1.5,"decisionScore":0.1199026713855621,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":51,"groupStreak":51,"longSeconds":17.1,"confidence":0,"margin":0.062,"groupMargin":0.062,"modal":0.048,"timestamp":1796470868184}
+{"time":30,"top1":"G Major","top2":"C Major","confidence":0,"margin":0.03968923907868477,"stability":0,"top1Stable":3.001,"decisionScore":0.1248942037601681,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"confidence","long":"2-Minor","locked":null,"streak":56,"groupStreak":56,"longSeconds":17.7,"confidence":0.297,"margin":0.047,"groupMargin":0.047,"modal":0.042,"timestamp":1796470870185}
+{"event":"TOP1_CHANGED","from":"G Major","to":"G# Major","time":31.5}
+{"time":31.5,"top1":"G# Major","top2":"G# Minor","confidence":0.1392643146898697,"margin":0.011356011783791586,"stability":0,"top1Stable":0,"decisionScore":0.07137639163905457,"votes":0,"window":1,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":null,"streak":61,"groupStreak":61,"longSeconds":19.6,"confidence":0,"margin":0.066,"groupMargin":0.066,"modal":0.047,"timestamp":1796470872185}
+{"time":33,"top1":"G# Major","top2":"C# Major","confidence":0.2272253748646178,"margin":0.08494284586840706,"stability":0,"top1Stable":1.501,"decisionScore":0.12806768734125423,"votes":0,"window":1,"locked":false}
+{"event":"LOCK","time":33.6,"key":"D Minor","decisionScore":0.33327649731678904,"reason":"fallback-timeout","longSeconds":20.1,"margin":0.06194801769861902,"frame":2669,"framesToStable":2669,"firstEvidenceAt":1796470837552,"firstEvidenceFrame":15,"firstProvisionalAt":1796470847782,"firstProvisionalFrame":782}
+{"event":"KEY_LOG","song":"tnd106_4k_tm.muxed.logo.mp4|streamfree.vip","titleHint":null,"timestamp":1796470872986,"key":"D Minor","key2":"D Major","confidence":0.33327649731678904,"margin":0.06194801769861902,"bassAgreement":1,"lockMs":36388}
+{"time":1.5,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.08362988537424204,"stability":0,"top1Stable":3.608,"decisionScore":0.18155983541795187,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Minor","streak":68,"groupStreak":68,"longSeconds":21.5,"confidence":0,"margin":0.06,"groupMargin":0.06,"modal":0.044,"timestamp":1796470875791}
+{"time":3,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.08284536642405782,"stability":0,"top1Stable":5.107,"decisionScore":0.18116363076318825,"votes":0,"window":0,"locked":false}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-80.8,"levelStats":{"n":75,"finite":75,"min":-89.9,"avg":-78.9,"max":-68.3,"digitalSilence":0},"msSinceFrame":6,"framesSeen":2985,"timestamp":1796470877217}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":null,"lastDbfs":-80.8,"levelStats":{"n":75,"finite":75,"min":-89.9,"avg":-78.9,"max":-68.3,"digitalSilence":0},"msSinceFrame":6,"framesSeen":2985,"timestamp":1796470877217}
+{"event":"FX_SENDS","target":false,"value":127,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1796470877221}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-80.8,"levelStats":{"n":75,"finite":75,"min":-89.9,"avg":-78.9,"max":-68.3,"digitalSilence":0},"msSinceFrame":10,"framesSeen":2985,"timestamp":1796470877221}
+{"time":4.5,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.08284536642405782,"stability":0,"top1Stable":6.609,"decisionScore":0.18116363076318825,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Minor","locked":"2-Minor","streak":73,"groupStreak":73,"longSeconds":21.5,"confidence":0,"margin":0.06,"groupMargin":0.06,"modal":0.044,"timestamp":1796470877791}
+{"time":6,"top1":"G# Major","top2":"C# Major","confidence":0,"margin":0.08284536642405782,"stability":0,"top1Stable":8.107,"decisionScore":0.18116363076318825,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"relative-of-locked","long":"2-Minor","locked":"2-Minor","streak":78,"groupStreak":78,"longSeconds":21.9,"confidence":0.303,"margin":0.051,"groupMargin":0.051,"modal":0.036,"timestamp":1796470879792}
+{"event":"TOP1_CHANGED","from":"G# Major","to":"C# Major","time":7.5}
+{"time":7.5,"top1":"C# Major","top2":"G# Major","confidence":0.16746276298503313,"margin":0.0012628445842268188,"stability":0,"top1Stable":0,"decisionScore":0.14547859166549865,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Minor","streak":4,"groupStreak":4,"longSeconds":22.9,"confidence":0,"margin":0.069,"groupMargin":0.069,"modal":0.028,"timestamp":1796470881791}
+{"time":9,"top1":"C# Major","top2":"G# Major","confidence":0,"margin":0.02890286554625837,"stability":0,"top1Stable":1.496,"decisionScore":0.16724447724077918,"votes":0,"window":0,"locked":false}
+{"time":10.5,"top1":"C# Major","top2":"G# Major","confidence":0,"margin":0.02890286554625837,"stability":0,"top1Stable":2.996,"decisionScore":0.16724447724077918,"votes":0,"window":0,"locked":false}
+{"event":"KEY_LONG_GATE","why":"no-music","long":"2-Major","locked":"2-Minor","streak":9,"groupStreak":9,"longSeconds":22.9,"confidence":0,"margin":0.069,"groupMargin":0.069,"modal":0.028,"timestamp":1796470883791}
+{"time":12,"top1":"C# Major","top2":"G# Major","confidence":0,"margin":0.02890286554625837,"stability":0,"top1Stable":4.496,"decisionScore":0.16724447724077918,"votes":0,"window":0,"locked":false}
