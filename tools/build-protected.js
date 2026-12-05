@@ -18,7 +18,7 @@ const { spawnSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 // Không làm rối: preload (cầu nối giao diện), file nén sẵn, file thư viện bên thứ ba.
 const SKIP_FILE = /(^|[\\/])preload\.js$|\.min\.js$/;
-const COPY_DIRS = ["app", "core", "ui", "ahk"];
+const COPY_DIRS = ["app", "core", "ui", "ahk", "installer"];
 const COPY_FILES = ["package.json", "package-lock.json", "docs/d1/midi-mapping.xml", "docs/d1/midi-mapping.xsd", "docs/d1/semanticValidate.js"];
 const COPY_SKIP = /\.(zip|rar|patch|md|pyc)$|__pycache__/i;
 

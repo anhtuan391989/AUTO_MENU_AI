@@ -101,7 +101,8 @@
     },
     "npmRebuild": false,
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "installer"
     },
     "files": [
       "package.json",
@@ -134,6 +135,7 @@
       "!app/windows.js"
     ],
     "win": {
+      "icon": "installer/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -148,7 +150,21 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AUTO MENU AI",
+      "uninstallDisplayName": "AUTO MENU AI",
+      "installerIcon": "installer/icon.ico",
+      "uninstallerIcon": "installer/icon.ico",
+      "installerHeader": "installer/header.bmp",
+      "installerSidebar": "installer/sidebar.bmp",
+      "uninstallerSidebar": "installer/sidebar.bmp",
+      "include": "installer/installer.nsh",
+      "installerLanguages": [
+        "vi_VN"
+      ],
+      "language": "1066"
     },
     "publish": [
       {
