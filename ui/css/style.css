@@ -295,3 +295,6 @@ NÚT HIỆU ỨNG + BẢNG HIỆU ỨNG — đồng bộ màu với phần còn 
 #effectModal label { color: var(--cyan) !important; }
 
 .analyzer-icon .status-dot.inline-dot { position: static !important; margin-left: 0 !important; }
+
+/* MOD-TOP-01: chữ MOD nằm góc trên trái giống KEY */
+.analyzer-card:has(#dot-mod) .info-side { align-self: flex-start; margin-top: -3px; }
