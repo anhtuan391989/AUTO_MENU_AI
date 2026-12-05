@@ -1247,7 +1247,8 @@ ipcMain.handle("server-submit-key", async (event, data) => {
             artist: cur.artist,
             key: d.key,
             confidence: d.confidence,
-            durationSec: cur.durationSec
+            durationSec: cur.durationSec,
+            live: true // LIVE-SUBMIT-GATE-01: Key AI nghe trực tiếp phải nghe đủ lâu + giữ Key ổn định mới được gửi lên Server (tránh lưu Key chốt sớm bị sai)
         });
     } catch (err) {
         console.error("server-submit-key lỗi (không ảnh hưởng app):", err);
