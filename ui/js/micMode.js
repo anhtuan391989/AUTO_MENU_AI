@@ -3,7 +3,8 @@
    Tắt (mặc định): ẩn MỌI thứ đi theo MIC 2. Bật: hiện lại đầy đủ.
      - Menu: nút MIC 2 (kèm popup âm lượng/INSERTS của nó), núm RETUNE 2.
      - Cài đặt: các dòng mapping MIDI của MIC 2 (danh sách + bảng tổng quan).
-   CHỈ ẩn/hiện: KHÔNG đổi, KHÔNG xoá mapping MIDI, KHÔNG gửi lệnh MIDI nào.
+   Phần ẩn/hiện: KHÔNG đổi, KHÔNG xoá mapping MIDI, KHÔNG gửi lệnh MIDI nào.
+   Kèm INSERTS-LOCK-01 (cuối file): tắt hết INSERTS thì khoá 6 nút preset.
    Lưu vào appSettings.useMic2. Dùng chung cho index.html và setup.html.
    ========================================================================== */
 (function () {
@@ -92,6 +93,51 @@
         markRows();
     }
 
-    window.electronAPI?.onSetupChanged?.(function () { apply(); });
+    /* ---------- INSERTS-LOCK-01 ----------
+       Khi INSERTS của MỌI mic đang dùng đều TẮT thì 6 nút NORM / RAP / REMIX / LOFI / TUNE / BÈ vô tác dụng
+       (bấm, chuột phải, phím tắt đều bị chặn: không đổi trạng thái, không gửi MIDI). Chỉ cần 1 mic còn BẬT là dùng bình thường.
+       Đang dùng 1 mic (mic 2 ẩn) thì chỉ xét INSERTS của MIC 1. */
+    var harmony = document.getElementById("harmonyBtn");
+    var locked = false;
+
+    function lockedButtons() {
+        return harmony ? [].slice.call(harmony.parentElement.querySelectorAll(":scope > .preset-btn")) : [];
+    }
+    function insertsOn(id) {
+        var b = document.getElementById(id);
+        return !b || b.classList.contains("active"); // chưa có nút INSERTS thì không khoá nhầm
+    }
+    function updateLock() {
+        locked = !(insertsOn("mic1InsertsBtn") || (useMic2() && insertsOn("mic2InsertsBtn")));
+        lockedButtons().forEach(function (b) {
+            b.classList.toggle("inserts-locked", locked);
+            b.setAttribute("aria-disabled", locked ? "true" : "false");
+        });
+    }
+    function block(e) {
+        if (!locked) return;
+        var b = e.target && e.target.closest ? e.target.closest(".preset-btn") : null;
+        if (!b || lockedButtons().indexOf(b) < 0) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+    ["click", "dblclick", "contextmenu"].forEach(function (name) { window.addEventListener(name, block, true); });
+
+    var lockStyle = document.createElement("style");
+    lockStyle.textContent = ".preset-btn.inserts-locked{opacity:.35;cursor:not-allowed;}";
+    document.head.appendChild(lockStyle);
+
+    // Nút INSERTS được renderer.js tạo lúc window "load" => theo dõi sau đó.
+    function watchInserts() {
+        ["mic1InsertsBtn", "mic2InsertsBtn"].forEach(function (id) {
+            var b = document.getElementById(id);
+            if (b) new MutationObserver(updateLock).observe(b, { attributes: true, attributeFilter: ["class"] });
+        });
+        updateLock();
+    }
+    if (document.readyState === "complete") watchInserts();
+    else window.addEventListener("load", function () { setTimeout(watchInserts, 0); });
+
+    window.electronAPI?.onSetupChanged?.(function () { apply(); updateLock(); });
     apply();
 })();

@@ -692,7 +692,7 @@ document.querySelectorAll(".preset-btn").forEach(btn => {
         // TASK A95 — NORM/RAP/REMIX chọn-một thật: nút trước TẮT (gửi OFF + hoàn tác hiệu ứng), nút mới SÁNG (gửi ON + áp hiệu ứng). Xem applyPresetTransition (actionRegistry.js).
         const prevLit = [...document.querySelectorAll(".preset-btn")].find(b => !isIndependentPresetBtn(b) && !b.closest(".custom-modal") && b.classList.contains("active"));
         const prevName = prevLit ? prevLit.textContent.trim() : null;
-        document.querySelectorAll(".preset-btn").forEach(b => { if (!isIndependentPresetBtn(b)) b.classList.remove("active"); });
+        document.querySelectorAll(".preset-btn:not([data-no-preset])").forEach(b => { if (!isIndependentPresetBtn(b)) b.classList.remove("active"); }); // INSERTS-LOCK-01: không tắt đèn INSERTS / AUDIO CHILL
         e.target.classList.add("active");
         saveData();
         const nextName = e.target.textContent.trim();
