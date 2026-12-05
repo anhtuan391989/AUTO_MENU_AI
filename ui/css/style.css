@@ -293,3 +293,5 @@ NÚT HIỆU ỨNG + BẢNG HIỆU ỨNG — đồng bộ màu với phần còn 
 #effectModal .custom-modal-title { color: var(--cyan); }
 #effectModal p { color: #8fa5b8 !important; }
 #effectModal label { color: var(--cyan) !important; }
+
+.analyzer-icon .status-dot.inline-dot { position: static !important; margin-left: 0 !important; }
