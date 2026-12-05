@@ -176,7 +176,11 @@ const KeyEngine = (() => {
     // (đã thử, không đổi kết quả). Mốc 20 s chọn sau khi đo 10/15/20/30 s trên 4 bài chốt muộn: 10 s khoá SAI bài 3 (Fm thay vì Am), 15–20 s không sai, 30 s chậm hơn. Điều kiện còn lại giữ nguyên: lastLockedKey === null, có nhạc, Key dài hạn dẫn đầu ổn định >= LONG_LOCK_TICKS tick.
     // Đánh đổi: bài nhập nhằng có thể khoá sang Key relative (cùng bộ nốt, vd B Major <-> G# Minor) — vẫn tốt hơn không có Key; đường khoá thường sửa được sau.
     // Muốn về như cũ: FALLBACK_LOCK_LONG_S = 180 và FALLBACK_MIN_CONFIDENCE = MIN_CONFIDENCE (0.55).
-    const FALLBACK_LOCK_LONG_S = 20;
+    // KEY-FALLBACK-LOCK-03 (06/12/2026) — HẠ tiếp từ 20 s xuống 17 s cho bấm Tự dò chốt nhanh hơn. Đo bằng tools/keybench/live_lock.js trên 28 bài thật (nghe 120 s):
+    // 17 s: Key chốt đầu đúng 14/28 và Key cuối đúng 19/28 (tương đương 6, sai 3) — Y HỆT mốc 20 s; 5 bài chốt sớm hơn 1,6–4 s (vd 29,6->25,6 s; 28,4->24,8 s).
+    // KHÔNG hạ dưới 16 s: test KeyEngineAccuracyA35 (TEST B) bắt buộc hợp âm mập mờ (thiếu quãng 3) KHÔNG bị khoá qua bất kỳ đường nào trong 16 s (mốc 15 s làm nó khoá "A# Minor" lúc 15,2 s).
+    // 12 s: "Lạc Trôi" chốt đầu SAI (Fm thay vì Am). Hạ LONG_LOCK_TICKS (10 -> 7/8) làm Key cuối đúng 19 -> 18. Muốn về như cũ: đặt lại 20.
+    const FALLBACK_LOCK_LONG_S = 17;
     const FALLBACK_MIN_CONFIDENCE = 0.30;
     const LONG_FIRST_LOCK_S = 8;      // khoá LẦN ĐẦU: chờ ≥ 8 s nhạc, trừ khi tín hiệu "đứng yên" (1 hợp âm giữ lâu: ngắn ≈ dài)
     const LONG_STATIONARY_COS = 0.97; // cosine(ngắn, dài) ≥ 0.97 => không có gì để lấy trung bình, khoá sớm vẫn đúng

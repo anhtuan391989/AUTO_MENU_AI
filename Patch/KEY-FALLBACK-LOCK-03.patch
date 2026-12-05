@@ -1,0 +1,44 @@
+diff --git a/tests/unit/KeyFallbackLock01.verify.js b/tests/unit/KeyFallbackLock01.verify.js
+index 9b4fa8a..ef2270b 100644
+--- a/tests/unit/KeyFallbackLock01.verify.js
++++ b/tests/unit/KeyFallbackLock01.verify.js
+@@ -5,7 +5,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'ui/js/engines/keyE
+ let pass = 0, fail = 0;
+ const ok = (c, m) => { if (c) { pass++; console.log('  OK  ', m); } else { fail++; console.log('  FAIL', m); } };
+ 
+-ok(/const FALLBACK_LOCK_ENABLED = true;/.test(src) && /const FALLBACK_LOCK_LONG_S = 20;/.test(src) && /const FALLBACK_MIN_CONFIDENCE = 0\.30;/.test(src), 'có công tắc FALLBACK_LOCK_ENABLED (bật), FALLBACK_LOCK_LONG_S = 20 giây và FALLBACK_MIN_CONFIDENCE = 0.30 (KEY-FALLBACK-LOCK-02; trước là 180 giây và 0.55)');
++ok(/const FALLBACK_LOCK_ENABLED = true;/.test(src) && /const FALLBACK_LOCK_LONG_S = 17;/.test(src) && /const FALLBACK_MIN_CONFIDENCE = 0\.30;/.test(src), 'có công tắc FALLBACK_LOCK_ENABLED (bật), FALLBACK_LOCK_LONG_S = 17 giây và FALLBACK_MIN_CONFIDENCE = 0.30 (KEY-FALLBACK-LOCK-03; trước là 20 giây, trước nữa 180 giây và 0.55)');
+ const iU = src.indexOf('updateLongState();\n\n            // KEY-FALLBACK-LOCK-01'), iL = src.indexOf('TASK AI-ALG-05 — cập nhật Key dài hạn'), iLong = src.indexOf('if (LONG_EVIDENCE_ENABLED && hasMusicalContent && longState.key && __longStreakForLock >= LONG_LOCK_TICKS');
+ ok(iL > 0 && iU > iL && iLong > iU, 'đường dự phòng nằm SAU updateLongState() và TRƯỚC đường long-term cũ (không thay đổi đường cũ)');
+ 
+@@ -13,10 +13,10 @@ const m = src.match(/if \((FALLBACK_LOCK_ENABLED[\s\S]*?)\) \{\s*\n\s*const fr =
+ ok(!!m, 'tìm thấy điều kiện của đường dự phòng');
+ const cond = m[1];
+ const gate = new Function('FALLBACK_LOCK_ENABLED', 'lastLockedKey', 'hasMusicalContent', 'longState', 'longSeconds', 'FALLBACK_LOCK_LONG_S', '__fbStreak', 'LONG_LOCK_TICKS', 'FALLBACK_MIN_CONFIDENCE', 'return !!(' + cond + ');');
+-const base = { en: true, last: null, music: true, ls: { key: '4-Major', result: { confidence: 0.6 } }, secs: 21, need: 20, fb: 12, ticks: 10, minc: 0.30 };
++const base = { en: true, last: null, music: true, ls: { key: '4-Major', result: { confidence: 0.6 } }, secs: 18, need: 17, fb: 12, ticks: 10, minc: 0.30 };
+ const run = (o) => { const b = Object.assign({}, base, o); return gate(b.en, b.last, b.music, b.ls, b.secs, b.need, b.fb, b.ticks, b.minc); };
+-ok(run({}) === true, 'đủ điều kiện (21s, chưa khoá, dẫn đầu 12 tick, tin cậy 0.6) -> KHOÁ');
+-ok(run({ secs: 19.9 }) === false && run({ secs: 20 }) === true, 'chưa đủ 20 giây nhạc -> chưa khoá; đúng 20 -> khoá');
++ok(run({}) === true, 'đủ điều kiện (18s, chưa khoá, dẫn đầu 12 tick, tin cậy 0.6) -> KHOÁ');
++ok(run({ secs: 16.9 }) === false && run({ secs: 17 }) === true, 'chưa đủ 17 giây nhạc -> chưa khoá; đúng 17 -> khoá');
+ ok(run({ last: '4-Major' }) === false && run({ last: '9-Minor' }) === false, 'đã có Key khoá trong vòng này -> KHÔNG chạy (không đụng bài đã chốt bình thường)');
+ ok(run({ fb: 9 }) === false && run({ fb: 10 }) === true, 'Key dài hạn dẫn đầu (theo nhóm relative) < 10 tick -> không khoá; đủ 10 -> khoá');
+ ok(run({ ls: { key: '4-Major', result: { confidence: 0.29 } } }) === false && run({ ls: { key: '4-Major', result: { confidence: 0.33 } } }) === true, 'tin cậy dưới FALLBACK_MIN_CONFIDENCE (0.30) -> không khoá; 0.33 (bài nhập nhằng relative đo thật) -> khoá');
+diff --git a/ui/js/engines/keyEngine.js b/ui/js/engines/keyEngine.js
+index 96e55ff..655238d 100644
+--- a/ui/js/engines/keyEngine.js
++++ b/ui/js/engines/keyEngine.js
+@@ -176,7 +176,11 @@ const KeyEngine = (() => {
+     // (đã thử, không đổi kết quả). Mốc 20 s chọn sau khi đo 10/15/20/30 s trên 4 bài chốt muộn: 10 s khoá SAI bài 3 (Fm thay vì Am), 15–20 s không sai, 30 s chậm hơn. Điều kiện còn lại giữ nguyên: lastLockedKey === null, có nhạc, Key dài hạn dẫn đầu ổn định >= LONG_LOCK_TICKS tick.
+     // Đánh đổi: bài nhập nhằng có thể khoá sang Key relative (cùng bộ nốt, vd B Major <-> G# Minor) — vẫn tốt hơn không có Key; đường khoá thường sửa được sau.
+     // Muốn về như cũ: FALLBACK_LOCK_LONG_S = 180 và FALLBACK_MIN_CONFIDENCE = MIN_CONFIDENCE (0.55).
+-    const FALLBACK_LOCK_LONG_S = 20;
++    // KEY-FALLBACK-LOCK-03 (06/12/2026) — HẠ tiếp từ 20 s xuống 17 s cho bấm Tự dò chốt nhanh hơn. Đo bằng tools/keybench/live_lock.js trên 28 bài thật (nghe 120 s):
++    // 17 s: Key chốt đầu đúng 14/28 và Key cuối đúng 19/28 (tương đương 6, sai 3) — Y HỆT mốc 20 s; 5 bài chốt sớm hơn 1,6–4 s (vd 29,6->25,6 s; 28,4->24,8 s).
++    // KHÔNG hạ dưới 16 s: test KeyEngineAccuracyA35 (TEST B) bắt buộc hợp âm mập mờ (thiếu quãng 3) KHÔNG bị khoá qua bất kỳ đường nào trong 16 s (mốc 15 s làm nó khoá "A# Minor" lúc 15,2 s).
++    // 12 s: "Lạc Trôi" chốt đầu SAI (Fm thay vì Am). Hạ LONG_LOCK_TICKS (10 -> 7/8) làm Key cuối đúng 19 -> 18. Muốn về như cũ: đặt lại 20.
++    const FALLBACK_LOCK_LONG_S = 17;
+     const FALLBACK_MIN_CONFIDENCE = 0.30;
+     const LONG_FIRST_LOCK_S = 8;      // khoá LẦN ĐẦU: chờ ≥ 8 s nhạc, trừ khi tín hiệu "đứng yên" (1 hợp âm giữ lâu: ngắn ≈ dài)
+     const LONG_STATIONARY_COS = 0.97; // cosine(ngắn, dài) ≥ 0.97 => không có gì để lấy trung bình, khoá sớm vẫn đúng

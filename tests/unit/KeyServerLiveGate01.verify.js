@@ -100,7 +100,8 @@ const call = (s, o) => {
   // 10) Nối dây trong main.js: chỉ đường "server-submit-key" (AI nghe trực tiếp) có live:true; hai đường gửi khác thì không
   const main = fs.readFileSync(path.join(ROOT, 'app/main.js'), 'utf8');
   const h = main.slice(main.indexOf('ipcMain.handle("server-submit-key"'), main.indexOf('KEY-SERVER-CORRECT-01 (Bước B)'));
-  ok(/keyServerSync\.submit\(\{[\s\S]*live:\s*true/.test(h), 'main.js: "server-submit-key" gọi submit với live:true');
+  // LIVE-SUBMIT-RETRY-01: lệnh submit({... live:true}) nay nằm trong core/integration/LiveSubmitRetry.js; main.js gọi qua liveKeySubmitter.report()
+  ok(/liveKeySubmitter\.report\(d\)/.test(h) && /live:\s*true/.test(fs.readFileSync(path.join(ROOT, 'core/integration/LiveSubmitRetry.js'), 'utf8')), 'main.js: "server-submit-key" gọi submit với live:true (qua LiveSubmitRetry)');
   const others = main.split('\n').filter((l) => /keyServerSync\.submit\(\{ title, artist/.test(l));
   ok(others.length === 2 && others.every((l) => !/live/.test(l)), 'main.js: 2 đường gửi khác (phân tích file, bản ghi âm) KHÔNG có live (không bị chậm)');
   ok(!/live/.test(fs.readFileSync(path.join(ROOT, 'ui/js/renderer.js'), 'utf8').split('\n').slice(2410, 2418).join('\n')), 'renderer.js không bị đụng');

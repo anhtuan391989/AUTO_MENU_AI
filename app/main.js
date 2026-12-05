@@ -1231,6 +1231,8 @@ ipcMain.handle("get-control-source", () => ControlSource.getControlSource());
 // Tên bài/ca sĩ/độ dài lấy từ CHÍNH main process (currentNowPlayingForSync), không tin renderer.
 // Không bao giờ throw: lỗi mạng chỉ trả { ok:false, reason } để renderer bỏ qua.
 let lastServerSubmitLogAt = 0; // chống spam log: vòng dò khóa Key gọi lặp lại liên tục
+const { createLiveSubmitRetrier } = require("../core/integration/LiveSubmitRetry"); // LIVE-SUBMIT-RETRY-01
+const liveKeySubmitter = createLiveSubmitRetrier({ submit: (a) => keyServerSync.submit(a), getSong: () => currentNowPlayingForSync, logger: console });
 ipcMain.handle("server-submit-key", async (event, data) => {
     try {
         const cur = currentNowPlayingForSync;
@@ -1242,14 +1244,9 @@ ipcMain.handle("server-submit-key", async (event, data) => {
             console.log(`[KeyServer] AI đã khóa Key ${d.key} (${pct}) — bài: ${cur ? `"${cur.title}"` : "CHƯA BIẾT TÊN BÀI"}`);
         }
         if (!cur) return { ok: false, reason: "no-song" };
-        return await keyServerSync.submit({
-            title: cur.title,
-            artist: cur.artist,
-            key: d.key,
-            confidence: d.confidence,
-            durationSec: cur.durationSec,
-            live: true // LIVE-SUBMIT-GATE-01: Key AI nghe trực tiếp phải nghe đủ lâu + giữ Key ổn định mới được gửi lên Server (tránh lưu Key chốt sớm bị sai)
-        });
+        // LIVE-SUBMIT-GATE-01 (live:true, nằm trong LiveSubmitRetry.js) + LIVE-SUBMIT-RETRY-01: Key AI nghe trực tiếp phải nghe đủ lâu + giữ Key ổn định mới được gửi lên Server;
+        // bộ dò chỉ báo 1 lần/Key nên main tự hỏi lại cổng mỗi 10 giây (với Key mới nhất, dừng khi đổi bài) — nếu không cổng không bao giờ đủ 90 giây.
+        return await liveKeySubmitter.report(d);
     } catch (err) {
         console.error("server-submit-key lỗi (không ảnh hưởng app):", err);
         return { ok: false, reason: "error" };
