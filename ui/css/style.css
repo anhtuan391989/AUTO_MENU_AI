@@ -303,3 +303,7 @@ NÚT HIỆU ỨNG + BẢNG HIỆU ỨNG — đồng bộ màu với phần còn 
 #modStatus.mod-big { line-height: 1.1; font-weight: 900; color: #13dfff; opacity: 1; }
 /* DOT-KEY-02: setStatus() ghi đè class của chấm, nên phải bám theo id */
 .analyzer-icon > #dot-key, .analyzer-icon > #dot-mod { margin-left: 0; margin-right: 0; flex-shrink: 0; }
+
+/* MOD-TIME-01: thời gian đưa lên ngang hàng chữ MOD (bên phải chấm), để chữ MOD, chấm và chữ lớn đứng yên giống ô KEY */
+.analyzer-card:has(#dot-mod) .info-side { position: relative; }
+#modTime { position: absolute; top: 0; left: 78px; max-width: none; font-size: 13px; line-height: 14px; }
