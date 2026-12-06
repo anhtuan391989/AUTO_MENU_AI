@@ -2628,6 +2628,7 @@ function startAiRealtimeLoop() {
         // tin cậy >= 0.85, không phải cặp láng giềng cách 5). Đạt -> AI thay Database cho bài này; không đạt -> giữ Database.
         // Manual vẫn cao nhất (không bị đụng). Không ghi gì lên Server.
         if (keySource.songDb.active && !__dbBypass.active && !(result && result.engine === "autokey-live") && !(keySource.manual && (keySource.manual.active || keySource.manual.sending))
+            && !(result && result.engine === "rs-tune") // RSTUNE-02: Key RS Tune được gửi lên Key Server nhưng KHÔNG tự thay Key Database
             && (__aiBeatsDatabase(result.key, result.confidence, keySource.songDb.value).ok || (typeof __aiConsistentWins !== "undefined" && __aiConsistentWins))) {
             __dbBypass.active = true;
             if (typeof aiDiag === "function") aiDiag("DB_BYPASS_AUTO_ON", { db: keySource.songDb.value, ai: result.key, conf: result.confidence });
@@ -2653,6 +2654,7 @@ function startAiRealtimeLoop() {
 
             if (keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = `Auto Detect (${Math.round(result.confidence * 100)}% tin cậy)`; // AUTO-KEY-DETAIL-03: Dò tay đang chạy -> không đè dòng trạng thái Auto-Key
             if (result.engine === "autokey-live" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // AUTOKEY-TEMP-01: "Auto Key tạm: BẮT NHANH LIVE (xx%)" / "DÒ XONG (xx%)"
+            if (result.engine === "rs-tune" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // RSTUNE-02: "RS Tune: ĐÃ CHỐT (xx%)"
             applyActiveKeyToPlugin("AI Detect");
             startModulationWatcher();
 

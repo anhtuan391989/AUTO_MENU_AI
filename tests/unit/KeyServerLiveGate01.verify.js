@@ -27,7 +27,7 @@ function makeServer() {
 }
 function makeSync(clock, over) {
   const srv = makeServer();
-  const s = new KeyServerSync(Object.assign({ fetchFn: srv.fetchFn, now: () => clock.t, logger: { log() {}, error() {} } }, over || {}));
+  const s = new KeyServerSync(Object.assign({ fetchFn: srv.fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 90 * 1000, liveKeyHoldMs: 30 * 1000 }, over || {})); // LIVE-GATE-OFF-03: mặc định sản xuất là TẮT cổng; các test dưới đây kiểm cơ chế cổng khi BẬT (90s/30s)
   return { s, srv };
 }
 const S = 1000;
@@ -48,31 +48,25 @@ const call = (s, o) => {
   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
   r = await call(s, { key: 'G#' });
   ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'Key chốt sớm (giây 0) -> bị chặn "too-early", server chưa nhận gì');
-  clock.t = 20 * S; r = await call(s, { key: 'G#' });
-  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 20 giây -> vẫn chặn (LIVE-GATE-30S-01: mốc 30 giây)');
-  clock.t = 29.9 * S; r = await call(s, { key: 'G#' });
-  ok(!r.ok && srv.sent.length === 0, '29,9 giây -> vẫn chặn');
-  clock.t = 30 * S; r = await call(s, { key: 'G#' });
-  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1, 'đúng 30 giây giữ Key -> gửi');
+  clock.t = 60 * S; r = await call(s, { key: 'G#' });
+  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 60 giây -> vẫn chặn');
 
   // 3) Kịch bản bài 2: G# sai lúc đầu, sửa thành C lúc 18 giây -> server chỉ nhận C, không bao giờ nhận G#
   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
-  for (const [t0, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
-  ok(!r.ok && (r.reason === 'too-early' || r.reason === 'key-unstable'), 'giây 30: C mới giữ 12 giây (và mới nghe 26 giây) -> chưa gửi');
-  clock.t = 47 * S; r = await call(s, { key: 'C' });
-  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'giây 47: C giữ 29 giây -> vẫn chưa gửi');
-  clock.t = 50 * S; r = await call(s, { key: 'C' });
-  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 50 (giữ C 32 giây) -> gửi C');
-  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# (chỉ giữ 14 giây rồi bị sửa) KHÔNG BAO GIỜ tới server');
+  for (const [t, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C'], [50, 'C'], [70, 'C'], [90, 'C']]) { clock.t = t * S; r = await call(s, { key: k }); }
+  ok(!r.ok && r.reason === 'too-early', 'lần báo đầu ở giây 4: đến giây 90 mới nghe 86 giây -> chưa đủ');
+  clock.t = 95 * S; r = await call(s, { key: 'C' });
+  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 95 (đã nghe 91 giây, giữ C 77 giây) -> gửi C');
+  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# KHÔNG BAO GIỜ tới server');
   clock.t = 100 * S; r = await call(s, { key: 'C' });
   ok(r.ok && r.reason === 'already-submitted' && srv.sent.length === 1, 'sau khi gửi: các lần sau là already-submitted, không gửi trùng');
 
-  // 4) Key đổi lúc 20 giây (G# -> A#): phải chờ giữ Key mới đủ 30 giây
+  // 4) Key đổi muộn (bài 12: G# đến giây 68, sau đó Bm): phải chờ giữ Key mới đủ 30 giây
   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
-  for (const [t0, k] of [[0, 'G#'], [10, 'G#'], [20, 'A#']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
-  clock.t = 44 * S; r = await call(s, { key: 'A#' });
-  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 20s, giây 44 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
-  clock.t = 52 * S; r = await call(s, { key: 'A#' });
+  for (const [t, k] of [[0, 'G#'], [30, 'G#'], [60, 'G#'], [68, 'A#']]) { clock.t = t * S; r = await call(s, { key: k }); }
+  clock.t = 92 * S; r = await call(s, { key: 'A#' });
+  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 68s, giây 92 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
+  clock.t = 100 * S; r = await call(s, { key: 'A#' });
   ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'A#', 'giữ đủ 32 giây -> gửi Key mới (A#), không phải G#');
 
   // 5) Độ tin cậy thấp vẫn bị chặn như cũ (kể cả đã đủ thời gian)
@@ -91,7 +85,7 @@ const call = (s, o) => {
   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
   clock.t = 0; await call(s, { title: 'Bai Mot Ab', key: 'C' }); clock.t = 80 * S; await call(s, { title: 'Bai Hai Cd', key: 'D' });
   clock.t = 100 * S; const a = await call(s, { title: 'Bai Mot Ab', key: 'C' }); const b = await call(s, { title: 'Bai Hai Cd', key: 'D' });
-  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây < 30)');
+  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây)');
 
   // 8) Bộ nhớ của cổng bị chặn trên (không phình mãi)
   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
@@ -99,6 +93,11 @@ const call = (s, o) => {
   ok(s._liveGate.size <= 200, 'sau 260 bài khác nhau, cổng chỉ nhớ <= 200 bài');
 
   // 9) Tắt cổng bằng cấu hình (0/0): Key live gửi ngay như trước
+  // LIVE-GATE-OFF-03: cấu hình MẶC ĐỊNH (sản xuất) = "gửi vội": Key AI live gửi NGAY, không chờ
+  { const ck = { t: 0 }; const srv2 = makeSync(ck).srv; const sDef = new KeyServerSync({ fetchFn: srv2.fetchFn, now: () => ck.t, logger: { log() {}, error() {} } });
+    const rr = await call(sDef, { key: 'C' });
+    ok(rr.ok && rr.reason === 'submitted' && srv2.sent.length === 1 && srv2.sent[0].key === 'C', 'mặc định sản xuất: Key AI live (giây 0) GỬI NGAY lên Server — bản "gửi vội"');
+    ok(sDef.liveMinListenMs === 0 && sDef.liveKeyHoldMs === 0, 'mặc định: liveMinListenMs = 0, liveKeyHoldMs = 0 (cổng tắt)'); }
   clock = { t: 0 }; ({ s, srv } = makeSync(clock, { liveMinListenMs: 0, liveKeyHoldMs: 0 }));
   r = await call(s, { key: 'G#' });
   ok(r.ok && r.reason === 'submitted', 'liveMinListenMs = 0 và liveKeyHoldMs = 0 -> tắt cổng, gửi ngay (để hoàn tác)');

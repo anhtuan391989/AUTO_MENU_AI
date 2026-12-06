@@ -47,10 +47,11 @@ const MIN_SUBMIT_CONFIDENCE = 0.55;
 // tự sửa vài chục giây sau (đo 29 bài: chốt trước 10 giây chỉ đúng 5/15). Trước đây Key chốt sớm bị gửi ngay và nằm lại Server mãi.
 // Điều kiện: (1) đã nghe >= LIVE_MIN_LISTEN_MS kể từ lần báo Key đầu tiên của bài; (2) Key không đổi >= LIVE_KEY_HOLD_MS.
 // Đường gửi khác (phân tích cả file, bản ghi âm, tay người dùng) KHÔNG bị ảnh hưởng. Muốn tắt: đặt liveMinListenMs = 0 và liveKeyHoldMs = 0.
-// LIVE-GATE-30S-01 (06/12/2026) — HẠ mốc nghe từ 90 giây xuống 30 giây theo yêu cầu: Key nằm trong ô Key liên tục >= 30 giây là được chốt và gửi lên Server.
-// (Vì Key giữ >= 30 giây thì chắc chắn đã nghe >= 30 giây, hai điều kiện nay trùng nhau.) Muốn về như cũ: đặt LIVE_MIN_LISTEN_MS = 90 * 1000.
-const LIVE_MIN_LISTEN_MS = 30 * 1000;
-const LIVE_KEY_HOLD_MS = 30 * 1000;
+// LIVE-GATE-OFF-03 (07/12/2026) — theo yêu cầu Khói: TRỞ LẠI bản "gửi vội" (31/10–15/11): Key AI vừa chốt (độ tin cậy >= MIN_SUBMIT_CONFIDENCE)
+// là GỬI NGAY lên Server, KHÔNG chờ nghe đủ lâu / giữ Key. Cổng vẫn còn trong mã nhưng đang TẮT (2 mốc = 0).
+// Muốn bật lại cổng "chốt ổn định": LIVE_MIN_LISTEN_MS = 90 * 1000 và LIVE_KEY_HOLD_MS = 30 * 1000 (bản 16/11).
+const LIVE_MIN_LISTEN_MS = 0;
+const LIVE_KEY_HOLD_MS = 0;
 const LIVE_GATE_IDLE_RESET_MS = 120 * 1000; // im quá lâu = lần phát khác của bài -> bắt đầu đếm lại (không thừa hưởng mốc cũ)
 const LIVE_GATE_MAX_ENTRIES = 200;
 // Menu (SMTC) không biết độ dài bài -> coi Key này áp dụng cho TOÀN BÀI.

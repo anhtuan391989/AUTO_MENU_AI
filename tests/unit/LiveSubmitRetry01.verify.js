@@ -24,7 +24,7 @@ function makeEnv(over) {
         if (u.includes('/find')) return res({ found: false });
         return res({});
     };
-    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} } });
+    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 90 * 1000, liveKeyHoldMs: 30 * 1000 }); // LIVE-GATE-OFF-03: test này kiểm cơ chế thử lại khi cổng BẬT (90s/30s); mặc định sản xuất là tắt
     const song = { title: 'Noi Nay Co Anh', artist: 'Son Tung', durationSec: 278 };
     const env = { clock, sent, sync, song, cur: song };
     env.retrier = createLiveSubmitRetrier(Object.assign({

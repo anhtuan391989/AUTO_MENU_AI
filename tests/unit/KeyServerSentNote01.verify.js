@@ -24,7 +24,7 @@ function makeEnv(over, srvOver) {
         if (u.includes('/find')) return res(srvOver && srvOver.has ? { found: true, id: 'x', key: 'C', mode: 'major' } : { found: false });
         return res({});
     };
-    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} } });
+    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 30 * S, liveKeyHoldMs: 30 * S }); // LIVE-GATE-90S-02: bài test này kiểm cơ chế thông báo (mốc 30 giây cố định), không phụ thuộc mốc mặc định của cổng
     const env = { clock, sent, notes, timers, cur: { title: 'Noi Nay Co Anh', artist: 'Son Tung', durationSec: 278 } };
     env.retrier = createLiveSubmitRetrier(Object.assign({
         submit: (a) => sync.submit(a), getSong: () => env.cur, retryMs: 10 * S, maxRetries: 90,

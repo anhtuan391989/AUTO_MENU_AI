@@ -7,14 +7,16 @@
    Chạy hoàn toàn trong app (không Python, không mạng), nghe LIÊN TỤC nên Key tự đổi khi nhạc đổi Key.
 
    Giao diện CỦA engine giống hệt autoKeyLiveEngine.js (setEnabled/init/detectOnce/stop/isReady/onStatus/getState)
-   và trả kết quả với engine tag "autokey-live" => renderer.js dùng lại nguyên các chốt chặn của chế độ thử:
-   Key của RS Tune KHÔNG ghi lên Key Server và KHÔNG tự thay Key Database.
+   và trả kết quả với engine tag "rs-tune" (RSTUNE-02): Key RS Tune được gửi lên Key Server như Key AI (qua cổng chín sẵn có),
+   KHÔNG tự thay Key Database.
    Chỉ chạy khi người dùng chọn "RS Tune". ĐỘC LẬP với KeyEngine (AI mặc định giữ nguyên 100%).
    Cần rsKeyLite.js nạp trước (renderer.js nạp theo thứ tự). Không sửa HTML.
    ========================================================== */
 (function (root) {
     "use strict";
-    const ENGINE_TAG = "autokey-live";
+    // RSTUNE-02: tag RIÊNG "rs-tune" (không dùng "autokey-live") => Key RS Tune ĐƯỢC gửi lên Key Server (qua đúng cổng sẵn có:
+    // nghe/giữ Key >= 30 giây, tin cậy >= 0.55, bài có tên, Server chưa có bài) nhưng KHÔNG tự thay Key Database (renderer.js chặn riêng).
+    const ENGINE_TAG = "rs-tune";
     const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
     let audioCtx = null, sourceNode = null, processor = null, muteGain = null;

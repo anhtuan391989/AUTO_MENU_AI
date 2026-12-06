@@ -1,0 +1,142 @@
+From 870b3d2242b6f61fc465216c10620358e334fc36 Mon Sep 17 00:00:00 2001
+From: Claude A <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 00:55:07 +0700
+Subject: [PATCH] LIVE-GATE-OFF-03: back to send-immediately for AI keys to Key
+ Server (live gate off)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Y3Me4agFhoKWzyHMu26kok
+---
+ core/integration/KeyServerSync.js        |  9 +++---
+ tests/unit/KeyServerLiveGate01.verify.js | 39 ++++++++++++------------
+ tests/unit/KeyServerSentNote01.verify.js |  2 +-
+ tests/unit/LiveSubmitRetry01.verify.js   |  2 +-
+ 4 files changed, 26 insertions(+), 26 deletions(-)
+
+diff --git a/core/integration/KeyServerSync.js b/core/integration/KeyServerSync.js
+index 5736182..e7961cc 100644
+--- a/core/integration/KeyServerSync.js
++++ b/core/integration/KeyServerSync.js
+@@ -47,10 +47,11 @@ const MIN_SUBMIT_CONFIDENCE = 0.55;
+ // tự sửa vài chục giây sau (đo 29 bài: chốt trước 10 giây chỉ đúng 5/15). Trước đây Key chốt sớm bị gửi ngay và nằm lại Server mãi.
+ // Điều kiện: (1) đã nghe >= LIVE_MIN_LISTEN_MS kể từ lần báo Key đầu tiên của bài; (2) Key không đổi >= LIVE_KEY_HOLD_MS.
+ // Đường gửi khác (phân tích cả file, bản ghi âm, tay người dùng) KHÔNG bị ảnh hưởng. Muốn tắt: đặt liveMinListenMs = 0 và liveKeyHoldMs = 0.
+-// LIVE-GATE-30S-01 (06/12/2026) — HẠ mốc nghe từ 90 giây xuống 30 giây theo yêu cầu: Key nằm trong ô Key liên tục >= 30 giây là được chốt và gửi lên Server.
+-// (Vì Key giữ >= 30 giây thì chắc chắn đã nghe >= 30 giây, hai điều kiện nay trùng nhau.) Muốn về như cũ: đặt LIVE_MIN_LISTEN_MS = 90 * 1000.
+-const LIVE_MIN_LISTEN_MS = 30 * 1000;
+-const LIVE_KEY_HOLD_MS = 30 * 1000;
++// LIVE-GATE-OFF-03 (07/12/2026) — theo yêu cầu Khói: TRỞ LẠI bản "gửi vội" (31/10–15/11): Key AI vừa chốt (độ tin cậy >= MIN_SUBMIT_CONFIDENCE)
++// là GỬI NGAY lên Server, KHÔNG chờ nghe đủ lâu / giữ Key. Cổng vẫn còn trong mã nhưng đang TẮT (2 mốc = 0).
++// Muốn bật lại cổng "chốt ổn định": LIVE_MIN_LISTEN_MS = 90 * 1000 và LIVE_KEY_HOLD_MS = 30 * 1000 (bản 16/11).
++const LIVE_MIN_LISTEN_MS = 0;
++const LIVE_KEY_HOLD_MS = 0;
+ const LIVE_GATE_IDLE_RESET_MS = 120 * 1000; // im quá lâu = lần phát khác của bài -> bắt đầu đếm lại (không thừa hưởng mốc cũ)
+ const LIVE_GATE_MAX_ENTRIES = 200;
+ // Menu (SMTC) không biết độ dài bài -> coi Key này áp dụng cho TOÀN BÀI.
+diff --git a/tests/unit/KeyServerLiveGate01.verify.js b/tests/unit/KeyServerLiveGate01.verify.js
+index 2bec1f1..b40cd2a 100644
+--- a/tests/unit/KeyServerLiveGate01.verify.js
++++ b/tests/unit/KeyServerLiveGate01.verify.js
+@@ -27,7 +27,7 @@ function makeServer() {
+ }
+ function makeSync(clock, over) {
+   const srv = makeServer();
+-  const s = new KeyServerSync(Object.assign({ fetchFn: srv.fetchFn, now: () => clock.t, logger: { log() {}, error() {} } }, over || {}));
++  const s = new KeyServerSync(Object.assign({ fetchFn: srv.fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 90 * 1000, liveKeyHoldMs: 30 * 1000 }, over || {})); // LIVE-GATE-OFF-03: mặc định sản xuất là TẮT cổng; các test dưới đây kiểm cơ chế cổng khi BẬT (90s/30s)
+   return { s, srv };
+ }
+ const S = 1000;
+@@ -48,31 +48,25 @@ const call = (s, o) => {
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+   r = await call(s, { key: 'G#' });
+   ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'Key chốt sớm (giây 0) -> bị chặn "too-early", server chưa nhận gì');
+-  clock.t = 20 * S; r = await call(s, { key: 'G#' });
+-  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 20 giây -> vẫn chặn (LIVE-GATE-30S-01: mốc 30 giây)');
+-  clock.t = 29.9 * S; r = await call(s, { key: 'G#' });
+-  ok(!r.ok && srv.sent.length === 0, '29,9 giây -> vẫn chặn');
+-  clock.t = 30 * S; r = await call(s, { key: 'G#' });
+-  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1, 'đúng 30 giây giữ Key -> gửi');
++  clock.t = 60 * S; r = await call(s, { key: 'G#' });
++  ok(!r.ok && r.reason === 'too-early' && srv.sent.length === 0, 'mới nghe 60 giây -> vẫn chặn');
+ 
+   // 3) Kịch bản bài 2: G# sai lúc đầu, sửa thành C lúc 18 giây -> server chỉ nhận C, không bao giờ nhận G#
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+-  for (const [t0, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
+-  ok(!r.ok && (r.reason === 'too-early' || r.reason === 'key-unstable'), 'giây 30: C mới giữ 12 giây (và mới nghe 26 giây) -> chưa gửi');
+-  clock.t = 47 * S; r = await call(s, { key: 'C' });
+-  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'giây 47: C giữ 29 giây -> vẫn chưa gửi');
+-  clock.t = 50 * S; r = await call(s, { key: 'C' });
+-  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 50 (giữ C 32 giây) -> gửi C');
+-  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# (chỉ giữ 14 giây rồi bị sửa) KHÔNG BAO GIỜ tới server');
++  for (const [t, k] of [[4, 'G#'], [10, 'G#'], [18, 'C'], [30, 'C'], [50, 'C'], [70, 'C'], [90, 'C']]) { clock.t = t * S; r = await call(s, { key: k }); }
++  ok(!r.ok && r.reason === 'too-early', 'lần báo đầu ở giây 4: đến giây 90 mới nghe 86 giây -> chưa đủ');
++  clock.t = 95 * S; r = await call(s, { key: 'C' });
++  ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'C', 'giây 95 (đã nghe 91 giây, giữ C 77 giây) -> gửi C');
++  ok(!srv.sent.some((x) => x.key === 'G#'), 'Key sai G# KHÔNG BAO GIỜ tới server');
+   clock.t = 100 * S; r = await call(s, { key: 'C' });
+   ok(r.ok && r.reason === 'already-submitted' && srv.sent.length === 1, 'sau khi gửi: các lần sau là already-submitted, không gửi trùng');
+ 
+-  // 4) Key đổi lúc 20 giây (G# -> A#): phải chờ giữ Key mới đủ 30 giây
++  // 4) Key đổi muộn (bài 12: G# đến giây 68, sau đó Bm): phải chờ giữ Key mới đủ 30 giây
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+-  for (const [t0, k] of [[0, 'G#'], [10, 'G#'], [20, 'A#']]) { clock.t = t0 * S; r = await call(s, { key: k }); }
+-  clock.t = 44 * S; r = await call(s, { key: 'A#' });
+-  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 20s, giây 44 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
+-  clock.t = 52 * S; r = await call(s, { key: 'A#' });
++  for (const [t, k] of [[0, 'G#'], [30, 'G#'], [60, 'G#'], [68, 'A#']]) { clock.t = t * S; r = await call(s, { key: k }); }
++  clock.t = 92 * S; r = await call(s, { key: 'A#' });
++  ok(!r.ok && r.reason === 'key-unstable' && srv.sent.length === 0, 'Key vừa đổi lúc 68s, giây 92 mới giữ 24 giây -> chặn "key-unstable" (không gửi G# cũ)');
++  clock.t = 100 * S; r = await call(s, { key: 'A#' });
+   ok(r.ok && r.reason === 'submitted' && srv.sent.length === 1 && srv.sent[0].key === 'A#', 'giữ đủ 32 giây -> gửi Key mới (A#), không phải G#');
+ 
+   // 5) Độ tin cậy thấp vẫn bị chặn như cũ (kể cả đã đủ thời gian)
+@@ -91,7 +85,7 @@ const call = (s, o) => {
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+   clock.t = 0; await call(s, { title: 'Bai Mot Ab', key: 'C' }); clock.t = 80 * S; await call(s, { title: 'Bai Hai Cd', key: 'D' });
+   clock.t = 100 * S; const a = await call(s, { title: 'Bai Mot Ab', key: 'C' }); const b = await call(s, { title: 'Bai Hai Cd', key: 'D' });
+-  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây < 30)');
++  ok(a.ok && a.reason === 'submitted' && !b.ok && b.reason === 'too-early', 'mỗi bài có đồng hồ riêng (bài 1 đủ 100 giây, bài 2 mới 20 giây)');
+ 
+   // 8) Bộ nhớ của cổng bị chặn trên (không phình mãi)
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock));
+@@ -99,6 +93,11 @@ const call = (s, o) => {
+   ok(s._liveGate.size <= 200, 'sau 260 bài khác nhau, cổng chỉ nhớ <= 200 bài');
+ 
+   // 9) Tắt cổng bằng cấu hình (0/0): Key live gửi ngay như trước
++  // LIVE-GATE-OFF-03: cấu hình MẶC ĐỊNH (sản xuất) = "gửi vội": Key AI live gửi NGAY, không chờ
++  { const ck = { t: 0 }; const srv2 = makeSync(ck).srv; const sDef = new KeyServerSync({ fetchFn: srv2.fetchFn, now: () => ck.t, logger: { log() {}, error() {} } });
++    const rr = await call(sDef, { key: 'C' });
++    ok(rr.ok && rr.reason === 'submitted' && srv2.sent.length === 1 && srv2.sent[0].key === 'C', 'mặc định sản xuất: Key AI live (giây 0) GỬI NGAY lên Server — bản "gửi vội"');
++    ok(sDef.liveMinListenMs === 0 && sDef.liveKeyHoldMs === 0, 'mặc định: liveMinListenMs = 0, liveKeyHoldMs = 0 (cổng tắt)'); }
+   clock = { t: 0 }; ({ s, srv } = makeSync(clock, { liveMinListenMs: 0, liveKeyHoldMs: 0 }));
+   r = await call(s, { key: 'G#' });
+   ok(r.ok && r.reason === 'submitted', 'liveMinListenMs = 0 và liveKeyHoldMs = 0 -> tắt cổng, gửi ngay (để hoàn tác)');
+diff --git a/tests/unit/KeyServerSentNote01.verify.js b/tests/unit/KeyServerSentNote01.verify.js
+index aa1f058..a0dfe60 100644
+--- a/tests/unit/KeyServerSentNote01.verify.js
++++ b/tests/unit/KeyServerSentNote01.verify.js
+@@ -24,7 +24,7 @@ function makeEnv(over, srvOver) {
+         if (u.includes('/find')) return res(srvOver && srvOver.has ? { found: true, id: 'x', key: 'C', mode: 'major' } : { found: false });
+         return res({});
+     };
+-    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} } });
++    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 30 * S, liveKeyHoldMs: 30 * S }); // LIVE-GATE-90S-02: bài test này kiểm cơ chế thông báo (mốc 30 giây cố định), không phụ thuộc mốc mặc định của cổng
+     const env = { clock, sent, notes, timers, cur: { title: 'Noi Nay Co Anh', artist: 'Son Tung', durationSec: 278 } };
+     env.retrier = createLiveSubmitRetrier(Object.assign({
+         submit: (a) => sync.submit(a), getSong: () => env.cur, retryMs: 10 * S, maxRetries: 90,
+diff --git a/tests/unit/LiveSubmitRetry01.verify.js b/tests/unit/LiveSubmitRetry01.verify.js
+index a28e860..63d5e83 100644
+--- a/tests/unit/LiveSubmitRetry01.verify.js
++++ b/tests/unit/LiveSubmitRetry01.verify.js
+@@ -24,7 +24,7 @@ function makeEnv(over) {
+         if (u.includes('/find')) return res({ found: false });
+         return res({});
+     };
+-    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} } });
++    const sync = new KeyServerSync({ fetchFn, now: () => clock.t, logger: { log() {}, error() {} }, liveMinListenMs: 90 * 1000, liveKeyHoldMs: 30 * 1000 }); // LIVE-GATE-OFF-03: test này kiểm cơ chế thử lại khi cổng BẬT (90s/30s); mặc định sản xuất là tắt
+     const song = { title: 'Noi Nay Co Anh', artist: 'Son Tung', durationSec: 278 };
+     const env = { clock, sent, sync, song, cur: song };
+     env.retrier = createLiveSubmitRetrier(Object.assign({
+-- 
+2.43.0
+

@@ -9,7 +9,7 @@ console.log('A. Engine RsTune với AudioContext giả');
 global.window = undefined; delete global.window;
 const RK = require(path.join(ROOT, 'ui/js/engines/rsKeyLite.js')); // gắn globalThis.RsKeyLite
 const RT = require(path.join(ROOT, 'ui/js/engines/rsTuneEngine.js'));
-ok(RT.ENGINE_TAG === 'autokey-live', 'giữ engine tag "autokey-live" (renderer.js dùng lại chốt chặn: không ghi Key Server / không thay Database)');
+ok(RT.ENGINE_TAG === 'rs-tune', 'engine tag riêng "rs-tune" (RSTUNE-02): khác "autokey-live" nên Key RS Tune được gửi lên Key Server');
 function chord(sr, secs, midis) { const n = Math.floor(sr * secs), o = new Float32Array(n);
     for (const m of midis) { const f0 = 440 * Math.pow(2, (m - 69) / 12); for (let h = 1; h <= 5; h++) { const a = Math.pow(0.5, h - 1); for (let i = 0; i < n; i++) o[i] += a * Math.sin(2 * Math.PI * f0 * h * i / sr); } }
     let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(o[i])); for (let i = 0; i < n; i++) o[i] /= 2 * mx; return o; }
@@ -28,7 +28,7 @@ const prog = [C, C, F, C, G, C, Am, F, C, C, G, C, F, C, C, C];
     let got = null; RT.detectOnce((r) => { got = r; });
     for (const ch of prog) feed(e.proc, chord(48000, 2, ch));
     ok(!!got, 'có kết quả sau khi nghe nhạc');
-    ok(got && got.key === 'C Major' && got.engine === 'autokey-live' && got.rootIndex === 0 && got.mode === 'Major' && typeof got.confidence === 'number', 'kết quả đúng hình dạng KeyEngine.detectOnce: ' + JSON.stringify(got && { k: got.key, e: got.engine, c: +got.confidence.toFixed(2) }));
+    ok(got && got.key === 'C Major' && got.engine === 'rs-tune' && got.rootIndex === 0 && got.mode === 'Major' && typeof got.confidence === 'number', 'kết quả đúng hình dạng KeyEngine.detectOnce: ' + JSON.stringify(got && { k: got.key, e: got.engine, c: +got.confidence.toFixed(2) }));
     ok(statuses.length > 0 && statuses.some((s) => s.kind === 'done' && s.key === 'C Major' && /^ĐÃ CHỐT \(\d+%\)$/.test(s.text)), 'dòng trạng thái: "ĐÃ CHỐT (xx%)" kèm Key');
     ok(statuses.every((s) => s.key === null || s.key === 'C Major'), 'chưa chốt thì không báo Key (key=null)');
     ok(RT.getState().status.indexOf('ĐÃ CHỐT') === 0 && RT.getState().lockedKey === 'C Major', 'getState() có status + lockedKey');
@@ -100,6 +100,24 @@ function build(startMode, extra) {
 console.log('C. Nối dây + không sửa HTML/KeyEngine');
 ok((r.match(/if \(typeof RsTune !== "undefined"\) RsTune\.stop\(\); \/\/ RSTUNE-01/g) || []).length === 2, 'mất thiết bị (2 chỗ) -> RsTune dừng bắt âm thanh');
 ok(/__akLoadScript\("js\/engines\/rsKeyLite\.js"\)\.then\(\(ok\) => \(ok \? __akLoadScript\("js\/engines\/rsTuneEngine\.js"\)/.test(r), 'nạp rsKeyLite.js rồi rsTuneEngine.js bằng script động (đúng thứ tự)');
+// RSTUNE-02: gửi Key Server
+ok(/if \(result && result\.engine === "autokey-live"\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*window\.electronAPI\?\.submitDetectedKey/.test(r) && !/"rs-tune"\) \{ \/\* AUTOKEY/.test(r), 'nhánh gửi Key Server chỉ chặn "autokey-live": Key "rs-tune" đi tiếp vào submitDetectedKey (khi Database/Server chưa có bài)');
+ok(/&& !\(result && result\.engine === "rs-tune"\)[^\n]*\n\s*&& \(__aiBeatsDatabase/.test(r), 'Key RS Tune KHÔNG tự thay Key Database (DB_BYPASS_AUTO bị chặn riêng cho "rs-tune")');
+ok(/result\.engine === "rs-tune" && keyInfoEl && !__autoKeyRun\.busy\) keyInfoEl\.textContent = __akStatusLine\(result\)/.test(r), 'dòng KEY hiện "RS Tune: ĐÃ CHỐT (xx%)" khi RS Tune chốt');
+// Chạy THẬT đoạn mã gửi Key Server trích từ renderer.js với từng loại engine
+{
+    const m = /try \{\n\s*if \(result && result\.engine === "autokey-live"\)[\s\S]*?\n        \} catch \(e\) \{\}/.exec(r);
+    ok(!!m, 'tìm thấy đoạn mã gửi Key Server trong renderer.js');
+    const run = (engine, songDbActive) => { const sent = [], notes = [];
+        const sbx = { result: { key: 'C Major', confidence: 0.9, engine }, keySource: { songDb: { active: songDbActive } },
+            window: { electronAPI: { submitDetectedKey: (d) => { sent.push(d); return Promise.resolve({ ok: true }); } }, __keyServerFinal: { noteSubmitted: (k, c) => notes.push(['s', k, c]), noteBest: (k, c) => notes.push(['b', k, c]) } } };
+        vm.createContext(sbx); vm.runInContext(m ? m[0] : '', sbx); return { sent, notes }; };
+    let o = run('rs-tune', false);
+    ok(o.sent.length === 1 && o.sent[0].key === 'C Major' && o.sent[0].confidence === 0.9 && o.notes.length === 2, 'Key RS Tune (Database/Server CHƯA có bài) -> GỬI lên Key Server + ghi nhận cho lần gửi lại cuối bài');
+    o = run('rs-tune', true); ok(o.sent.length === 0, 'Key RS Tune nhưng Database/Server ĐÃ có bài -> không gửi (như Key AI)');
+    o = run('autokey-live', false); ok(o.sent.length === 0, 'Key Auto Key tạm (autokey-live) vẫn KHÔNG gửi lên Key Server (giữ nguyên)');
+    o = run('ai', false); ok(o.sent.length === 1, 'Key AI thường vẫn gửi như cũ');
+}
 const html = rd('ui/index.html'); ok(!/rsTune|RsTune|rsKeyLite|keyModeRsTune/i.test(html), 'index.html KHÔNG bị sửa');
 ok(!/RsTune|rs-tune/.test(rd('ui/js/engines/keyEngine.js')), 'keyEngine.js (AI) không bị sửa');
 const eng = rd('ui/js/engines/rsTuneEngine.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
