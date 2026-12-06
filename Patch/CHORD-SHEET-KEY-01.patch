@@ -1,0 +1,449 @@
+diff --git a/app/main.js b/app/main.js
+index d02f244..ab3ed55 100644
+--- a/app/main.js
++++ b/app/main.js
+@@ -302,6 +302,23 @@ const keyServerSync = new KeyServerSync({
+     // licenseManager được khai báo PHÍA DƯỚI nhưng hàm này chỉ chạy lúc có request thật (sau khi app đã nạp xong) nên an toàn.
+     getLicenseProof: () => (typeof licenseManager !== "undefined" ? licenseManager.getProof() : null)
+ });
++// CHORD-SHEET-KEY-01: Key của bài YouTube lấy từ HỢP ÂM CHUẨN (hopamchuan.com) khớp theo ID video.
++// Chỉ ĐỌC (không ghi lên Key Server). Tắt bằng setting chordSheetKeyEnabled=false trong app-settings.json.
++const { ChordSheetKey, sameKeyGroup: chordSameKeyGroup } = require("../core/integration/ChordSheetKey");
++const chordSheetKey = new ChordSheetKey({
++    cachePath: path.join(app.getPath("userData"), "chord-sheet-keys.json"),
++    isEnabled: () => { const s = readSettingsFile(); return !(s && s.chordSheetKeyEnabled === false); },
++    logger: console
++});
++// Có Key hợp âm cho video đang phát và nó KHÁC nhóm với Key Database/Server (Trưởng↔Thứ tương ứng coi là cùng) -> dùng Key hợp âm.
++function applyChordOverride(dm, videoId) {
++    try {
++        const ck = videoId ? chordSheetKey.peek(videoId) : null;
++        if (!ck) return dm;
++        if (dm && dm.key && chordSameKeyGroup(dm.key, ck.key)) return dm;
++        return { key: ck.key, bpm: dm && dm.bpm ? dm.bpm : null, source: "chordsheet" };
++    } catch (e) { return dm; }
++}
+ // DB-MATCH-ID-02: { title, sec } của bài đang phát, cập nhật ngay khi nhận sự kiện (trước khi tra Database/Server).
+ let nowPlayingDurationHint = null;
+ // Bài đang phát (đã chuẩn hoá) do CHÍNH main process theo dõi — renderer không được tự khai tên bài khi gửi lên server.
+@@ -639,7 +656,7 @@ app.whenReady().then(async () => {
+             artist: resolved.artist || snapshot.artist,
+             nowPlayingSource: source, // field MỚI, cộng thêm — renderer hiện tại không đọc field
+                                        // này nên không đổi hành vi cũ, nhưng sẵn có nếu UI sau này cần hiển thị nguồn.
+-            databaseMatch
++            databaseMatch: applyChordOverride(databaseMatch, source === "youtube" ? snapshot.videoId : null) // CHORD-SHEET-KEY-01
+         };
+ 
+         // Đẩy dữ liệu sang renderer qua IPC — CHỈ khi có event thật (không poll,
+@@ -664,11 +681,24 @@ app.whenReady().then(async () => {
+                 console.log(`[NowPlaying] Server Match (source=${source})`);
+                 if (r.songId) ensureKeyTimeline(r.songId, askedTitle, askedArtist).catch(() => {});
+                 if (mainWin && !mainWin.isDestroyed()) {
+-                    mainWin.webContents.send("now-playing-change", { ...payload, databaseMatch: { key: r.key, bpm: null, source: "server" } });
++                    mainWin.webContents.send("now-playing-change", { ...payload, databaseMatch: applyChordOverride({ key: r.key, bpm: null, source: "server" }, source === "youtube" ? snapshot.videoId : null) });
+                 }
+             }).catch(() => { /* lookup không bao giờ throw; chặn thêm cho chắc */ });
+         }
+ 
++        // CHORD-SHEET-KEY-01: bài YouTube -> tra Key theo hợp âm chuẩn ở nền (không chặn luồng). Có Key thì phát lại luồng thường để Key hợp âm được áp dụng.
++        if (source === "youtube" && snapshot && snapshot.videoId && resolved.title && !snapshot.isAd) {
++            const askedVid = snapshot.videoId;
++            if (!chordSheetKey.peek(askedVid)) {
++                chordSheetKey.lookup(askedVid, resolved.title, resolved.artist || "").then((cr) => {
++                    if (!cr || !cr.key) return;
++                    const ys = latestYoutubeSnapshot;
++                    if (!ys || ys.videoId !== askedVid) return; // đã đổi bài -> bỏ
++                    dispatchUnifiedNowPlaying();
++                }).catch(() => {});
++            }
++        }
++
+     }
+ 
+     // "Unavailable" (mất KHẢ NĂNG cơ chế, vd chạy trên máy không phải Windows)
+diff --git a/core/integration/ChordSheetKey.js b/core/integration/ChordSheetKey.js
+new file mode 100644
+index 0000000..d66d470
+--- /dev/null
++++ b/core/integration/ChordSheetKey.js
+@@ -0,0 +1,243 @@
++"use strict";
++
++/**
++ * CHORD-SHEET-KEY-01 — Key của bài YouTube lấy từ HỢP ÂM CHUẨN (hopamchuan.com), khớp theo ID video.
++ *
++ * Luồng: videoId + tên bài -> tìm trang hợp âm -> chỉ nhận trang CÓ CHỨA đúng videoId (link YouTube
++ * của chính bài đó) -> đọc hợp âm + Capo -> tính Key thật (Key hợp âm + Capo) -> nhớ vào file cache.
++ *
++ * Nguyên tắc an toàn:
++ *  - Không khớp được videoId / ít hợp âm / không rõ Key => trả null (KHÔNG đoán), app chạy như cũ.
++ *  - Không bao giờ throw; lỗi mạng chỉ làm "chưa có Key hợp âm".
++ *  - Không ghi gì lên Key Server.
++ */
++
++const fs = require("fs");
++
++const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
++const ROOT_IDX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
++const SITE = "https://hopamchuan.com";
++const MISS_TTL_MS = 24 * 60 * 60 * 1000;
++const FETCH_TIMEOUT_MS = 8000;
++const MAX_CANDIDATES = 5;
++const MIN_CHORDS = 8;
++const MIN_MARGIN = 1.5;
++
++// ---------- Hợp âm ----------
++function parseChord(tok) {
++    const m = /^([A-G])([#b]?)(.*)$/.exec(String(tok || "").trim());
++    if (!m) return null;
++    let root = ROOT_IDX[m[1]];
++    if (m[2] === "#") root = (root + 1) % 12;
++    if (m[2] === "b") root = (root + 11) % 12;
++    const rest = m[3].split("/")[0]; // bỏ nốt bass (Am/C)
++    const dim = /^(dim|o|°|m7b5|ø)/.test(rest);
++    const minor = !dim && /^(m(?!aj)|min|-)/.test(rest);
++    const dom7 = !minor && !dim && /^7(?!.*maj)/.test(rest);
++    return { root, minor, dim, dom7 };
++}
++
++const MAJOR_DEG = [[0, "M"], [2, "m"], [4, "m"], [5, "M"], [7, "M"], [9, "m"], [11, "d"]];
++const MINOR_DEG = [[0, "m"], [2, "d"], [3, "M"], [5, "m"], [7, "m"], [7, "M"], [8, "M"], [10, "M"]]; // v thường + V (hoà âm)
++
++function chordQ(c) { return c.dim ? "d" : c.minor ? "m" : "M"; }
++
++function scoreKey(chords, tonic, minorKey) {
++    const degs = minorKey ? MINOR_DEG : MAJOR_DEG;
++    let s = 0;
++    for (const c of chords) {
++        const rel = (c.root - tonic + 12) % 12, q = chordQ(c);
++        const inKey = degs.some(([d, dq]) => d === rel && dq === q);
++        s += inKey ? 1 : -0.5;
++    }
++    const first = chords[0], last = chords[chords.length - 1];
++    const isTonic = (c) => c.root === tonic && (minorKey ? c.minor : (!c.minor && !c.dim));
++    if (isTonic(last)) s += 3;
++    if (isTonic(first)) s += 2;
++    // át -> chủ (V/V7 rồi về I/i): dấu hiệu Key rất mạnh
++    let resolves = 0;
++    for (let i = 0; i + 1 < chords.length; i++) {
++        if (chords[i].root === (tonic + 7) % 12 && !chords[i].minor && isTonic(chords[i + 1])) resolves++;
++    }
++    s += Math.min(resolves, 3) * 0.8;
++    return s;
++}
++
++/** chords: mảng token ("Bm","F#7",...) ; capo: số ô. Trả { key:"D# Minor", margin, chords } hoặc null. */
++function keyFromChords(tokens, capo) {
++    const chords = (tokens || []).map(parseChord).filter(Boolean);
++    if (chords.length < MIN_CHORDS) return null;
++    const cands = [];
++    for (let t = 0; t < 12; t++) for (const minorKey of [false, true]) cands.push({ t, minorKey, s: scoreKey(chords, t, minorKey) });
++    cands.sort((a, b) => b.s - a.s);
++    const best = cands[0];
++    const relOf = (c) => ({ t: c.minorKey ? (c.t + 3) % 12 : (c.t + 9) % 12, minorKey: !c.minorKey });
++    const rel = relOf(best);
++    const other = cands.find((c) => !(c.t === best.t && c.minorKey === best.minorKey) && !(c.t === rel.t && c.minorKey === rel.minorKey));
++    const margin = best.s - (other ? other.s : 0);
++    if (margin < MIN_MARGIN) return null;
++    const sounding = (best.t + ((Number(capo) || 0) % 12) + 12) % 12;
++    return { key: NOTES[sounding] + (best.minorKey ? " Minor" : " Major"), margin, chordCount: chords.length };
++}
++
++/** "F# Major" / "D# Minor" -> cùng nhóm (cùng bộ nốt, đối nghịch Trưởng/Thứ tương ứng) ? */
++function sameKeyGroup(a, b) {
++    const pa = parseAppKey(a), pb = parseAppKey(b);
++    if (!pa || !pb) return false;
++    return majorRoot(pa) === majorRoot(pb);
++}
++function parseAppKey(k) {
++    const m = /^([A-G]#?)\s+(Major|Minor)$/i.exec(String(k || "").trim());
++    if (!m) return null;
++    const i = NOTES.indexOf(m[1].toUpperCase());
++    return i < 0 ? null : { i, minor: /^min/i.test(m[2]) };
++}
++function majorRoot(p) { return p.minor ? (p.i + 3) % 12 : p.i; }
++
++// ---------- HTML trang hợp âm ----------
++function decode(s) {
++    return String(s).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"');
++}
++
++/** Trả { chords:[...], capo:number|null, capoAmbiguous:boolean } */
++function parseSheetHtml(html) {
++    let h = String(html || "");
++    h = h.replace(/<head[\s\S]*?<\/head>/i, "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<select[\s\S]*?<\/select>/gi, " ");
++    const text = decode(h.replace(/<[^>]+>/g, ""));
++    const chords = [];
++    const re = /\[([A-G][#b]?[^\]\s]{0,9})\]/g;
++    let m;
++    while ((m = re.exec(text))) chords.push(m[1]);
++    const capos = new Set();
++    const cre = /Capo\s*(?:fret\s*)?(\d{1,2})/gi;
++    while ((m = cre.exec(text))) capos.add(Number(m[1]));
++    return { chords, capo: capos.size === 1 ? [...capos][0] : (capos.size === 0 ? 0 : null), capoAmbiguous: capos.size > 1 };
++}
++
++function songLinks(html) {
++    const out = [], seen = new Set();
++    const re = /href=["'](?:https?:\/\/(?:www\.)?hopamchuan\.com)?(\/song\/(\d+)\/[a-z0-9-]+)\/?["']/gi;
++    let m;
++    while ((m = re.exec(String(html || "")))) {
++        if (seen.has(m[2])) continue;
++        seen.add(m[2]);
++        out.push(SITE + m[1]);
++    }
++    return out;
++}
++
++// ---------- Lớp tra cứu có cache ----------
++class ChordSheetKey {
++    constructor(opts = {}) {
++        this.fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
++        this.cachePath = opts.cachePath || null;
++        this.now = opts.now || Date.now;
++        this.isEnabled = opts.isEnabled || (() => true);
++        this.logger = opts.logger || console;
++        this._mem = new Map();      // videoId -> { key, capo, url, at } | { miss:true, at }
++        this._inflight = new Map(); // videoId -> Promise
++        this._loaded = false;
++    }
++
++    _load() {
++        if (this._loaded) return;
++        this._loaded = true;
++        try {
++            if (this.cachePath && fs.existsSync(this.cachePath)) {
++                const j = JSON.parse(fs.readFileSync(this.cachePath, "utf8"));
++                if (j && typeof j === "object") for (const [k, v] of Object.entries(j)) this._mem.set(k, v);
++            }
++        } catch (e) { /* cache hỏng -> bỏ, dò lại */ }
++    }
++
++    _save() {
++        try {
++            if (!this.cachePath) return;
++            fs.writeFileSync(this.cachePath, JSON.stringify(Object.fromEntries(this._mem)), "utf8");
++        } catch (e) { /* không ghi được cache: bỏ qua */ }
++    }
++
++    /** Đồng bộ, chỉ đọc cache: { key, ... } hoặc null. */
++    peek(videoId) {
++        if (!videoId) return null;
++        this._load();
++        const v = this._mem.get(videoId);
++        return v && v.key ? v : null;
++    }
++
++    async _get(url) {
++        if (!this.fetchFn) return null;
++        const ctl = typeof AbortController === "function" ? new AbortController() : null;
++        const timer = ctl ? setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS) : null;
++        try {
++            const res = await this.fetchFn(url, { signal: ctl ? ctl.signal : undefined, headers: { "User-Agent": "Mozilla/5.0 AutoMenuAI", "Accept-Language": "vi,en;q=0.8" } });
++            if (!res || !res.ok) return null;
++            return await res.text();
++        } catch (e) { return null; } finally { if (timer) clearTimeout(timer); }
++    }
++
++    /** Thử đọc 1 trang bài: chỉ nhận nếu trang chứa đúng videoId. Trả { key, capo, url } | null */
++    async _tryPage(url, videoId) {
++        const html = await this._get(url);
++        if (!html || html.indexOf(videoId) < 0) return null;
++        const sheet = parseSheetHtml(html);
++        if (sheet.capoAmbiguous) { this.logger.log("[ChordSheet] bỏ qua: trang có nhiều giá trị Capo, không chắc"); return null; }
++        const r = keyFromChords(sheet.chords, sheet.capo);
++        if (!r) return null;
++        return { key: r.key, capo: sheet.capo, url, margin: r.margin, chordCount: r.chordCount };
++    }
++
++    async _search(queries) {
++        for (const q of queries) {
++            const enc = encodeURIComponent(q);
++            for (const u of [`${SITE}/search?q=${enc}`, `${SITE}/search/${enc}`]) {
++                const html = await this._get(u);
++                const links = html ? songLinks(html) : [];
++                if (links.length) return links;
++            }
++        }
++        return [];
++    }
++
++    async _resolve(videoId, title, artist) {
++        const t = String(title || "").replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, " ").replace(/\b(official|music video|mv|lyrics?|audio|karaoke|live)\b/gi, " ").replace(/\s+/g, " ").trim();
++        const queries = [];
++        const full = String(title || "").trim();
++        if (artist) queries.push(`${title} ${artist}`.trim());
++        if (full) queries.push(full);
++        if (t && t !== full) queries.push(t);
++        const links = (await this._search([...new Set(queries)])).slice(0, MAX_CANDIDATES);
++        for (const url of links) {
++            const r = await this._tryPage(url, videoId);
++            if (r) return r;
++        }
++        return null;
++    }
++
++    /** Tra Key hợp âm cho 1 video. Luôn resolve (không throw): { key, ... } hoặc null. */
++    lookup(videoId, title, artist) {
++        if (!videoId || !this.isEnabled()) return Promise.resolve(null);
++        this._load();
++        const c = this._mem.get(videoId);
++        if (c && c.key) return Promise.resolve(c);
++        if (c && c.miss && this.now() - c.at < MISS_TTL_MS) return Promise.resolve(null);
++        if (this._inflight.has(videoId)) return this._inflight.get(videoId);
++        const p = (async () => {
++            try {
++                const r = await this._resolve(videoId, title, artist);
++                if (r) {
++                    this._mem.set(videoId, { key: r.key, capo: r.capo, url: r.url, at: this.now() });
++                    this.logger.log(`[ChordSheet] ${videoId}: ${r.key} (Capo ${r.capo}, ${r.chordCount} hợp âm) <- ${r.url}`);
++                } else {
++                    this._mem.set(videoId, { miss: true, at: this.now() });
++                }
++                this._save();
++                return r ? this._mem.get(videoId) : null;
++            } catch (e) { return null; } finally { this._inflight.delete(videoId); }
++        })();
++        this._inflight.set(videoId, p);
++        return p;
++    }
++}
++
++module.exports = { ChordSheetKey, keyFromChords, parseChord, parseSheetHtml, songLinks, sameKeyGroup };
+diff --git a/tests/unit/ChordSheetKey01.verify.js b/tests/unit/ChordSheetKey01.verify.js
+new file mode 100644
+index 0000000..6144fff
+--- /dev/null
++++ b/tests/unit/ChordSheetKey01.verify.js
+@@ -0,0 +1,95 @@
++// CHORD-SHEET-KEY-01 — chạy: node tests/unit/ChordSheetKey01.verify.js
++// Kiểm thuật toán Key-từ-hợp-âm + khớp videoId + cache + an toàn khi lỗi (không cần mạng thật).
++'use strict';
++const fs = require('fs'), os = require('os'), path = require('path');
++const { ChordSheetKey, keyFromChords, parseChord, parseSheetHtml, songLinks, sameKeyGroup } = require('../../core/integration/ChordSheetKey.js');
++let pass = 0, fail = 0;
++const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++; console.log('FAIL', m); } };
++const quiet = { log() {} };
++
++// Chuỗi hợp âm THẬT của "Tình Cũ (Xin Lỗi Vì Lý Trí)" trên hopamchuan (Bm, Capo 4) — Key thật do user xác nhận: Ebm (D# Minor)
++const TINH_CU = 'Bm A G A D Bm F#m Em F#m B7 Bm F#m G A D Bm F#m Em F#m Bm D A F#7 Bm F#m G D A Bm D A F#7 Bm F#m G D Em A Bm D A F#7 Bm F#m G D G A Bm'.split(' ');
++let r = keyFromChords(TINH_CU, 4);
++ok(r && r.key === 'D# Minor', 'Tình Cũ: Bm + Capo 4 => D# Minor (Ebm) — ' + (r && r.key));
++r = keyFromChords(TINH_CU, 0);
++ok(r && r.key === 'B Minor', 'cùng hợp âm, Capo 0 => B Minor');
++
++// Bài Trưởng đơn giản (C G Am F) và Thứ (Am F C G E)
++r = keyFromChords('C G Am F C G F C C G Am F F G C'.split(' '), 0);
++ok(r && r.key === 'C Major', 'vòng C G Am F => C Major — ' + (r && r.key));
++r = keyFromChords('Am F C G Am F C E Am Dm E Am Am G F E Am'.split(' '), 0);
++ok(r && r.key === 'A Minor', 'Am ... E Am => A Minor — ' + (r && r.key));
++ok(keyFromChords(['C', 'G', 'Am'], 0) === null, 'quá ít hợp âm => null (không đoán)');
++ok(keyFromChords([], 0) === null, 'rỗng => null');
++
++// Hợp âm đặc biệt
++const c1 = parseChord('Bm7'); ok(c1.minor && !c1.dim, 'Bm7 là thứ');
++const c2 = parseChord('Cmaj7'); ok(!c2.minor, 'Cmaj7 là trưởng (không nhầm m)');
++const c3 = parseChord('Am/C'); ok(c3.minor && c3.root === 9, 'Am/C: bỏ nốt bass');
++const c4 = parseChord('Bbm'); ok(c4.root === 10 && c4.minor, 'Bbm => A#');
++
++// Nhóm Key
++ok(sameKeyGroup('F# Major', 'D# Minor'), 'F# Major ~ D# Minor (relative)');
++ok(!sameKeyGroup('F# Major', 'A# Minor'), 'F# Major != A# Minor');
++ok(sameKeyGroup('C Major', 'A Minor') && !sameKeyGroup('C Major', 'C Minor'), 'C Major ~ A Minor, != C Minor');
++ok(!sameKeyGroup('x', 'D# Minor') && !sameKeyGroup(null, null), 'giá trị lạ => false');
++
++// HTML: chỉ lấy chữ trong body, bỏ meta/head, bỏ <select> Capo
++const html = '<html><head><meta property="og:description" content="[Am]x [Em]y"></head><body><select><option>Capo 1</option><option>Capo 2</option></select><div>Capo 4</div><p>Nếu <span>[</span><b>Bm</b><span>]</span>lúc [A]đến [G]lên</p><a href="https://www.youtube.com/watch?v=AfPlXm-EWjg">v</a></body></html>';
++const sh = parseSheetHtml(html);
++ok(sh.chords.join(',') === 'Bm,A,G', 'parse hợp âm (kể cả bọc thẻ), bỏ phần <head> — ' + sh.chords.join(','));
++ok(sh.capo === 4 && !sh.capoAmbiguous, 'Capo 4, bỏ qua <select>');
++ok(parseSheetHtml('<body>Capo 2 ... Capo 5 [C]</body>').capoAmbiguous === true, 'nhiều giá trị Capo => ambiguous');
++ok(parseSheetHtml('<body>[C]</body>').capo === 0, 'không có Capo => 0');
++ok(songLinks('<a href="/song/65258/tinh-cu">a</a><a href="https://hopamchuan.com/song/65258/tinh-cu">b</a><a href="/song/9/x-y/">c</a><a href="/artist/1/a">d</a>').join('|') === 'https://hopamchuan.com/song/65258/tinh-cu|https://hopamchuan.com/song/9/x-y', 'songLinks: gộp trùng, chỉ link /song/');
++
++// Lookup có khớp videoId + cache
++function sheetPage(vid, chords, capo) {
++    return `<html><body><div>Capo ${capo}</div><p>${chords.map((c) => '[' + c + '] la').join(' ')}</p><a href="https://www.youtube.com/watch?v=${vid}">yt</a></body></html>`;
++}
++const VID = 'AfPlXm-EWjg';
++function makeFetch(pages, searchHtml) {
++    const calls = [];
++    const f = async (url) => {
++        calls.push(url);
++        const u = new URL(url);
++        if (u.pathname === '/search') return { ok: true, text: async () => searchHtml };
++        if (pages[u.pathname]) return { ok: true, text: async () => pages[u.pathname] };
++        return { ok: false, text: async () => '' };
++    };
++    f.calls = calls; return f;
++}
++const search = '<a href="/song/1/sai-bai">1</a><a href="/song/65258/tinh-cu-xin-loi-vi-ly-tri">2</a>';
++(async () => {
++    const cache = path.join(os.tmpdir(), 'chordsheet-test-' + Date.now() + '.json');
++    const pages = { '/song/1/sai-bai': sheetPage('OTHERVID123', TINH_CU, 0), '/song/65258/tinh-cu-xin-loi-vi-ly-tri': sheetPage(VID, TINH_CU, 4) };
++    const f = makeFetch(pages, search);
++    const c = new ChordSheetKey({ fetchFn: f, cachePath: cache, logger: quiet });
++    const res = await c.lookup(VID, 'Tình Cũ (Xin Lỗi Vì Lý Trí)', 'Khải Đăng');
++    ok(res && res.key === 'D# Minor', 'lookup: trang đúng videoId => D# Minor');
++    ok(c.peek(VID) && c.peek(VID).key === 'D# Minor', 'peek đồng bộ sau khi tra');
++    const n = f.calls.length;
++    await c.lookup(VID, 'x', 'y');
++    ok(f.calls.length === n, 'lần 2 dùng cache, không gọi mạng');
++    const c2 = new ChordSheetKey({ fetchFn: makeFetch({}, ''), cachePath: cache, logger: quiet });
++    ok(c2.peek(VID) && c2.peek(VID).key === 'D# Minor', 'cache lưu ra file, app mở lại vẫn còn');
++
++    // Trang KHÁC videoId không bao giờ được nhận
++    const f3 = makeFetch({ '/song/1/sai-bai': sheetPage('OTHERVID123', TINH_CU, 0) }, '<a href="/song/1/sai-bai">1</a>');
++    const c3 = new ChordSheetKey({ fetchFn: f3, logger: quiet });
++    ok((await c3.lookup(VID, 'abc', '')) === null, 'trang khác videoId => null (không đoán)');
++    // Lỗi mạng / fetch ném lỗi => null, không throw
++    const c4 = new ChordSheetKey({ fetchFn: async () => { throw new Error('EACCES'); }, logger: quiet });
++    ok((await c4.lookup(VID, 'abc', '')) === null, 'mạng lỗi => null, không throw');
++    // Miss được nhớ (không dồn dập gọi lại)
++    const n3 = f3.calls.length; await c3.lookup(VID, 'abc', '');
++    ok(f3.calls.length === n3, 'miss nhớ 24h, không gọi lại ngay');
++    // Tắt bằng setting
++    const f5 = makeFetch(pages, search);
++    const c5 = new ChordSheetKey({ fetchFn: f5, isEnabled: () => false, logger: quiet });
++    ok((await c5.lookup(VID, 'abc', '')) === null && f5.calls.length === 0, 'isEnabled=false => không gọi mạng');
++    ok((await c.lookup('', 'a', 'b')) === null, 'thiếu videoId => null');
++    try { fs.unlinkSync(cache); } catch (e) {}
++    console.log(`\n${pass} PASS / ${fail} FAIL`);
++    process.exit(fail ? 1 : 0);
++})();
+diff --git a/tools/chordsheet_probe.js b/tools/chordsheet_probe.js
+new file mode 100644
+index 0000000..8c31435
+--- /dev/null
++++ b/tools/chordsheet_probe.js
+@@ -0,0 +1,30 @@
++// CHORD-SHEET-KEY-01 — thử đường mạng hopamchuan cho 1 video. Chạy: node tools/chordsheet_probe.js AfPlXm-EWjg "Tình Cũ (Xin Lỗi Vì Lý Trí)" "Khải Đăng"
++// Chỉ ĐỌC. In ra từng bước để biết bước nào hỏng (tìm kiếm / mở trang / khớp ID / tính Key).
++'use strict';
++const { ChordSheetKey, songLinks, parseSheetHtml, keyFromChords } = require('../core/integration/ChordSheetKey.js');
++const [vid, title = '', artist = ''] = process.argv.slice(2);
++if (!vid) { console.log('Cách dùng: node tools/chordsheet_probe.js <videoId> "<tên bài>" "<ca sĩ>"'); process.exit(1); }
++const SITE = 'https://hopamchuan.com';
++const get = async (u) => { try { const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 AutoMenuAI' } }); const t = await r.text(); console.log(`  GET ${u} -> HTTP ${r.status}, ${t.length} ký tự`); return r.ok ? t : null; } catch (e) { console.log(`  GET ${u} -> LỖI ${e.message}${e.cause ? ' (' + (e.cause.code || e.cause.message) + ')' : ''}`); return null; } };
++(async () => {
++    console.log('[1] Tìm kiếm');
++    let links = [];
++    for (const q of [`${title} ${artist}`.trim(), title]) {
++        if (!q) continue;
++        for (const u of [`${SITE}/search?q=${encodeURIComponent(q)}`, `${SITE}/search/${encodeURIComponent(q)}`]) {
++            const h = await get(u); const l = h ? songLinks(h) : [];
++            console.log(`  tìm thấy ${l.length} link bài`); if (l.length) { links = l; break; }
++        }
++        if (links.length) break;
++    }
++    if (!links.length) console.log('=> KHÔNG tìm được link bài nào (trang tìm kiếm có thể khác dạng hoặc bị chặn). Gửi lại kết quả này cho Claude B.');
++    console.log('[2] Mở từng trang và khớp videoId ' + vid);
++    for (const u of links.slice(0, 5)) {
++        const h = await get(u); if (!h) continue;
++        const has = h.indexOf(vid) >= 0; const sh = parseSheetHtml(h); const r = keyFromChords(sh.chords, sh.capo);
++        console.log(`  ${u}: có videoId=${has}, ${sh.chords.length} hợp âm, Capo=${sh.capo}${sh.capoAmbiguous ? ' (MƠ HỒ)' : ''}, Key=${r ? r.key : 'không chắc'}`);
++    }
++    console.log('[3] Chạy đúng module thật');
++    const c = new ChordSheetKey({}); const r = await c.lookup(vid, title, artist);
++    console.log(r ? `=> KẾT QUẢ: ${r.key} (Capo ${r.capo}) <- ${r.url}` : '=> Không có Key hợp âm cho video này.');
++})();

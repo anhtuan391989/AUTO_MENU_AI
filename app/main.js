@@ -302,6 +302,23 @@ const keyServerSync = new KeyServerSync({
     // licenseManager được khai báo PHÍA DƯỚI nhưng hàm này chỉ chạy lúc có request thật (sau khi app đã nạp xong) nên an toàn.
     getLicenseProof: () => (typeof licenseManager !== "undefined" ? licenseManager.getProof() : null)
 });
+// CHORD-SHEET-KEY-01: Key của bài YouTube lấy từ HỢP ÂM CHUẨN (hopamchuan.com) khớp theo ID video.
+// Chỉ ĐỌC (không ghi lên Key Server). Tắt bằng setting chordSheetKeyEnabled=false trong app-settings.json.
+const { ChordSheetKey, sameKeyGroup: chordSameKeyGroup } = require("../core/integration/ChordSheetKey");
+const chordSheetKey = new ChordSheetKey({
+    cachePath: path.join(app.getPath("userData"), "chord-sheet-keys.json"),
+    isEnabled: () => { const s = readSettingsFile(); return !(s && s.chordSheetKeyEnabled === false); },
+    logger: console
+});
+// Có Key hợp âm cho video đang phát và nó KHÁC nhóm với Key Database/Server (Trưởng↔Thứ tương ứng coi là cùng) -> dùng Key hợp âm.
+function applyChordOverride(dm, videoId) {
+    try {
+        const ck = videoId ? chordSheetKey.peek(videoId) : null;
+        if (!ck) return dm;
+        if (dm && dm.key && chordSameKeyGroup(dm.key, ck.key)) return dm;
+        return { key: ck.key, bpm: dm && dm.bpm ? dm.bpm : null, source: "chordsheet" };
+    } catch (e) { return dm; }
+}
 // DB-MATCH-ID-02: { title, sec } của bài đang phát, cập nhật ngay khi nhận sự kiện (trước khi tra Database/Server).
 let nowPlayingDurationHint = null;
 // Bài đang phát (đã chuẩn hoá) do CHÍNH main process theo dõi — renderer không được tự khai tên bài khi gửi lên server.
@@ -639,7 +656,7 @@ app.whenReady().then(async () => {
             artist: resolved.artist || snapshot.artist,
             nowPlayingSource: source, // field MỚI, cộng thêm — renderer hiện tại không đọc field
                                        // này nên không đổi hành vi cũ, nhưng sẵn có nếu UI sau này cần hiển thị nguồn.
-            databaseMatch
+            databaseMatch: applyChordOverride(databaseMatch, source === "youtube" ? snapshot.videoId : null) // CHORD-SHEET-KEY-01
         };
 
         // Đẩy dữ liệu sang renderer qua IPC — CHỈ khi có event thật (không poll,
@@ -664,9 +681,22 @@ app.whenReady().then(async () => {
                 console.log(`[NowPlaying] Server Match (source=${source})`);
                 if (r.songId) ensureKeyTimeline(r.songId, askedTitle, askedArtist).catch(() => {});
                 if (mainWin && !mainWin.isDestroyed()) {
-                    mainWin.webContents.send("now-playing-change", { ...payload, databaseMatch: { key: r.key, bpm: null, source: "server" } });
+                    mainWin.webContents.send("now-playing-change", { ...payload, databaseMatch: applyChordOverride({ key: r.key, bpm: null, source: "server" }, source === "youtube" ? snapshot.videoId : null) });
                 }
             }).catch(() => { /* lookup không bao giờ throw; chặn thêm cho chắc */ });
+        }
+
+        // CHORD-SHEET-KEY-01: bài YouTube -> tra Key theo hợp âm chuẩn ở nền (không chặn luồng). Có Key thì phát lại luồng thường để Key hợp âm được áp dụng.
+        if (source === "youtube" && snapshot && snapshot.videoId && resolved.title && !snapshot.isAd) {
+            const askedVid = snapshot.videoId;
+            if (!chordSheetKey.peek(askedVid)) {
+                chordSheetKey.lookup(askedVid, resolved.title, resolved.artist || "").then((cr) => {
+                    if (!cr || !cr.key) return;
+                    const ys = latestYoutubeSnapshot;
+                    if (!ys || ys.videoId !== askedVid) return; // đã đổi bài -> bỏ
+                    dispatchUnifiedNowPlaying();
+                }).catch(() => {});
+            }
         }
 
     }
