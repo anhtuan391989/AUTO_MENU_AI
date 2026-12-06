@@ -3879,6 +3879,7 @@ async function startAudioMonitor() {
         if (window.__keyDetectStopWatcher) { window.__keyDetectStopWatcher(); window.__keyDetectStopWatcher = null; }
         if (typeof ModEngine !== "undefined") ModEngine.stop();
         resetAiDisplaysToListening();
+        if (typeof RsTune !== "undefined") RsTune.stop(); // RSTUNE-01
         // TASK C62 — KHÔNG đặt lại audioMonitorStarted=false ở đây nữa: startAudioMonitor() chỉ
         // được gọi ĐÚNG 1 LẦN (click đầu tiên, xem listener {once:true} bên dưới file), nên đặt
         // lại cờ này không còn tạo ra đường "gọi lại" nào — audioSource.js (autoReconnect:true)
@@ -3924,6 +3925,7 @@ async function startAudioMonitor() {
             if (window.__keyDetectStopWatcher) { window.__keyDetectStopWatcher(); window.__keyDetectStopWatcher = null; }
             if (typeof ModEngine !== "undefined") ModEngine.stop();
             resetAiDisplaysToListening();
+        if (typeof RsTune !== "undefined") RsTune.stop(); // RSTUNE-01
         }
     });
 
@@ -4591,41 +4593,63 @@ function bridgeSemitoneDelta(fromKeyName, toKeyName) {
    nhưng Key của chế độ này KHÔNG tự ghi lên Key Server và KHÔNG tự thay Key Database (chỉ thay khi người dùng bấm AUTO DETECT).
    KHÔNG sửa HTML: engine được nạp bằng script động; thẻ tạo bằng JS. Mọi lỗi chỉ bị bỏ qua, Menu vẫn chạy bằng AI như cũ. */
 var __AK_TEMP_SETTING = "keyDetectMode";
-function __akTempOn() { try { return getSetting(__AK_TEMP_SETTING, "ai") === "autokey-temp"; } catch (e) { return false; } }
-function __akEngineLoaded() { return typeof AutoKeyLive !== "undefined" && !!AutoKeyLive && typeof AutoKeyLive.init === "function"; }
-var __akLoadPromise = null;
-function __akLoadEngine() { // nạp js/engines/autoKeyLiveEngine.js bằng script động (không sửa index.html)
-    if (__akEngineLoaded()) return Promise.resolve(true);
-    if (__akLoadPromise) return __akLoadPromise;
-    __akLoadPromise = new Promise((resolve) => {
+// RSTUNE-01: thêm chế độ thứ 3 "rs-tune" (thuật toán RS Key Pro, ui/js/engines/rsTuneEngine.js). keyDetectMode = "ai" | "autokey-temp" | "rs-tune".
+// "Chế độ thử" (__akTempOn) = autokey-temp HOẶC rs-tune: mọi chốt chặn sẵn có (không ghi Key Server, không thay Key Database...) áp dụng cho cả hai.
+function __akMode() { try { const m = getSetting(__AK_TEMP_SETTING, "ai"); return (m === "autokey-temp" || m === "rs-tune") ? m : "ai"; } catch (e) { return "ai"; } }
+function __akTempOn() { return __akMode() !== "ai"; }
+function __rsTuneOn() { return __akMode() === "rs-tune"; }
+function __akEng() { // engine của chế độ đang chọn (null nếu chưa nạp)
+    if (__rsTuneOn()) return (typeof RsTune !== "undefined" && RsTune) ? RsTune : null;
+    return (typeof AutoKeyLive !== "undefined" && AutoKeyLive) ? AutoKeyLive : null;
+}
+function __akLabel() { return __rsTuneOn() ? "RS Tune" : "Auto Key tạm"; }
+function __akEngineLoaded() { const e = __akEng(); return !!e && typeof e.init === "function"; }
+var __akLoadPromises = {};
+function __akLoadScript(src) { // nạp 1 file JS bằng script động (không sửa index.html)
+    return new Promise((resolve) => {
         try {
             const s = document.createElement("script");
-            s.src = "js/engines/autoKeyLiveEngine.js";
-            s.onload = () => resolve(__akEngineLoaded());
-            s.onerror = () => { __akLoadPromise = null; console.error("AUTOKEY-TEMP-01: không nạp được autoKeyLiveEngine.js — dùng AI như cũ"); resolve(false); };
+            s.src = src;
+            s.onload = () => resolve(true);
+            s.onerror = () => { console.error("AUTOKEY-TEMP-01/RSTUNE-01: không nạp được " + src + " — dùng AI như cũ"); resolve(false); };
             document.head.appendChild(s);
-        } catch (e) { __akLoadPromise = null; resolve(false); }
+        } catch (e) { resolve(false); }
     });
-    return __akLoadPromise;
+}
+function __akLoadEngine() { // nạp engine của chế độ đang chọn: autoKeyLiveEngine.js, hoặc rsKeyLite.js rồi rsTuneEngine.js
+    if (__akEngineLoaded()) return Promise.resolve(true);
+    const rs = __rsTuneOn(), k = rs ? "rs" : "ak";
+    if (__akLoadPromises[k]) return __akLoadPromises[k];
+    const chain = rs ? __akLoadScript("js/engines/rsKeyLite.js").then((ok) => (ok ? __akLoadScript("js/engines/rsTuneEngine.js") : false)) : __akLoadScript("js/engines/autoKeyLiveEngine.js");
+    __akLoadPromises[k] = chain.then((ok) => { const loaded = !!ok && __akEngineLoaded(); if (!loaded) delete __akLoadPromises[k]; return loaded; });
+    return __akLoadPromises[k];
 }
 var __akLastBind = null; // { audioContext, source } của lần bind gần nhất
 // Dòng trạng thái khối KEY của Auto Key tạm thời: phần trăm tin cậy LUÔN hiện và tự cập nhật (nhãn như AutoKey Live Studio).
 function __akStatusLine(result) {
     let txt = "";
-    try { txt = AutoKeyLive.getState().status || ""; } catch (e) { /* dùng dòng dự phòng */ }
-    if (!txt && result) return `Auto Key tạm (${Math.round(result.confidence * 100)}% tin cậy)`;
-    return "Auto Key tạm: " + txt;
+    try { txt = __akEng().getState().status || ""; } catch (e) { /* dùng dòng dự phòng */ }
+    if (!txt && result) return `${__akLabel()} (${Math.round(result.confidence * 100)}% tin cậy)`;
+    return __akLabel() + ": " + txt;
 }
 function __akShowStatus(s) { // gọi mỗi khi mức tin cậy đã chốt đổi (kể cả khi Key không đổi) -> cập nhật % ngay
     try {
         if (!s || !s.key || !__akTempOn()) return;
         if (typeof getActiveSourceName === "function" && getActiveSourceName() !== "ai") return; // Manual / Song Database đang điều khiển: không đè dòng của họ
         if (typeof keyInfoEl === "undefined" || !keyInfoEl || (typeof __autoKeyRun !== "undefined" && __autoKeyRun.busy)) return;
-        keyInfoEl.textContent = "Auto Key tạm: " + s.text;
+        keyInfoEl.textContent = __akLabel() + ": " + s.text;
     } catch (e) { /* chỉ hiển thị */ }
 }
+function __akDisableInactive() { // RSTUNE-01: tắt hẳn (không tốn CPU) engine KHÔNG thuộc chế độ đang chọn
+    try { if (typeof AutoKeyLive !== "undefined" && AutoKeyLive && __akMode() !== "autokey-temp") AutoKeyLive.setEnabled(false); } catch (e) { /* bỏ qua */ }
+    try { if (typeof RsTune !== "undefined" && RsTune && __akMode() !== "rs-tune") RsTune.setEnabled(false); } catch (e) { /* bỏ qua */ }
+}
 function __akApplyBind() {
-    try { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
+    try {
+        __akDisableInactive(); // RSTUNE-01: chỉ engine của chế độ đang chọn được bắt âm thanh
+        if (!__rsTuneOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
+        else { RsTune.setEnabled(true); RsTune.onStatus(__akShowStatus); if (__akLastBind) RsTune.init(__akLastBind.audioContext, __akLastBind.source); }
+    }
     catch (e) { console.error("AUTOKEY-TEMP-01: bind lỗi (bỏ qua, dùng AI như cũ):", e); }
 }
 function __akBind(audioContext, source) { // gọi mỗi lần bindAiEnginesToSystemAudio (đổi bài, AUTO DETECT, reconnect) = chu trình mới
@@ -4634,7 +4658,7 @@ function __akBind(audioContext, source) { // gọi mỗi lần bindAiEnginesToSy
     if (__akTempOn()) __akLoadEngine().then((ok) => { if (ok && __akLastBind) __akApplyBind(); });
 }
 function __akDetectOnce(cb) { // nguồn dò Key cho startAiRealtimeLoop: Auto Key tạm thời nếu BẬT và sẵn sàng, ngược lại AI cũ
-    if (__akTempOn() && __akEngineLoaded() && AutoKeyLive.isReady()) return AutoKeyLive.detectOnce(cb);
+    if (__akTempOn() && __akEngineLoaded() && __akEng().isReady()) return __akEng().detectOnce(cb);
     return KeyEngine.detectOnce(cb);
 }
 function initAutoKeyTempCard() {
@@ -4654,6 +4678,7 @@ function initAutoKeyTempCard() {
     };
     const aiChk = addRow("keyModeAiChk", "Dò bằng AI", true);
     const akChk = addRow("keyModeAutoKeyChk", "Auto Key tạm thời", false);
+    const rsChk = addRow("keyModeRsTuneChk", "RS Tune", false); // RSTUNE-01: thuật toán RS Key Pro (thử nghiệm)
     // KEY-SEND-OFF-01: ô tích ĐỘC LẬP với 2 ô trên (không thuộc nhóm chọn-một). TÍCH = Menu chỉ dò, KHÔNG gửi Key sang Auto Tune; BỎ TÍCH = Menu hoạt động bình thường.
     const sendOffChk = addRow("keySendOffChk", "Tắt gửi sang Auto Tune", false);
     sendOffChk.checked = typeof __keySendOff === "function" && __keySendOff();
@@ -4666,12 +4691,17 @@ function initAutoKeyTempCard() {
     document.body.appendChild(card);
     const auto = createPopupAutoHide(card, () => { card.style.display = "none"; }); // tự ẩn sau 5 giây (A97)
     const hide = () => { card.style.display = "none"; auto.disarm(); };
-    const show = (temp) => { akChk.checked = temp; aiChk.checked = !temp; btn.title = temp ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : baseTitle; };
-    const choose = (temp) => {
-        const was = __akTempOn();
-        show(temp);
-        if (was === temp) return; // không đổi: khỏi ghi file / khỏi dò lại
-        setSetting(__AK_TEMP_SETTING, temp ? "autokey-temp" : "ai");
+    const show = (mode) => { // mode: "ai" | "autokey-temp" | "rs-tune" (chọn đúng 1)
+        akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; aiChk.checked = mode === "ai";
+        btn.title = mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "RS Tune đang BẬT — chuột phải để đổi" : baseTitle);
+    };
+    const choose = (mode) => {
+        const was = __akMode();
+        show(mode);
+        if (was === mode) return; // không đổi: khỏi ghi file / khỏi dò lại
+        const temp = mode !== "ai";
+        setSetting(__AK_TEMP_SETTING, mode);
+        __akDisableInactive(); // RSTUNE-01: dừng ngay engine của chế độ cũ
         if (temp) __akLoadEngine();
         if (typeof isManualKeyHeld === "function" && isManualKeyHeld()) return; // đang giữ Key tay: chỉ lưu chế độ, có hiệu lực ở bài/lần dò sau
         const sys = window.__systemAudioSource;
@@ -4682,12 +4712,13 @@ function initAutoKeyTempCard() {
         }
     };
     // Chọn 1 trong 2: tích ô này => ô kia tự bỏ; bỏ tích ô đang chọn => giữ nguyên (luôn còn đúng 1 ô).
-    akChk.addEventListener("change", () => choose(true));
-    aiChk.addEventListener("change", () => choose(false));
+    akChk.addEventListener("change", () => choose("autokey-temp"));
+    rsChk.addEventListener("change", () => choose("rs-tune"));
+    aiChk.addEventListener("change", () => choose("ai"));
     btn.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         if (card.style.display !== "none") { hide(); return; }
-        show(__akTempOn()); // đọc trạng thái hiện tại mỗi lần mở
+        show(__akMode()); // đọc trạng thái hiện tại mỗi lần mở
         sendOffChk.checked = typeof __keySendOff === "function" && __keySendOff(); // KEY-SEND-OFF-01
         card.style.display = "block";
         const r = btn.getBoundingClientRect();
@@ -4706,7 +4737,7 @@ function initAutoKeyTempCard() {
         hide();
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
-    show(__akTempOn()); // đặt chú thích nút ngay từ lúc mở app
+    show(__akMode()); // đặt chú thích nút ngay từ lúc mở app
 }
 try { if (__akTempOn()) __akLoadEngine(); } catch (e) { /* bỏ qua */ } // đang ở chế độ Auto Key tạm thời từ lần trước: nạp sẵn engine
 /* AUTOKEY-TEMP-01 END */
