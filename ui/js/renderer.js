@@ -2479,22 +2479,47 @@ async function runAutoKeyDetect(reason, opts) {
     "use strict";
     const FINAL_WINDOW_SEC = 8;    // còn <= 8 giây thì coi là "sắp hết bài"
     const MIN_CONF_GAIN = 0.03;    // tự tin hơn ít nhất ngần này (cùng Key) mới đáng gửi lại
-    let gen = -1, lastKey = null, lastConf = 0, bestKey = null, bestConf = 0, done = false;
+    // AI-SERVER-A (07/12/2026): theo dõi THỜI GIAN mỗi Key "đứng vững" trong cả bài (thời gian x độ tin cậy).
+    // Cuối bài gửi Key đứng lâu & ổn nhất (kể cả khi lúc đang hát chưa đủ chắc nên chưa gửi lần nào).
+    let gen = -1, lastKey = null, lastConf = 0, cur = null, stats = {}, done = false;
+    function nowMs() { return (typeof window.__ksfNow === "function") ? window.__ksfNow() : Date.now(); }
 
-    function reset(newGen) { gen = newGen; lastKey = null; lastConf = 0; bestKey = null; bestConf = 0; done = false; }
+    function reset(newGen) { gen = newGen; lastKey = null; lastConf = 0; cur = null; stats = {}; done = false; }
     function noteSubmitted(key, confidence) { lastKey = key; lastConf = Number(confidence) || 0; }
+    function addDwell(key, conf, ms) {
+        const st = stats[key] || (stats[key] = { w: 0, best: 0 });
+        st.w += Math.max(0, ms) * conf;
+        if (conf > st.best) st.best = conf;
+    }
+    // Gọi cho MỌI Key AI chốt (khi Server/Database chưa có bài), dù đã gửi hay chưa.
     function noteBest(key, confidence) {
-        const c = Number(confidence) || 0;
-        if (bestKey === null || c > bestConf) { bestKey = key; bestConf = c; }
+        const c = Number(confidence) || 0, t = nowMs();
+        if (cur) addDwell(cur.key, cur.conf, t - cur.t);
+        const st = stats[key] || (stats[key] = { w: 0, best: 0 });
+        if (c > st.best) st.best = c;
+        cur = { key, conf: c, t };
+    }
+    function pickWinner() {
+        if (!cur) return null;
+        const t = nowMs(), tmp = {};
+        for (const k in stats) tmp[k] = { w: stats[k].w, best: stats[k].best };
+        const c = tmp[cur.key] || (tmp[cur.key] = { w: 0, best: cur.conf });
+        c.w += Math.max(0, t - cur.t) * cur.conf;
+        let wk = null, ww = -1;
+        for (const k in tmp) if (tmp[k].w > ww) { ww = tmp[k].w; wk = k; }
+        return { key: wk, conf: tmp[wk].best };
     }
     function maybeFinalSubmit(reason) {
-        if (done || bestKey === null || lastKey === null) return; // chưa từng gửi lần đầu -> không phải việc của mình
-        const changed = bestKey !== lastKey;
-        const improved = bestConf >= lastConf + MIN_CONF_GAIN;
-        if (!changed && !improved) return;
+        if (done) return;
+        const win = pickWinner();
+        if (!win) return; // AI chưa chốt Key nào (hoặc Database đã có bài) -> không phải việc của mình
+        const never = lastKey === null;
+        const changed = !never && win.key !== lastKey;
+        const improved = !never && win.key === lastKey && win.conf >= lastConf + MIN_CONF_GAIN;
+        if (!never && !changed && !improved) return;
         done = true;
-        try { window.electronAPI?.submitDetectedKey?.({ key: bestKey, confidence: bestConf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
-        if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: bestKey, confidence: bestConf, prevKey: lastKey, prevConf: lastConf }); } catch (e) {} }
+        try { window.electronAPI?.submitDetectedKey?.({ key: win.key, confidence: win.conf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
+        if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: win.key, confidence: win.conf, prevKey: lastKey, prevConf: lastConf, firstSend: never }); } catch (e) {} }
     }
     window.__keyServerFinal = {
         reset,
@@ -2643,9 +2668,11 @@ function startAiRealtimeLoop() {
         // Điều kiện nằm TRONG try: chỉ gửi khi chắc chắn songDb tồn tại và chưa có bài; mọi lỗi đều bị nuốt.
         try {
             if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
-                window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
-                window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
-                window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
+                window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01 / AI-SERVER-A: ghi nhận MỌI Key để cuối bài chốt Key đứng lâu nhất
+                if (result.confidence >= 0.75) { // AI-SERVER-A: lúc đang hát CHỈ gửi khi RẤT chắc (>=75%); chưa đủ chắc -> chờ chốt cuối bài
+                    window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
+                    window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
+                }
             }
         } catch (e) {}
         refreshKeySourceDisplay();
