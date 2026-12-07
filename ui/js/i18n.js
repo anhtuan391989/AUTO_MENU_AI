@@ -171,6 +171,7 @@
     ["Auto bật FX khi có nhạc", "Auto-enable FX when music plays"],
     ["Tự dò bằng tay", "Manual detect (plugin)"],
     ["Dò bằng AI", "Detect with AI"],
+    ["Kết hợp Khói Tune + AI", "Khói Tune + AI combined"],
     ["Auto Key tạm thời", "Temporary Auto Key"],
     ["Auto Key tạm ({0}% tin cậy)", "Temp Auto Key ({0}% confidence)"],
     ["Auto Key tạm: BẮT NHANH LIVE ({0}%)", "Temp Auto Key: QUICK LIVE LOCK ({0}%)"],

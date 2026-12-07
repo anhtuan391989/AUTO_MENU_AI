@@ -1,0 +1,147 @@
+From f4a8e4ba9547779448438d4e47a58098f3776759 Mon Sep 17 00:00:00 2001
+From: Claude A <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 13:36:31 +0700
+Subject: [PATCH] KHOI-TUNE-01: doi ten hien thi RS Tune thanh Khoi Tune
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Y3Me4agFhoKWzyHMu26kok
+---
+ tests/unit/AutoKeyLive01.verify.js |  2 +-
+ tests/unit/Combo01.verify.js       |  8 ++++----
+ tests/unit/RsTune01.verify.js      |  8 ++++----
+ ui/js/i18n.js                      |  2 +-
+ ui/js/renderer.js                  | 12 ++++++------
+ 5 files changed, 16 insertions(+), 16 deletions(-)
+
+diff --git a/tests/unit/AutoKeyLive01.verify.js b/tests/unit/AutoKeyLive01.verify.js
+index de2638f..fc30f32 100644
+--- a/tests/unit/AutoKeyLive01.verify.js
++++ b/tests/unit/AutoKeyLive01.verify.js
+@@ -158,7 +158,7 @@ function build(opts) {
+ {
+     const sb = build(); const btn = sb.__els.btn; const card = sb.document.body.children[0];
+     const aiChk = card.children[0].children[0], akChk = card.children[1].children[0];
+-    ok(card.id === 'autoKeyTempCard' && card.children.length === 5 && card.children[2].children[1].textContent === 'RS Tune' && card.children[4].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
++    ok(card.id === 'autoKeyTempCard' && card.children.length === 5 && card.children[2].children[1].textContent === 'Khói Tune' && card.children[4].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
+     ok(card.children[0].children[1].textContent === 'Dò bằng AI' && card.children[1].children[1].textContent === 'Auto Key tạm thời', 'nhãn: "Dò bằng AI" và "Auto Key tạm thời"');
+     ok(btn.listeners.contextmenu && btn.listeners.contextmenu.length === 1, 'chuột phải nút AUTO DETECT mở thẻ');
+     let prevented = false; btn.listeners.contextmenu[0]({ preventDefault() { prevented = true; } });
+diff --git a/tests/unit/Combo01.verify.js b/tests/unit/Combo01.verify.js
+index d327364..ad19ea6 100644
+--- a/tests/unit/Combo01.verify.js
++++ b/tests/unit/Combo01.verify.js
+@@ -37,8 +37,8 @@ const agree = (sb) => vm.runInContext('__comboAgreeCheck', sb)();
+ 
+ console.log('\n== A. RS Tune chốt trước -> hiện Key nhanh + áp xuống Auto-Tune, KHÔNG gửi Server ==');
+ { const sb = mk(); rs(sb, 'C Major', 0.8);
+-  ok(sb.keySource.ai.value === 'C Major' && sb.keyEverDetected === true && sb.__c.applied.length === 1 && sb.__c.applied[0][0] === 'RS Tune nhanh', 'Key nhanh áp ngay');
+-  ok(/RS Tune nhanh: C Major \(80%\)/.test(sb.keyInfoEl.textContent), 'dòng KEY báo "RS Tune nhanh"');
++  ok(sb.keySource.ai.value === 'C Major' && sb.keyEverDetected === true && sb.__c.applied.length === 1 && sb.__c.applied[0][0] === 'Khói Tune nhanh', 'Key nhanh áp ngay');
++  ok(/Khói Tune nhanh: C Major \(80%\)/.test(sb.keyInfoEl.textContent), 'dòng KEY báo "RS Tune nhanh"');
+   ok(sb.__c.submit.length === 0, 'RS Tune KHÔNG tự gửi Server một mình'); }
+ 
+ console.log('\n== B. Sau khi AI chốt: RS Tune thôi tự áp Key ==');
+@@ -70,12 +70,12 @@ console.log('\n== G. Không ở chế độ combo -> mọi hàm im lặng; đổ
+   sb = mk(); ai(sb, 'C Major', 0.6); sb.__aiCycleGen = 2; rs(sb, 'C Major', 0.8); ok(sb.__c.submit.length === 0, 'bài mới (gen khác): Key AI bài cũ không được so'); }
+ 
+ console.log('\n== H. Nối trong renderer.js ==');
+-ok(/const comboChk = addRow\("keyModeComboChk", "Kết hợp RS Tune \+ AI"/.test(src) && /comboChk\.addEventListener\("change", \(\) => choose\("combo"\)\)/.test(src), 'thẻ chuột phải có ô "Kết hợp RS Tune + AI"');
++ok(/const comboChk = addRow\("keyModeComboChk", "Kết hợp Khói Tune \+ AI"/.test(src) && /comboChk\.addEventListener\("change", \(\) => choose\("combo"\)\)/.test(src), 'thẻ chuột phải có ô "Kết hợp RS Tune + AI"');
+ ok(/function __akTempOn\(\) \{ const m = __akMode\(\); return m === "autokey-temp" \|\| m === "rs-tune"; \}/.test(src), 'combo KHÔNG bật __akTempOn (vẫn là AI: KeyEngine + gửi Server như cũ)');
+ ok(/RsTune\.onStatus\(__comboOn\(\) \? __comboOnRsStatus : __akShowStatus\)/.test(src), 'RS Tune nối vào __comboOnRsStatus khi ở combo');
+ ok(/__comboNoteAi\(result\); \/\/ COMBO-01/.test(src) && /__comboAgreeCheck\(\); \/\/ COMBO-01/.test(src), 'handler Key AI gọi __comboNoteAi + __comboAgreeCheck');
+ ok(!/combo/i.test(fs.readFileSync(path.join(__dirname, '../../ui/index.html'), 'utf8')), 'index.html KHÔNG bị sửa');
+ ok(!/combo/i.test(fs.readFileSync(path.join(__dirname, '../../ui/js/engines/keyEngine.js'), 'utf8')), 'keyEngine.js KHÔNG bị sửa');
+ const I = require(path.join(__dirname, '../../ui/js/i18n.js')); I.setLang('en');
+-ok(I.translate('Kết hợp RS Tune + AI') === 'RS Tune + AI combined', '[en] nhãn mới được dịch'); I.setLang('vi');
++ok(I.translate("Kết hợp Khói Tune + AI") === "Khói Tune + AI combined", '[en] nhãn mới được dịch'); I.setLang('vi');
+ console.log(`\n${pass} PASS / ${fail} FAIL`); process.exit(fail ? 1 : 0);
+diff --git a/tests/unit/RsTune01.verify.js b/tests/unit/RsTune01.verify.js
+index 6b9d5ba..23b03e9 100644
+--- a/tests/unit/RsTune01.verify.js
++++ b/tests/unit/RsTune01.verify.js
+@@ -71,11 +71,11 @@ function build(startMode, extra) {
+ {
+     const sb = build('ai'); const card = sb.document.body.children[0], btn = sb.__els.btn;
+     const [aiC, akC, rsC] = [0, 1, 2].map((i) => card.children[i].children[0]);
+-    ok(card.children[2].children[1].textContent === 'RS Tune', 'menu có mục "RS Tune" (giữa "Auto Key tạm thời" và "Tắt gửi sang Auto Tune")');
++    ok(card.children[2].children[1].textContent === 'Khói Tune', 'menu có mục "RS Tune" (giữa "Auto Key tạm thời" và "Tắt gửi sang Auto Tune")');
+     ok(aiC.checked && !akC.checked && !rsC.checked && sb.__mode() === 'ai', 'mặc định vẫn "Dò bằng AI"');
+     rsC.listeners.change[0]();
+     ok(sb.saved.some((x) => x[0] === 'keyDetectMode' && x[1] === 'rs-tune') && rsC.checked && !akC.checked && !aiC.checked, 'tích "RS Tune" -> lưu keyDetectMode="rs-tune", 2 ô kia tự bỏ');
+-    ok(btn.clicks === 1 && /RS Tune đang BẬT/.test(btn.title), 'chạy lại chu trình dò, chú thích nút báo "RS Tune đang BẬT"');
++    ok(btn.clicks === 1 && /Khói Tune đang BẬT/.test(btn.title), 'chạy lại chu trình dò, chú thích nút báo "RS Tune đang BẬT"');
+     ok(sb.calls.indexOf('AutoKeyLive.setEnabled(false)') >= 0 && sb.calls.indexOf('RsTune.setEnabled(false)') < 0, 'vào RS Tune: engine Auto Key tạm bị tắt, RsTune không bị tắt');
+     ok(vm.runInContext('__akDetectOnce(function(){})', sb) === 'RsTune', 'chu trình dò dùng RsTune.detectOnce (không phải AutoKeyLive/KeyEngine)');
+     akC.listeners.change[0]();
+@@ -89,8 +89,8 @@ function build(startMode, extra) {
+ {
+     const sb = build('rs-tune'); sb.keyInfoEl = { textContent: 'GIỮ' }; sb.getActiveSourceName = () => 'ai'; sb.__autoKeyRun = { busy: false };
+     vm.runInContext('__akShowStatus({ key: "C Major", text: "ĐÃ CHỐT (91%)" })', sb);
+-    ok(sb.keyInfoEl.textContent === 'RS Tune: ĐÃ CHỐT (91%)', 'dòng KEY: "' + sb.keyInfoEl.textContent + '"');
+-    vm.runInContext('__akShowStatus({ key: null, text: "ĐANG NGHE (10%)" })', sb); ok(sb.keyInfoEl.textContent === 'RS Tune: ĐÃ CHỐT (91%)', 'chưa chốt (key=null) -> không đè dòng KEY');
++    ok(sb.keyInfoEl.textContent === 'Khói Tune: ĐÃ CHỐT (91%)', 'dòng KEY: "' + sb.keyInfoEl.textContent + '"');
++    vm.runInContext('__akShowStatus({ key: null, text: "ĐANG NGHE (10%)" })', sb); ok(sb.keyInfoEl.textContent === 'Khói Tune: ĐÃ CHỐT (91%)', 'chưa chốt (key=null) -> không đè dòng KEY');
+     const sb2 = build('rs-tune', { noEngines: true }); ok(vm.runInContext('__akDetectOnce(function(){})', sb2) === 'ai', 'RsTune chưa nạp -> tự lùi về AI (an toàn)');
+     const sb3 = build('autokey-temp'); sb3.keyInfoEl = { textContent: 'GIỮ' }; sb3.getActiveSourceName = () => 'ai'; sb3.__autoKeyRun = { busy: false };
+     vm.runInContext('__akShowStatus({ key: "C Major", text: "DÒ XONG (99%)" })', sb3); ok(sb3.keyInfoEl.textContent === 'Auto Key tạm: DÒ XONG (99%)', 'Auto Key tạm vẫn giữ nhãn cũ');
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index 1a0f31f..f3fcc11 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -171,7 +171,7 @@
+     ["Auto bật FX khi có nhạc", "Auto-enable FX when music plays"],
+     ["Tự dò bằng tay", "Manual detect (plugin)"],
+     ["Dò bằng AI", "Detect with AI"],
+-    ["Kết hợp RS Tune + AI", "RS Tune + AI combined"],
++    ["Kết hợp Khói Tune + AI", "Khói Tune + AI combined"],
+     ["Auto Key tạm thời", "Temporary Auto Key"],
+     ["Auto Key tạm ({0}% tin cậy)", "Temp Auto Key ({0}% confidence)"],
+     ["Auto Key tạm: BẮT NHANH LIVE ({0}%)", "Temp Auto Key: QUICK LIVE LOCK ({0}%)"],
+diff --git a/ui/js/renderer.js b/ui/js/renderer.js
+index fc67e0a..59483ab 100644
+--- a/ui/js/renderer.js
++++ b/ui/js/renderer.js
+@@ -4638,7 +4638,7 @@ function __akEng() { // engine của chế độ đang chọn (null nếu chưa
+     if (__rsSideOn()) return (typeof RsTune !== "undefined" && RsTune) ? RsTune : null;
+     return (typeof AutoKeyLive !== "undefined" && AutoKeyLive) ? AutoKeyLive : null;
+ }
+-function __akLabel() { return __rsTuneOn() ? "RS Tune" : "Auto Key tạm"; }
++function __akLabel() { return __rsTuneOn() ? "Khói Tune" : "Auto Key tạm"; }
+ function __akEngineLoaded() { const e = __akEng(); return !!e && typeof e.init === "function"; }
+ var __akLoadPromises = {};
+ function __akLoadScript(src) { // nạp 1 file JS bằng script động (không sửa index.html)
+@@ -4730,8 +4730,8 @@ function __comboOnRsStatus(s) {
+         if (!st.aiLocked && getActiveSourceName() === "ai" && !(keySource.manual && keySource.manual.sending) && (keySource.ai.value !== s.key || !keyEverDetected)) {
+             keySource.ai.value = s.key; keyEverDetected = true; __aiState.hasConfirmed = true;
+             if (typeof updateAiSourceStateLabel === "function") updateAiSourceStateLabel();
+-            if (keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = "RS Tune nhanh: " + s.key + " (" + Math.round((s.confidence || 0) * 100) + "%) — AI đang xác nhận";
+-            applyActiveKeyToPlugin("RS Tune nhanh");
++            if (keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = "Khói Tune nhanh: " + s.key + " (" + Math.round((s.confidence || 0) * 100) + "%) — AI đang xác nhận";
++            applyActiveKeyToPlugin("Khói Tune nhanh");
+             if (typeof aiDiag === "function") aiDiag("COMBO_FAST_KEY", { key: s.key, conf: s.confidence });
+         }
+         __comboAgreeCheck();
+@@ -4758,8 +4758,8 @@ function initAutoKeyTempCard() {
+     };
+     const aiChk = addRow("keyModeAiChk", "Dò bằng AI", true);
+     const akChk = addRow("keyModeAutoKeyChk", "Auto Key tạm thời", false);
+-    const rsChk = addRow("keyModeRsTuneChk", "RS Tune", false); // RSTUNE-01: thuật toán RS Key Pro (thử nghiệm)
+-    const comboChk = addRow("keyModeComboChk", "Kết hợp RS Tune + AI", false); // COMBO-01: RS Tune nhanh + AI xác nhận
++    const rsChk = addRow("keyModeRsTuneChk", "Khói Tune", false); // RSTUNE-01: thuật toán RS Key Pro (thử nghiệm)
++    const comboChk = addRow("keyModeComboChk", "Kết hợp Khói Tune + AI", false); // COMBO-01: RS Tune nhanh + AI xác nhận
+     // KEY-SEND-OFF-01: ô tích ĐỘC LẬP với 2 ô trên (không thuộc nhóm chọn-một). TÍCH = Menu chỉ dò, KHÔNG gửi Key sang Auto Tune; BỎ TÍCH = Menu hoạt động bình thường.
+     const sendOffChk = addRow("keySendOffChk", "Tắt gửi sang Auto Tune", false);
+     sendOffChk.checked = typeof __keySendOff === "function" && __keySendOff();
+@@ -4774,7 +4774,7 @@ function initAutoKeyTempCard() {
+     const hide = () => { card.style.display = "none"; auto.disarm(); };
+     const show = (mode) => { // mode: "ai" | "autokey-temp" | "rs-tune" (chọn đúng 1)
+         akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; comboChk.checked = mode === "combo"; aiChk.checked = mode === "ai";
+-        btn.title = mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "RS Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp RS Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
++        btn.title = mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "Khói Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp Khói Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
+     };
+     const choose = (mode) => {
+         const was = __akMode();
+-- 
+2.43.0
+

@@ -71,11 +71,11 @@ function build(startMode, extra) {
 {
     const sb = build('ai'); const card = sb.document.body.children[0], btn = sb.__els.btn;
     const [aiC, akC, rsC] = [0, 1, 2].map((i) => card.children[i].children[0]);
-    ok(card.children[2].children[1].textContent === 'RS Tune', 'menu có mục "RS Tune" (giữa "Auto Key tạm thời" và "Tắt gửi sang Auto Tune")');
+    ok(card.children[2].children[1].textContent === 'Khói Tune', 'menu có mục "RS Tune" (giữa "Auto Key tạm thời" và "Tắt gửi sang Auto Tune")');
     ok(aiC.checked && !akC.checked && !rsC.checked && sb.__mode() === 'ai', 'mặc định vẫn "Dò bằng AI"');
     rsC.listeners.change[0]();
     ok(sb.saved.some((x) => x[0] === 'keyDetectMode' && x[1] === 'rs-tune') && rsC.checked && !akC.checked && !aiC.checked, 'tích "RS Tune" -> lưu keyDetectMode="rs-tune", 2 ô kia tự bỏ');
-    ok(btn.clicks === 1 && /RS Tune đang BẬT/.test(btn.title), 'chạy lại chu trình dò, chú thích nút báo "RS Tune đang BẬT"');
+    ok(btn.clicks === 1 && /Khói Tune đang BẬT/.test(btn.title), 'chạy lại chu trình dò, chú thích nút báo "RS Tune đang BẬT"');
     ok(sb.calls.indexOf('AutoKeyLive.setEnabled(false)') >= 0 && sb.calls.indexOf('RsTune.setEnabled(false)') < 0, 'vào RS Tune: engine Auto Key tạm bị tắt, RsTune không bị tắt');
     ok(vm.runInContext('__akDetectOnce(function(){})', sb) === 'RsTune', 'chu trình dò dùng RsTune.detectOnce (không phải AutoKeyLive/KeyEngine)');
     akC.listeners.change[0]();
@@ -89,8 +89,8 @@ function build(startMode, extra) {
 {
     const sb = build('rs-tune'); sb.keyInfoEl = { textContent: 'GIỮ' }; sb.getActiveSourceName = () => 'ai'; sb.__autoKeyRun = { busy: false };
     vm.runInContext('__akShowStatus({ key: "C Major", text: "ĐÃ CHỐT (91%)" })', sb);
-    ok(sb.keyInfoEl.textContent === 'RS Tune: ĐÃ CHỐT (91%)', 'dòng KEY: "' + sb.keyInfoEl.textContent + '"');
-    vm.runInContext('__akShowStatus({ key: null, text: "ĐANG NGHE (10%)" })', sb); ok(sb.keyInfoEl.textContent === 'RS Tune: ĐÃ CHỐT (91%)', 'chưa chốt (key=null) -> không đè dòng KEY');
+    ok(sb.keyInfoEl.textContent === 'Khói Tune: ĐÃ CHỐT (91%)', 'dòng KEY: "' + sb.keyInfoEl.textContent + '"');
+    vm.runInContext('__akShowStatus({ key: null, text: "ĐANG NGHE (10%)" })', sb); ok(sb.keyInfoEl.textContent === 'Khói Tune: ĐÃ CHỐT (91%)', 'chưa chốt (key=null) -> không đè dòng KEY');
     const sb2 = build('rs-tune', { noEngines: true }); ok(vm.runInContext('__akDetectOnce(function(){})', sb2) === 'ai', 'RsTune chưa nạp -> tự lùi về AI (an toàn)');
     const sb3 = build('autokey-temp'); sb3.keyInfoEl = { textContent: 'GIỮ' }; sb3.getActiveSourceName = () => 'ai'; sb3.__autoKeyRun = { busy: false };
     vm.runInContext('__akShowStatus({ key: "C Major", text: "DÒ XONG (99%)" })', sb3); ok(sb3.keyInfoEl.textContent === 'Auto Key tạm: DÒ XONG (99%)', 'Auto Key tạm vẫn giữ nhãn cũ');
