@@ -4263,6 +4263,7 @@ document.addEventListener("DOMContentLoaded", () => {
     checkAllSystems();
     applyAudioOutputSetting(); // TASK B72 — áp dụng thiết bị đầu ra đã lưu (nếu có) lúc khởi động
     setSetting("fxAutoEnabled", true); // POPUP-RESET-01: ô tích "Auto bật FX khi có nhạc" (popup chuột phải FX) luôn về mặc định BẬT mỗi lần mở app
+    setSetting("insertsAutoEnabled", true); // POPUP-RESET-01: ô tích "Auto Inserts theo nhạc" (popup chuột phải FX) luôn về mặc định BẬT mỗi lần mở app (như Auto bật FX)
     setSetting("tuneBypassLock", false); // TUNE-BYPASS-LOCK-01: ô "TUNE OFF (bypass hoàn toàn)" luôn về BỎ TÍCH khi mở app (nút TUNE mở app là TUNE ON, không gửi gì)
     setSetting("keySendToTuneOff", false); // KEY-SEND-OFF-01: ô "Tắt gửi sang Auto Tune" luôn về BỎ TÍCH khi mở app (Menu gửi Key bình thường)
     loadData();
