@@ -2518,7 +2518,7 @@ async function runAutoKeyDetect(reason, opts) {
         const improved = !never && win.key === lastKey && win.conf >= lastConf + MIN_CONF_GAIN;
         if (!never && !changed && !improved) return;
         done = true;
-        try { window.electronAPI?.submitDetectedKey?.({ key: win.key, confidence: win.conf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
+        try { window.electronAPI?.submitDetectedKey?.({ key: win.key, confidence: win.conf, song: lastNowPlayingKey })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
         if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: win.key, confidence: win.conf, prevKey: lastKey, prevConf: lastConf, firstSend: never }); } catch (e) {} }
     }
     window.__keyServerFinal = {
@@ -2672,7 +2672,7 @@ function startAiRealtimeLoop() {
             if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
                 window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01 / AI-SERVER-A: ghi nhận MỌI Key để cuối bài chốt Key đứng lâu nhất
                 if (result.confidence >= 0.75) { // AI-SERVER-A: lúc đang hát CHỈ gửi khi RẤT chắc (>=75%); chưa đủ chắc -> chờ chốt cuối bài
-                    window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
+                    window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence, song: lastNowPlayingKey })?.catch?.(() => {});
                     window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
                 }
                 if (typeof __comboAgreeCheck === "function") __comboAgreeCheck(); // COMBO-01: AI chưa đủ 75% nhưng RS Tune cùng Key -> gửi
@@ -4717,7 +4717,7 @@ function __comboAgreeCheck() {
         if (!st.aiKey || st.rsKey !== st.aiKey || st.aiConf < 0.55) return;
         if (window.__keyServerFinal?.hasSubmitted?.()) return;
         if (!(keySource.songDb && !keySource.songDb.active)) return;
-        window.electronAPI?.submitDetectedKey?.({ key: st.aiKey, confidence: st.aiConf })?.catch?.(() => {});
+        window.electronAPI?.submitDetectedKey?.({ key: st.aiKey, confidence: st.aiConf, song: lastNowPlayingKey })?.catch?.(() => {});
         window.__keyServerFinal?.noteSubmitted?.(st.aiKey, st.aiConf);
         if (typeof aiDiag === "function") aiDiag("COMBO_AGREE_SUBMIT", { key: st.aiKey, ai: st.aiConf, rs: st.rsConf });
     } catch (e) { /* không ảnh hưởng luồng AI */ }
@@ -4866,3 +4866,4 @@ try { if (__akTempOn() || __comboOn()) __akLoadEngine(); } catch (e) { /* bỏ q
     } catch (e) { /* thông báo chỉ để hiển thị: lỗi không ảnh hưởng app */ }
 })();
 // KEY-SERVER-SENT-NOTE-01 end
+

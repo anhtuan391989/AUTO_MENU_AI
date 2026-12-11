@@ -1,0 +1,56 @@
+--- a/app/main.js
++++ b/app/main.js
+@@ -1269,8 +1269,14 @@
+ });
+ ipcMain.handle("server-submit-key", async (event, data) => {
+     try {
++        // KEY-SERVER-HARDEN-01 (lỗi 4): chỉ cửa sổ Menu chính được gửi Key (giống server-correct-key / key-analyze-*).
++        if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return { ok: false, reason: "not-allowed" };
+         const cur = currentNowPlayingForSync;
+         const d = data && typeof data === "object" ? data : {};
++        // KEY-SERVER-HARDEN-01 (lỗi 5): Key phải là chuỗi ngắn, confidence phải là SỐ HỮU HẠN trong [0,1].
++        if (typeof d.key !== "string" || !d.key || d.key.length > 32 || typeof d.confidence !== "number" || !Number.isFinite(d.confidence) || d.confidence < 0 || d.confidence > 1) {
++            return { ok: false, reason: "bad-payload" };
++        }
+         const nowMs = Date.now();
+         if (nowMs - lastServerSubmitLogAt > 60000) {
+             lastServerSubmitLogAt = nowMs;
+@@ -1278,6 +1284,9 @@
+             console.log(`[KeyServer] AI đã khóa Key ${d.key} (${pct}) — bài: ${cur ? `"${cur.title}"` : "CHƯA BIẾT TÊN BÀI"}`);
+         }
+         if (!cur) return { ok: false, reason: "no-song" };
++        // KEY-SERVER-HARDEN-01 (lỗi 3): renderer báo kèm "<title>|<artist>" của bài mà Key này được dò cho.
++        // Nếu main đã sang bài khác (renderer chưa kịp nhận) thì BỎ, không ghi Key bài cũ cho bài mới. Không có field song (bản cũ) -> giữ hành vi cũ.
++        if (typeof d.song === "string" && d.song && !d.song.startsWith(String(cur.title) + "|")) return { ok: false, reason: "song-mismatch" };
+         // LIVE-SUBMIT-GATE-01 (live:true, nằm trong LiveSubmitRetry.js) + LIVE-SUBMIT-RETRY-01: Key AI nghe trực tiếp phải nghe đủ lâu + giữ Key ổn định mới được gửi lên Server;
+         // bộ dò chỉ báo 1 lần/Key nên main tự hỏi lại cổng mỗi 10 giây (với Key mới nhất, dừng khi đổi bài) — nếu không cổng không bao giờ đủ 90 giây.
+         return await liveKeySubmitter.report(d);
+--- a/ui/js/renderer.js
++++ b/ui/js/renderer.js
+@@ -2518,7 +2518,7 @@
+         const improved = !never && win.key === lastKey && win.conf >= lastConf + MIN_CONF_GAIN;
+         if (!never && !changed && !improved) return;
+         done = true;
+-        try { window.electronAPI?.submitDetectedKey?.({ key: win.key, confidence: win.conf })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
++        try { window.electronAPI?.submitDetectedKey?.({ key: win.key, confidence: win.conf, song: lastNowPlayingKey })?.catch?.(() => {}); } catch (e) { /* bỏ qua */ }
+         if (typeof aiDiag === "function") { try { aiDiag("KEY_SERVER_FINAL_SUBMIT", { reason, key: win.key, confidence: win.conf, prevKey: lastKey, prevConf: lastConf, firstSend: never }); } catch (e) {} }
+     }
+     window.__keyServerFinal = {
+@@ -2672,7 +2672,7 @@
+             if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
+                 window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01 / AI-SERVER-A: ghi nhận MỌI Key để cuối bài chốt Key đứng lâu nhất
+                 if (result.confidence >= 0.75) { // AI-SERVER-A: lúc đang hát CHỈ gửi khi RẤT chắc (>=75%); chưa đủ chắc -> chờ chốt cuối bài
+-                    window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence })?.catch?.(() => {});
++                    window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence, song: lastNowPlayingKey })?.catch?.(() => {});
+                     window.__keyServerFinal?.noteSubmitted?.(result.key, result.confidence); // KEY-SERVER-FINAL-01
+                 }
+                 if (typeof __comboAgreeCheck === "function") __comboAgreeCheck(); // COMBO-01: AI chưa đủ 75% nhưng RS Tune cùng Key -> gửi
+@@ -4717,7 +4717,7 @@
+         if (!st.aiKey || st.rsKey !== st.aiKey || st.aiConf < 0.55) return;
+         if (window.__keyServerFinal?.hasSubmitted?.()) return;
+         if (!(keySource.songDb && !keySource.songDb.active)) return;
+-        window.electronAPI?.submitDetectedKey?.({ key: st.aiKey, confidence: st.aiConf })?.catch?.(() => {});
++        window.electronAPI?.submitDetectedKey?.({ key: st.aiKey, confidence: st.aiConf, song: lastNowPlayingKey })?.catch?.(() => {});
+         window.__keyServerFinal?.noteSubmitted?.(st.aiKey, st.aiConf);
+         if (typeof aiDiag === "function") aiDiag("COMBO_AGREE_SUBMIT", { key: st.aiKey, ai: st.aiConf, rs: st.rsConf });
+     } catch (e) { /* không ảnh hưởng luồng AI */ }

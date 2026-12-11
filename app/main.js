@@ -1269,8 +1269,14 @@ const liveKeySubmitter = createLiveSubmitRetrier({
 });
 ipcMain.handle("server-submit-key", async (event, data) => {
     try {
+        // KEY-SERVER-HARDEN-01 (lỗi 4): chỉ cửa sổ Menu chính được gửi Key (giống server-correct-key / key-analyze-*).
+        if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return { ok: false, reason: "not-allowed" };
         const cur = currentNowPlayingForSync;
         const d = data && typeof data === "object" ? data : {};
+        // KEY-SERVER-HARDEN-01 (lỗi 5): Key phải là chuỗi ngắn, confidence phải là SỐ HỮU HẠN trong [0,1].
+        if (typeof d.key !== "string" || !d.key || d.key.length > 32 || typeof d.confidence !== "number" || !Number.isFinite(d.confidence) || d.confidence < 0 || d.confidence > 1) {
+            return { ok: false, reason: "bad-payload" };
+        }
         const nowMs = Date.now();
         if (nowMs - lastServerSubmitLogAt > 60000) {
             lastServerSubmitLogAt = nowMs;
@@ -1278,6 +1284,9 @@ ipcMain.handle("server-submit-key", async (event, data) => {
             console.log(`[KeyServer] AI đã khóa Key ${d.key} (${pct}) — bài: ${cur ? `"${cur.title}"` : "CHƯA BIẾT TÊN BÀI"}`);
         }
         if (!cur) return { ok: false, reason: "no-song" };
+        // KEY-SERVER-HARDEN-01 (lỗi 3): renderer báo kèm "<title>|<artist>" của bài mà Key này được dò cho.
+        // Nếu main đã sang bài khác (renderer chưa kịp nhận) thì BỎ, không ghi Key bài cũ cho bài mới. Không có field song (bản cũ) -> giữ hành vi cũ.
+        if (typeof d.song === "string" && d.song && !d.song.startsWith(String(cur.title) + "|")) return { ok: false, reason: "song-mismatch" };
         // LIVE-SUBMIT-GATE-01 (live:true, nằm trong LiveSubmitRetry.js) + LIVE-SUBMIT-RETRY-01: Key AI nghe trực tiếp phải nghe đủ lâu + giữ Key ổn định mới được gửi lên Server;
         // bộ dò chỉ báo 1 lần/Key nên main tự hỏi lại cổng mỗi 10 giây (với Key mới nhất, dừng khi đổi bài) — nếu không cổng không bao giờ đủ 90 giây.
         return await liveKeySubmitter.report(d);
@@ -2609,3 +2618,4 @@ app.on("activate", () => {
     }
 
 });
+
