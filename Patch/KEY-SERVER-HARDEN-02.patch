@@ -1,0 +1,120 @@
+--- a/server/worker.js
++++ b/server/worker.js
+@@ -109,10 +109,14 @@
+     // ========== [3] LƯU / CẬP NHẬT THÔNG TIN BÀI HÁT ==========
+     if (url.pathname === "/set-song-info" && request.method === "POST") {
+       try {
++        const gioiHan = kiemTraGioiHanGhi(request, env, corsHeaders); // KEY-SERVER-HARDEN-02
++        if (gioiHan) return gioiHan;
+         const { songId, title, totalDurationSec, note } = await request.json();
+         if (!songId) {
+           return Response.json({ error: "thieu songId" }, { status: 400, headers: corsHeaders });
+         }
++        const loiDuLieu = kiemTraDuLieuGhi({ songId, title, totalDurationSec, note }); // KEY-SERVER-HARDEN-02
++        if (loiDuLieu) return Response.json({ error: "du_lieu_khong_hop_le", message: loiDuLieu }, { status: 400, headers: corsHeaders });
+ 
+         // [A83] Bài ĐÃ BIẾT (đã có đoạn Key từ trước) -> sửa thông tin bài bằng tay cần mật khẩu quản trị.
+         const trangThai = await trangThaiBai(env, songId);
+@@ -161,6 +165,8 @@
+     //  - Cùng songId + cùng startSec: thay đoạn cũ (không nhân đôi khi bấm lưu lại).
+     if (url.pathname === "/add-segment" && request.method === "POST") {
+       try {
++        const gioiHan = kiemTraGioiHanGhi(request, env, corsHeaders); // KEY-SERVER-HARDEN-02
++        if (gioiHan) return gioiHan;
+         const body = await request.json();
+         const songId = String((body && body.songId) || "").trim();
+         const startSec = body ? body.startSec : undefined;
+@@ -172,6 +178,8 @@
+         if (startSec >= endSec) {
+           return Response.json({ error: "startSec phai nho hon endSec" }, { status: 400, headers: corsHeaders });
+         }
++        const loiDuLieu = kiemTraDuLieuGhi({ songId, title: body.title, totalDurationSec: body.totalDurationSec, startSec, endSec, weight: body.weight }); // KEY-SERVER-HARDEN-02
++        if (loiDuLieu) return Response.json({ error: "du_lieu_khong_hop_le", message: loiDuLieu }, { status: 400, headers: corsHeaders });
+         const kq = phanTichKeyNhap(body.key, body.mode);
+         if (!kq) {
+           return Response.json({ error: "key_khong_hop_le", message: "Khong hieu Key \"" + body.key + "\". Dung C, C#, D, Eb, F#, Am, Bb minor... (hoac chon Truong/Phu)" }, { status: 400, headers: corsHeaders });
+@@ -769,6 +777,84 @@
+   return null;
+ }
+ 
++// ========== KEY-SERVER-HARDEN-02 (11/12/2026) — chống spam ghi + kiểm dữ liệu gửi lên ==========
++// 1) Giới hạn tần suất GHI (POST /set-song-info, /add-segment) theo địa chỉ IP: tối đa GIOI_HAN_GHI.toiDa lần / GIOI_HAN_GHI.cuaSoMs.
++//    Người có mật khẩu quản trị (ADMIN_TOKEN) KHÔNG bị giới hạn. Đếm trong bộ nhớ của Worker (không đụng D1, không tốn dòng đọc/ghi);
++//    Worker có thể chạy nhiều bản song song nên đây là lớp chặn "tốt nhất có thể", đủ cản spam hàng loạt. Quá mức -> HTTP 429.
++//    Muốn đổi mức: đặt biến môi trường RATE_LIMIT_MAX (số lần / 10 phút) trên Cloudflare, không cần sửa code.
++// 2) Kiểm dữ liệu: songId/title/note/thời lượng/đoạn phải hợp lệ và có giới hạn độ dài — sai thì HTTP 400, không ghi gì vào D1.
++const GIOI_HAN_GHI = { cuaSoMs: 10 * 60 * 1000, toiDa: 60, toiDaSoIp: 5000 };
++const NHAT_KY_GHI = new Map(); // ip -> [thời điểm các lần ghi gần đây]
++
++function laQuanTriHopLe(request, env) {
++  if (!env || !env.ADMIN_TOKEN) return false;
++  const auth = request.headers.get("Authorization") || "";
++  const token = auth.startsWith("Bearer ") ? auth.slice(7) : (request.headers.get("X-Admin-Token") || "");
++  return !!token && soSanhAnToan(token, env.ADMIN_TOKEN);
++}
++
++// Trả null nếu còn trong mức cho phép; ngược lại trả sẵn Response 429.
++function kiemTraGioiHanGhi(request, env, corsHeaders, bayGio) {
++  try {
++    if (laQuanTriHopLe(request, env)) return null;
++    const now = typeof bayGio === "number" ? bayGio : Date.now();
++    const envMax = parseInt(env && env.RATE_LIMIT_MAX, 10);
++    const toiDa = Number.isFinite(envMax) && envMax > 0 ? envMax : GIOI_HAN_GHI.toiDa;
++    const ip = request.headers.get("CF-Connecting-IP") || "khong-ro-ip";
++    const moc = now - GIOI_HAN_GHI.cuaSoMs;
++    const ds = (NHAT_KY_GHI.get(ip) || []).filter((t) => t > moc);
++    if (ds.length >= toiDa) {
++      NHAT_KY_GHI.set(ip, ds);
++      const doiGiay = Math.max(1, Math.ceil((ds[0] + GIOI_HAN_GHI.cuaSoMs - now) / 1000));
++      return Response.json(
++        { error: "gui_qua_nhieu", message: "Gui qua nhieu lan trong thoi gian ngan. Thu lai sau " + doiGiay + " giay." },
++        { status: 429, headers: Object.assign({}, corsHeaders, { "Retry-After": String(doiGiay) }) }
++      );
++    }
++    ds.push(now);
++    NHAT_KY_GHI.set(ip, ds);
++    if (NHAT_KY_GHI.size > GIOI_HAN_GHI.toiDaSoIp) { // giữ bộ nhớ gọn: bỏ IP cũ nhất
++      for (const k of NHAT_KY_GHI.keys()) { NHAT_KY_GHI.delete(k); if (NHAT_KY_GHI.size <= GIOI_HAN_GHI.toiDaSoIp * 0.8) break; }
++    }
++    return null;
++  } catch (e) {
++    return null; // lỗi ở lớp chống spam KHÔNG được làm hỏng việc ghi hợp lệ
++  }
++}
++
++// Trả null nếu hợp lệ; ngược lại trả chuỗi mô tả lỗi. Chỉ kiểm trường nào CÓ gửi; trường thiếu để các kiểm tra cũ lo.
++function kiemTraDuLieuGhi(d) {
++  d = d || {};
++  if (d.songId !== undefined) {
++    const id = String(d.songId);
++    if (id.length < 1 || id.length > 128 || /[\s\u0000-\u001f]/.test(id)) return "songId khong hop le (1-128 ky tu, khong khoang trang)";
++  }
++  if (d.title !== undefined && d.title !== null) {
++    if (typeof d.title !== "string") return "title phai la chuoi";
++    if (d.title.length > 200) return "title qua dai (toi da 200 ky tu)";
++  }
++  if (d.note !== undefined && d.note !== null) {
++    if (typeof d.note !== "string") return "note phai la chuoi";
++    if (d.note.length > 300) return "note qua dai (toi da 300 ky tu)";
++  }
++  if (d.totalDurationSec !== undefined && d.totalDurationSec !== null && d.totalDurationSec !== "") {
++    const n = Number(d.totalDurationSec);
++    if (!Number.isFinite(n) || n < 0 || n > 86400) return "totalDurationSec phai la so tu 0 den 86400";
++  }
++  for (const ten of ["startSec", "endSec"]) {
++    if (d[ten] !== undefined) {
++      const n = Number(d[ten]);
++      if (!Number.isFinite(n) || n < 0 || n > 86400) return ten + " phai la so tu 0 den 86400";
++    }
++  }
++  if (d.weight !== undefined && d.weight !== null) {
++    const n = Number(d.weight);
++    if (!Number.isFinite(n) || n < 0 || n > 100) return "weight phai la so tu 0 den 100";
++  }
++  return null;
++}
++// ===== KEY-SERVER-HARDEN-02 END =====
++
+ // So sánh chuỗi không lộ độ dài khớp (chống dò mật khẩu theo thời gian phản hồi).
+ function soSanhAnToan(a, b) {
+   a = String(a); b = String(b);
