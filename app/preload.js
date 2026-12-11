@@ -72,6 +72,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // ---- Control Source: LEGACY_CONTROL hay AI_CONTROL (xem core/shared/ControlSource.js) ----
     getControlSource: () => ipcRenderer.invoke("get-control-source"),
 
+    // DAW-FEEDBACK-01 — DAW báo trạng thái ngược về Menu: msg = { type:"cc"|"note", channel(1-16), number, value }
+    onDawFeedback: (callback) => ipcRenderer.on("daw-feedback", (event, msg) => callback(msg)),
+
     // ---- Now Playing (WindowsMediaSession -> Renderer, chỉ đẩy khi có event thật) ----
     // snapshot: { application, title, artist, album, thumbnail, timestamp } | null
     onNowPlayingChange: (callback) => ipcRenderer.on("now-playing-change", (event, snapshot) => callback(snapshot)),

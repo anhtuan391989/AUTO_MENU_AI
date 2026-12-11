@@ -749,6 +749,43 @@ document.getElementById("musicBtn")?.addEventListener("click", (e) => {
 
 const MONITOR_BTN_TO_ACTION = { mic1Btn: "MONITOR_MIC1", mic2Btn: "MONITOR_MIC2", fxBtn: "MONITOR_FX" };
 const MONITOR_BTN_TO_CONTROL = { mic1Btn: "MIC1", mic2Btn: "MIC2", fxBtn: "FX" }; // MIDI-DAW-CONTROL-01
+
+// ==========================================================
+// DAW-FEEDBACK-01 — DAW báo trạng thái ngược về Menu (Studio One -> cổng "AUTO MENU AI FEEDBACK" -> main -> đây).
+// HỢP ĐỒNG: DAW gửi CC cùng KÊNH + cùng SỐ CC với lệnh "BẬT" của nút (đúng mapping đang lưu trong Setup: MUSIC_ON / MIC1_ON / MIC2_ON / FX_ON),
+// giá trị >= 64 = nút đang BẬT, < 64 = nút đang TẮT. Menu chỉ ĐỔI HIỂN THỊ nút cho khớp DAW — KHÔNG gửi lệnh ngược lại DAW
+// (không gọi setDawControlState/executeAction) nên không có vòng lặp. Không có thay đổi giao diện/HTML: dùng đúng class sẵn có
+// (MUSIC: không "disabled" = BẬT; MIC 1 / MIC 2 / FX: "active" = BẬT — xem style.css). Chưa chạy thật với Studio One = UNVERIFIED.
+// ==========================================================
+const DAW_FEEDBACK_BTN = { MUSIC: "musicBtn", MIC1: "mic1Btn", MIC2: "mic2Btn", FX: "fxBtn" };
+function applyDawFeedback(msg) {
+    try {
+        if (!msg || msg.type !== "cc") return [];
+        const AR = window.ActionRegistry;
+        if (!AR || !AR.DAW_STATE_CONTROLS || typeof AR.getMidiOutMapping !== "function") return [];
+        const changed = [];
+        Object.keys(DAW_FEEDBACK_BTN).forEach((control) => {
+            const def = AR.DAW_STATE_CONTROLS[control];
+            const m = def ? AR.getMidiOutMapping(def.on) : null;
+            if (!m || m.kind !== "cc" || Number(m.number) !== Number(msg.number) || Number(m.channel) !== Number(msg.channel)) return;
+            const btn = document.getElementById(DAW_FEEDBACK_BTN[control]);
+            if (!btn) return;
+            const on = Number(msg.value) >= 64;
+            const before = control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active");
+            window.__dawFeedbackLast = window.__dawFeedbackLast || {};
+            window.__dawFeedbackLast[control] = { on, at: Date.now() };
+            if (before === on) return; // đã khớp DAW — không đổi gì
+            if (control === "MUSIC") btn.classList.toggle("disabled", !on); else btn.classList.toggle("active", on);
+            changed.push(control);
+        });
+        return changed;
+    } catch (err) {
+        console.warn("[DawFeedback] lỗi (bỏ qua):", err);
+        return [];
+    }
+}
+window.__applyDawFeedback = applyDawFeedback;
+if (window.electronAPI && typeof window.electronAPI.onDawFeedback === "function") window.electronAPI.onDawFeedback(applyDawFeedback);
 // ==========================================================
 // MIC-VOLUME-KNOB-01 — Bấm CHUỘT PHẢI vào MIC 1 / MIC 2 -> hiện núm âm lượng của đúng mic đó (thẻ nổi tạo bằng JS, KHÔNG sửa HTML).
 // Núm dùng lại NGUYÊN cơ chế Knob có sẵn (cuộn chuột / kéo lên-xuống / nhấp đúp = về mặc định -> dispatchKnobVolume -> ActionRegistry

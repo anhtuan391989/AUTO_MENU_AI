@@ -451,6 +451,15 @@ app.whenReady().then(async () => {
     } catch (err) {
         console.error("CommandRuntime.start() lỗi (không ảnh hưởng phần còn lại của app):", err);
     }
+    // DAW-FEEDBACK-01 — DAW báo trạng thái nút ngược về Menu (cổng riêng, chỉ đọc). Main chỉ chuyển tiếp nguyên văn sang giao diện,
+    // không diễn giải. Lỗi ở đây không ảnh hưởng phần còn lại của app.
+    try {
+        CommandRuntime.onDawFeedback((msg) => {
+            if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("daw-feedback", msg);
+        });
+    } catch (err) {
+        console.error("onDawFeedback lỗi (bỏ qua):", err);
+    }
 
     // ================================
     // Now Playing — Data Acquisition Layer (Task C).

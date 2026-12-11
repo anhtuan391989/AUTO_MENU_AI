@@ -421,6 +421,88 @@ function closeMidiInput() {
     openInputPortName = null;
 }
 
+// ==========================================================
+// DAW-FEEDBACK-01 — cổng NHẬN PHẢN HỒI từ DAW (Studio One báo trạng thái nút về Menu).
+// - Cổng RIÊNG (mặc định "AUTO MENU AI FEEDBACK"), CHỈ ĐỌC. Không bao giờ dùng chung cổng "AUTO MENU AI" (cổng gửi lệnh):
+//   loopMIDI là vòng lặp nên dùng chung sẽ nghe lại chính lệnh Menu vừa gửi.
+// - Không đụng đường Input cũ (midiInput / dispatchFromMidi / mapping D1). Cổng chưa có (loopMIDI chưa tạo) => bỏ qua IM LẶNG,
+//   không báo lỗi, không ảnh hưởng gì (Menu chạy như cũ). Tắt hẳn bằng setting midiFeedbackEnabled=false.
+// - Chỉ chuyển tin CC/Note nhận được cho listener đã đăng ký (main.js -> renderer). Không gửi gì ngược lại DAW.
+// ==========================================================
+const DAW_FEEDBACK_PORT_NAME = "AUTO MENU AI FEEDBACK";
+let feedbackInput = null;
+let feedbackOpenName = null;
+let feedbackListener = null;
+let feedbackStatus = { open: false, portName: null, reason: "NOT_STARTED", lastMessageAt: null };
+
+function resolveFeedbackPortName(settings) {
+    return (settings && typeof settings.midiFeedbackPort === "string" && settings.midiFeedbackPort.trim()) || DAW_FEEDBACK_PORT_NAME;
+}
+
+function closeFeedbackInput() {
+    try { feedbackInput?.close(); } catch { /* bỏ qua */ }
+    feedbackInput = null;
+    feedbackOpenName = null;
+}
+
+function emitFeedback(msg) {
+    feedbackStatus.lastMessageAt = Date.now();
+    if (typeof feedbackListener !== "function") return;
+    try { feedbackListener(msg); } catch (err) { log("Listener phản hồi DAW lỗi (bỏ qua):", err.message); }
+}
+
+/** Đăng ký 1 listener duy nhất nhận {type:"cc"|"note", channel(1-16), number, value}. Gọi lại = thay listener. */
+function onDawFeedback(cb) { feedbackListener = typeof cb === "function" ? cb : null; }
+
+function getFeedbackStatus() { return { ...feedbackStatus }; }
+
+function openFeedbackInput(settings, mainInputName) {
+    const portName = resolveFeedbackPortName(settings);
+    if (settings && settings.midiFeedbackEnabled === false) {
+        closeFeedbackInput();
+        feedbackStatus = { open: false, portName, reason: "DISABLED", lastMessageAt: null };
+        return feedbackStatus;
+    }
+    // Chống vòng lặp: không bao giờ mở chính cổng đang dùng để GỬI lệnh hay cổng Input điều khiển.
+    if (portName === settings?.midiOutputPort || portName === mainInputName) {
+        closeFeedbackInput();
+        feedbackStatus = { open: false, portName, reason: "SAME_AS_COMMAND_PORT", lastMessageAt: null };
+        return feedbackStatus;
+    }
+    if (feedbackInput && feedbackOpenName === portName) return feedbackStatus; // đã mở đúng cổng — giữ nguyên
+    let easymidi;
+    let inputs = [];
+    try {
+        // eslint-disable-next-line global-require
+        easymidi = require("easymidi");
+        inputs = easymidi.getInputs();
+    } catch (err) {
+        closeFeedbackInput();
+        feedbackStatus = { open: false, portName, reason: "DETECT_FAILED", detail: err.message, lastMessageAt: null };
+        return feedbackStatus;
+    }
+    if (!inputs.includes(portName)) {
+        closeFeedbackInput();
+        feedbackStatus = { open: false, portName, reason: "NO_PORT", lastMessageAt: null };
+        return feedbackStatus;
+    }
+    closeFeedbackInput();
+    try {
+        const created = new easymidi.Input(portName);
+        created.on("cc", (m) => emitFeedback({ type: "cc", channel: m.channel + 1, number: m.controller, value: m.value }));
+        created.on("noteon", (m) => emitFeedback({ type: "note", channel: m.channel + 1, number: m.note, value: m.velocity }));
+        feedbackInput = created;
+        feedbackOpenName = portName;
+        feedbackStatus = { open: true, portName, reason: "OPEN", lastMessageAt: null };
+        log(`Đã mở cổng nhận phản hồi DAW: "${portName}".`);
+    } catch (err) {
+        closeFeedbackInput();
+        feedbackStatus = { open: false, portName, reason: "OPEN_FAILED", detail: err.message, lastMessageAt: null };
+        log("Không mở được cổng nhận phản hồi DAW (bỏ qua, Menu chạy như cũ):", err.message);
+    }
+    return feedbackStatus;
+}
+
 /**
  * MIDI-RECOVERY-01 — mở MidiDriver OUTPUT (dùng chung cho start()/reopenOutputDriver()/sendMidi()).
  * Giữ NGUYÊN message lỗi gốc; ghi bước lỗi vào lastOutputErrorDetail. Không đổi cách đăng ký driver/alias 'mcu'.
@@ -500,6 +582,7 @@ function start({ readSettingsFile }) {
         const inputPortName = resolveInputPortName(settings); // TASK B2 Mục 4 — migration fallback
         configuredInputPortName = inputPortName;
         openMidiInput(inputPortName);
+        try { openFeedbackInput(settings, inputPortName); } catch (err) { log("openFeedbackInput lỗi (bỏ qua):", err.message); } // DAW-FEEDBACK-01
     } catch (err) {
         log("Không khởi tạo được MidiDriver — driver 'mcu' sẽ không sẵn sàng, tự fallback 'hotkey'. Lỗi:", err.message);
         lastOutputError = err.message;
@@ -556,6 +639,7 @@ function reloadMappings() {
         const inputPortName = resolveInputPortName(settings);
         configuredInputPortName = inputPortName;
         openMidiInput(inputPortName);
+        try { openFeedbackInput(settings, inputPortName); } catch (err) { log("openFeedbackInput (reload) lỗi (bỏ qua):", err.message); } // DAW-FEEDBACK-01
         log("Đã nạp lại mapping + MIDI Input/Output theo settings mới nhất.");
     } catch (err) {
         log("reloadMappings lỗi:", err.message);
@@ -786,6 +870,7 @@ function stop() {
     // (midiDriverInstance/alias 'mcu') KHÔNG được đóng, có thể để RtMidi port treo tới khi
     // process Electron main bị kill cứng. Xác nhận bằng đọc lại code cũ (chỉ có closeMidiInput()).
     closeMidiInput();
+    closeFeedbackInput(); // DAW-FEEDBACK-01
     try { midiDriverInstance?.close(); } catch (err) { log("Đóng MidiDriver output lúc stop() lỗi (bỏ qua):", err.message); }
     midiDriverInstance = null;
     if (engine) {
@@ -801,6 +886,8 @@ module.exports = {
     // cho riêng phần policy — xem tests/unit/PortSelectionPolicy.verify.js.
     resolvePortSelection, resolveInputPortName, normalizeChannelFilter,
     AUTO_MENU_AI_PORT_NAME,
+    // DAW-FEEDBACK-01 — cổng nhận phản hồi trạng thái từ DAW (chỉ đọc, cổng riêng).
+    onDawFeedback, getFeedbackStatus, resolveFeedbackPortName, DAW_FEEDBACK_PORT_NAME,
     // TASK B20 — normalizeMidiMessage() (hàm thuần, không I/O) vẫn export để test trực tiếp
     // (tests/unit/MidiLearnDispatch.verify.js SECTION 4). buildMappingIndex()/ACTION_TO_CAPABILITY
     // đã XOÁ hoàn toàn ở TASK B38-FIX (không còn source-of-truth mapping thứ hai — xem
