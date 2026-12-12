@@ -15,6 +15,12 @@ LƯU Ý VỀ confidence:
   => Kết quả vẫn HIỂN THỊ trong Menu nhưng KHÔNG tự động lưu lên Key Server dùng chung.
   Khi có thêm dữ liệu kiểm chứng thì mới nâng trần này.
 
+KEY-VOTE-01 (bỏ phiếu theo thời lượng):
+  Ngoài kết quả chấm cả bài, bộ dò chia bài thành các đoạn ~12 giây, mỗi đoạn tự chấm 24 key và bỏ 1 phiếu (đoạn im lặng /
+  đoạn không chắc thì không bỏ phiếu); key nhiều phiếu nhất = key chiếm nhiều thời lượng nhất. Kết quả in thêm ở các trường
+  vote_key, vote_share, vote_second, vote_windows... Key chính ("key") VẪN là kết quả chấm cả bài (đã đo: bỏ phiếu không đúng hơn).
+  Cổng nâng confidence lên >= 0.55 để gửi Key Server có sẵn nhưng MẶC ĐỊNH TẮT (VOTE_UPLOAD_ENABLED) — xem ghi chú ở các hằng số.
+
 Cần: numpy, scipy, soundfile (đã có trong requirements.txt: scipy đi kèm librosa). Không bắt buộc librosa.
 Dùng:  python core/fast_key_detector.py <file> --json
 """
@@ -31,6 +37,24 @@ import scipy.signal as sg
 
 MAX_CONFIDENCE = 0.54     # xem ghi chú ở đầu file
 MIN_SECONDS = 4.0         # ngắn hơn thì không đủ dữ liệu
+
+# ---- KEY-VOTE-01: chốt Key theo "key chiếm nhiều thời lượng nhất" (bỏ phiếu theo từng đoạn ~12 giây) ----
+# Chia phần bài đã quét thành các đoạn ~VOTE_WINDOW_SEC giây, mỗi đoạn tự chấm 24 key và bỏ 1 phiếu (đoạn im lặng /
+# đoạn máy không chắc thì KHÔNG bỏ phiếu). Key nhiều phiếu nhất = key chiếm nhiều thời lượng nhất.
+# Cổng gửi Key Server (khi BẬT): kết quả bỏ phiếu ĐỒNG Ý với kết quả chấm cả bài VÀ thắng đủ rõ -> confidence >= 0.55.
+# ĐO THỰC TẾ trên 28 bài tools/keybench (14/12/2026): chấm cả bài đúng 21/28; key bỏ phiếu đúng 18..22/28 tuỳ cỡ đoạn (không hơn
+# hẳn); với các ngưỡng dưới đây cổng cho gửi 14 bài nhưng 3 bài SAI (bài 15, 20, 23 — đều lệch quãng 5/quãng 2 và bỏ phiếu cũng
+# lệch giống hệt, nên "đồng ý" không bắt được lỗi). Server là "người gửi trước thắng" nên KHÔNG đủ an toàn => MẶC ĐỊNH TẮT.
+# Khi TẮT: confidence luôn <= 0.54 (không bao giờ tự gửi Key Server) — đúng hành vi cũ; các trường vote_* vẫn được in ra để theo dõi.
+VOTE_UPLOAD_ENABLED = False
+VOTE_WINDOW_SEC = 12.0          # độ dài mỗi đoạn bỏ phiếu (giây)
+VOTE_MIN_FRAMES = 3             # đoạn có ít hơn số khung có tiếng này = coi như im lặng, không bỏ phiếu
+VOTE_MIN_WINDOW_MARGIN = 0.05   # đoạn mà key nhất và nhì cách nhau ít hơn số này = máy không chắc, không bỏ phiếu
+VOTE_MIN_WINDOWS = 8            # cần ít nhất ngần này đoạn có phiếu mới tin kết quả bỏ phiếu
+VOTE_MIN_SHARE = 0.50           # key thắng phải chiếm >= ngần này tỉ lệ số phiếu
+VOTE_MIN_GAP = 0.20             # và hơn key nhì >= ngần này tỉ lệ phiếu
+VOTE_UPLOAD_CONFIDENCE = 0.55   # confidence tối thiểu khi vote_ok (= ngưỡng MIN_SUBMIT_CONFIDENCE của KeyServerSync)
+VOTE_MAX_CONFIDENCE = 0.70      # trần confidence khi vote_ok
 CONFIDENT_MARGIN = 0.10   # chỉ để báo thêm trong JSON (margin_ok), KHÔNG dùng để loại kết quả
 USE_BASS_PROFILE = False  # thử nghiệm A: không có lợi trên bộ kiểm tra, mặc định tắt
 USE_TUNING = True         # bù độ lệch tuning của từng bài
@@ -92,6 +116,82 @@ def _estimate_tuning_cents(frames) -> float:
     return float((edges[k] + edges[k + 1]) / 2.0)
 
 
+def _rank_keys(cn: np.ndarray, bn: np.ndarray, hn: np.ndarray, en: np.ndarray):
+    """Chấm 24 key từ phân bố 12 nốt (cn), nốt bass (bn), hợp âm (hn) và hợp âm cuối bài (en).
+    Trả về [(điểm, nốt chủ 0..11, 0=trưởng/1=thứ)] sắp xếp giảm dần. (Tách ra từ analyze_samples, công thức GIỮ NGUYÊN.)"""
+    scores = []
+    for q, prof, scale in ((0, KK_MAJ, MAJ_SCALE), (1, KK_MIN, MIN_SCALE)):
+        for k in range(12):
+            rolled = np.roll(prof, k)
+            r = _pearson(cn, rolled)
+            r_bass = _pearson(bn, rolled) if bn.sum() > 0 else 0.0     # Thay đổi A
+            inscale = sum(cn[(k + d) % 12] for d in scale)
+            tonic_chord = hn[k + 12 * q] / (hn.max() + 1e-9)
+            quals = [0, 1, 1, 0, 0, 1] if q == 0 else [1, 1, 0, 1, 1, 0]
+            chord_dia = sum(hn[(k + scale[i]) % 12 + 12 * quals[i]] for i in range(6))
+            bass_term = 0.5 * r_bass if USE_BASS_PROFILE else (0.8 * bn[k] + 0.3 * bn[(k + 7) % 12])
+            s = (0.5 * r + bass_term + 0.5 * chord_dia
+                 + 0.3 * tonic_chord + 0.5 * en[k + 12 * q] + 0.4 * inscale)
+            scores.append((float(s), k, q))
+    scores.sort(reverse=True)
+    return scores
+
+
+def _key_name(idx: int) -> str:
+    """Chỉ số 0..23 (nốt + 12 nếu thứ) -> 'C' / 'Am'."""
+    return NAMES[idx % 12] + ("m" if idx >= 12 else "")
+
+
+def _is_relative_pair(a: int, b: int) -> bool:
+    """Hai key có phải cặp trưởng/thứ song song (vd C và Am — dùng chung bảy nốt) không."""
+    (ka, qa), (kb, qb) = (a % 12, a // 12), (b % 12, b // 12)
+    if qa == qb:
+        return False
+    major_root, minor_root = (ka, kb) if qa == 0 else (kb, ka)
+    return (major_root + 9) % 12 == minor_root
+
+
+def _vote_keys(rec, covered_sec: float) -> Dict:
+    """KEY-VOTE-01 — bỏ phiếu theo thời lượng.
+    rec: [(vị trí 0..1 trong phần đã quét, 12 nốt, hợp âm tốt nhất hoặc None, nốt bass hoặc None)] của các khung có tiếng.
+    Chia thành các đoạn bằng nhau ~VOTE_WINDOW_SEC giây (mỗi đoạn = cùng một lượng thời gian), mỗi đoạn chấm riêng 24 key.
+    Đoạn thiếu tiếng hoặc máy không chắc (key nhất/nhì quá sát) -> không bỏ phiếu."""
+    n_win = max(1, int(round(covered_sec / VOTE_WINDOW_SEC)))
+    wins = [{"c": np.zeros(12), "b": np.zeros(12), "h": np.zeros(24), "n": 0} for _ in range(n_win)]
+    for pos, c12, chord, bpc in rec:
+        w = wins[min(n_win - 1, int(pos * n_win))]
+        w["c"] += c12
+        w["n"] += 1
+        if chord is not None:
+            w["h"][chord] += 1
+        if bpc is not None:
+            w["b"][bpc] += 1
+    tally = np.zeros(24)
+    valid = 0
+    zero24 = np.zeros(24)
+    for w in wins:
+        if w["n"] < VOTE_MIN_FRAMES or w["c"].sum() <= 0:
+            continue
+        cn = w["c"] / w["c"].sum()
+        bn = w["b"] / (w["b"].sum() + 1e-9)
+        hn = w["h"] / (w["h"].sum() + 1e-9)
+        ranked = _rank_keys(cn, bn, hn, zero24)
+        if ranked[0][0] - ranked[1][0] < VOTE_MIN_WINDOW_MARGIN:
+            continue
+        tally[ranked[0][1] + 12 * ranked[0][2]] += 1
+        valid += 1
+    out = {"windows_total": n_win, "windows_valid": valid, "key": None, "idx": None, "share": 0.0,
+           "second": None, "second_idx": None, "second_share": 0.0, "top3": []}
+    if valid == 0:
+        return out
+    order = np.argsort(-tally, kind="stable")
+    out["idx"], out["key"], out["share"] = int(order[0]), _key_name(int(order[0])), float(tally[order[0]] / valid)
+    out["second_idx"], out["second"] = int(order[1]), _key_name(int(order[1]))
+    out["second_share"] = float(tally[order[1]] / valid)
+    out["top3"] = [[_key_name(int(i)), round(float(tally[i] / valid), 3)] for i in order[:3] if tally[i] > 0]
+    return out
+
+
 def analyze_samples(x: np.ndarray, sr: int, nframes: int = 260, flen: int = 16384, dec: int = 4) -> Optional[Dict]:
     n = len(x)
     if n < flen * 8:
@@ -128,6 +228,7 @@ def analyze_samples(x: np.ndarray, sr: int, nframes: int = 260, flen: int = 1638
     chords = np.zeros(24)
     endchord = np.zeros(24)
     used = 0
+    rec = []   # KEY-VOTE-01: dữ liệu từng khung có tiếng để bỏ phiếu theo đoạn (không ảnh hưởng cách chấm cả bài)
     for pf_all, pm_all, pos in frames:
         m = 69 + 12 * np.log2(pf_all / ref_a4)
         ok = np.abs(m - np.round(m)) * 100 <= 36
@@ -148,10 +249,12 @@ def analyze_samples(x: np.ndarray, sr: int, nframes: int = 260, flen: int = 1638
         chroma += c12 * pw
         used += 1
 
+        bass_pc = None
         bi = [j for j in range(len(pf_a)) if 55 <= pf_a[j] <= 240 and pm_a[j] >= 0.4]
         if bi:
             j = min(bi, key=lambda t: pf_a[t])
             bass[pcs[j]] += pw
+            bass_pc = int(pcs[j])
 
         best, bs = None, 0.0
         for r in range(12):
@@ -164,6 +267,7 @@ def analyze_samples(x: np.ndarray, sr: int, nframes: int = 260, flen: int = 1638
             chords[best] += pw
             if pos >= 0.90:
                 endchord[best] += 1
+        rec.append((pos, c12, best, bass_pc))
 
     if used < 5:
         return None
@@ -173,25 +277,15 @@ def analyze_samples(x: np.ndarray, sr: int, nframes: int = 260, flen: int = 1638
     hn = chords / (chords.sum() + 1e-9)
     en = endchord / (endchord.sum() + 1e-9)
 
-    scores = []
-    for q, prof, scale in ((0, KK_MAJ, MAJ_SCALE), (1, KK_MIN, MIN_SCALE)):
-        for k in range(12):
-            rolled = np.roll(prof, k)
-            r = _pearson(cn, rolled)
-            r_bass = _pearson(bn, rolled) if bn.sum() > 0 else 0.0     # Thay đổi A
-            inscale = sum(cn[(k + d) % 12] for d in scale)
-            tonic_chord = hn[k + 12 * q] / (hn.max() + 1e-9)
-            quals = [0, 1, 1, 0, 0, 1] if q == 0 else [1, 1, 0, 1, 1, 0]
-            chord_dia = sum(hn[(k + scale[i]) % 12 + 12 * quals[i]] for i in range(6))
-            bass_term = 0.5 * r_bass if USE_BASS_PROFILE else (0.8 * bn[k] + 0.3 * bn[(k + 7) % 12])
-            s = (0.5 * r + bass_term + 0.5 * chord_dia
-                 + 0.3 * tonic_chord + 0.5 * en[k + 12 * q] + 0.4 * inscale)
-            scores.append((float(s), k, q))
-    scores.sort(reverse=True)
+    scores = _rank_keys(cn, bn, hn, en)
     s1, k1, q1 = scores[0]
     s2, k2, q2 = scores[1]
     margin = s1 - s2
+    covered_sec = 0.93 * n / float(sr)   # phần bài thật sự được quét (3%..96%)
+    vote = _vote_keys(rec, covered_sec)
     return {
+        "vote": vote,
+        "global_idx": k1 + 12 * q1,
         "key": NAMES[k1] + ("m" if q1 else ""),
         "alt": NAMES[k2] + ("m" if q2 else ""),           # Thay đổi C
         "confident": bool(margin >= CONFIDENT_MARGIN),     # Thay đổi C (ngưỡng tạm thời)
@@ -235,6 +329,22 @@ def analyze_file(path: str) -> Dict:
     minor = key.endswith("m")
     root = key[:-1] if minor else key
     margin = float(res["margin"])
+    confidence = round(min(MAX_CONFIDENCE, max(0.0, 0.20 + margin)), 2)
+
+    # ---- KEY-VOTE-01: kết quả bỏ phiếu theo thời lượng + cổng cho phép gửi Key Server ----
+    v = res["vote"]
+    agrees = v["idx"] is not None and v["idx"] == res["global_idx"]
+    rel_conflict = (v["idx"] is not None and v["second_idx"] is not None and _is_relative_pair(v["idx"], v["second_idx"])
+                    and (v["share"] - v["second_share"]) < 2 * VOTE_MIN_GAP)
+    gate_pass = bool(agrees and not rel_conflict
+                     and v["windows_valid"] >= VOTE_MIN_WINDOWS
+                     and v["share"] >= VOTE_MIN_SHARE
+                     and (v["share"] - v["second_share"]) >= VOTE_MIN_GAP)
+    vote_ok = bool(VOTE_UPLOAD_ENABLED and gate_pass)   # chỉ khi công tắc BẬT thì confidence mới được vượt trần 0.54
+    if vote_ok:
+        # từ VOTE_UPLOAD_CONFIDENCE (đủ gửi Server) tới VOTE_MAX_CONFIDENCE tuỳ vote_share (0.5 -> 1.0)
+        confidence = round(VOTE_UPLOAD_CONFIDENCE
+                           + (VOTE_MAX_CONFIDENCE - VOTE_UPLOAD_CONFIDENCE) * min(1.0, max(0.0, (v["share"] - 0.5) / 0.5)), 2)
     return {
         "file_path": path,
         "duration_sec": round(duration, 2),
@@ -243,7 +353,7 @@ def analyze_file(path: str) -> Dict:
         "key": root,
         "scale": "minor" if minor else "major",
         "key_label": "%s %s" % (root, "minor" if minor else "major"),
-        "confidence": round(min(MAX_CONFIDENCE, max(0.0, 0.20 + margin)), 2),
+        "confidence": confidence,
         "is_reliable": True,
         "margin": round(margin, 3),
         "margin_ok": bool(margin >= CONFIDENT_MARGIN),
@@ -251,6 +361,16 @@ def analyze_file(path: str) -> Dict:
         "top3": res["top3"],
         "tuning_cents": res["tuning_cents"],
         "frames_used": res["frames_used"],
+        "vote_key": v["key"],
+        "vote_share": round(v["share"], 3),
+        "vote_second": v["second"],
+        "vote_second_share": round(v["second_share"], 3),
+        "vote_windows": v["windows_valid"],
+        "vote_windows_total": v["windows_total"],
+        "vote_top3": v["top3"],
+        "vote_agrees": bool(agrees),
+        "vote_gate_pass": gate_pass,   # cổng sẽ cho qua nếu công tắc BẬT (chỉ để theo dõi)
+        "vote_ok": vote_ok,            # thật sự được nâng confidence (luôn False khi VOTE_UPLOAD_ENABLED = False)
     }
 
 
