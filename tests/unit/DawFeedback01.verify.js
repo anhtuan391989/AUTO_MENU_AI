@@ -82,24 +82,46 @@ class FakeEl {
         toggle: (c, force) => { const want = force === undefined ? !this.set.has(c) : !!force; if (want) this.set.add(c); else this.set.delete(c); return want; },
     }; }
 }
-function makeRenderer(mappings, sent) {
-    const els = { musicBtn: new FakeEl([]), mic1Btn: new FakeEl([]), mic2Btn: new FakeEl([]), fxBtn: new FakeEl([]) };
+function makeRenderer(mappings, sent, opts) {
+    opts = opts || {};
+    const mk = (cls) => new FakeEl(cls);
+    const els = { musicBtn: mk([]), mic1Btn: mk([]), mic2Btn: mk([]), fxBtn: mk([]), harmonyBtn: mk([]), audioChillBtn: mk([]) };
+    const tuneEl = mk(['active']); tuneEl.text = 'TUNE ON';
+    const lofiEl = mk([]);
     const AR = {
         DAW_STATE_CONTROLS: {
             MUSIC: { on: 'MUSIC_ON' }, MIC1: { on: 'MIC1_ON' }, MIC2: { on: 'MIC2_ON' }, FX: { on: 'FX_ON' },
+            TUNE: { on: 'TUNE_BYPASS', values: { on: 127, off: 0 } },
+            LOFI: { on: 'LOFI_STATE', values: { on: 0, off: 127 } },
+            BE: { on: 'BE_STATE', values: { on: 0, off: 127 } },
+            AUDIO_CHILL: { on: 'AUDIO_CHILL_STATE', values: { on: 0, off: 127 } },
         },
         getMidiOutMapping: (a) => mappings[a] || null,
         setDawControlState: () => { sent.push('setDawControlState'); },
         executeAction: () => { sent.push('executeAction'); },
     };
-    const sandbox = { window: { ActionRegistry: AR }, document: { getElementById: (id) => els[id] || null }, console, Number, Object, Date };
+    const store = {};
+    const marks = [];
+    const sandbox = {
+        window: { ActionRegistry: AR, __fxBusGroup: { markSent: (n, v) => marks.push([n, v]) } },
+        document: {
+            getElementById: (id) => els[id] || null,
+            querySelector: (sel) => (sel.includes('data-tune-btn') ? tuneEl : sel.includes('data-lofi-btn') ? lofiEl : null),
+        },
+        console: { log() {}, warn() {}, error() {} }, Number, Object, Date, JSON, String, Math, Array,
+        setTimeout: () => 1, clearTimeout: () => {},
+        getSetting: (k, f) => (store[k] !== undefined ? store[k] : f),
+        setSetting: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); return true; },
+        renderTuneBtn: (btn, on) => { btn.classList.toggle('active', on); btn.text = on ? 'TUNE ON' : 'TUNE OFF'; },
+    };
     vm.createContext(sandbox);
     const src = read('ui/js/renderer.js');
-    const decl = src.match(/const DAW_FEEDBACK_BTN = \{[^}]*\};/);
-    const fn = extractFn(src, 'function applyDawFeedback(msg)');
-    if (!decl || !fn) return null;
-    vm.runInContext(decl[0] + '\n' + fn + '\nthis.apply = applyDawFeedback;', sandbox);
-    return { apply: sandbox.apply, els, sandbox };
+    const a = src.indexOf('const DAW_FEEDBACK_BTN = {');
+    const b = src.indexOf('window.__applyDawFeedback = applyDawFeedback;');
+    if (a < 0 || b < 0) return null;
+    vm.runInContext(src.slice(a, b) + '\nwindow.__applyDawFeedback = applyDawFeedback;', sandbox);
+    els.tune = tuneEl; els.lofi = lofiEl;
+    return { apply: sandbox.window.__applyDawFeedback, els, sandbox, store, marks };
 }
 
 (() => {
@@ -230,6 +252,68 @@ function makeRenderer(mappings, sent) {
         }
     }
 
+    // ===================================================================== G
+    console.log('\n== G. TUNE / LOFI / BÈ / AUDIO CHILL / FX + chế độ HỌC ==');
+    {
+        const sent = [];
+        const maps = {
+            FX_ON: { kind: 'cc', channel: 16, number: 108, value: 127 },
+            TUNE_BYPASS: { kind: 'cc', channel: 15, number: 113, value: 127 },
+            LOFI_STATE: { kind: 'cc', channel: 16, number: 118, value: 127 },
+            BE_STATE: { kind: 'cc', channel: 16, number: 119, value: 127 },
+            AUDIO_CHILL_STATE: { kind: 'cc', channel: 16, number: 94, value: 127 },
+        };
+        const r = makeRenderer(maps, sent);
+        check('G: harness chạy được toàn bộ khối phản hồi', !!r);
+        if (r) {
+            r.apply({ type: 'cc', channel: 16, number: 108, value: 127 });
+            check('FX CC108 =127 -> fxBtn "active" và báo FX Auto trạng thái thật (markSent FX_BUS true)', r.els.fxBtn.set.has('active') && JSON.stringify(r.marks[0]) === '["FX_BUS",true]', r.marks);
+            r.apply({ type: 'cc', channel: 16, number: 108, value: 0 });
+            check('FX =0 -> tắt, markSent FX_BUS false', !r.els.fxBtn.set.has('active') && JSON.stringify(r.marks[1]) === '["FX_BUS",false]', r.marks);
+
+            r.apply({ type: 'cc', channel: 15, number: 113, value: 0 });
+            check('TUNE (bật=127): CC113 ch15 =0 -> TUNE OFF (mất active, chữ "TUNE OFF")', !r.els.tune.set.has('active') && r.els.tune.text === 'TUNE OFF');
+            r.apply({ type: 'cc', channel: 15, number: 113, value: 127 });
+            check('TUNE =127 -> TUNE ON (active, chữ "TUNE ON")', r.els.tune.set.has('active') && r.els.tune.text === 'TUNE ON');
+
+            r.apply({ type: 'cc', channel: 16, number: 118, value: 0 });
+            check('LOFI (bật=0): =0 -> LOFI sáng', r.els.lofi.set.has('active'));
+            r.apply({ type: 'cc', channel: 16, number: 118, value: 127 });
+            check('LOFI =127 -> LOFI tắt', !r.els.lofi.set.has('active'));
+
+            r.apply({ type: 'cc', channel: 16, number: 119, value: 0 });
+            check('BÈ (bật=0): =0 -> harmonyBtn sáng; =127 -> tắt', r.els.harmonyBtn.set.has('active') && (r.apply({ type: 'cc', channel: 16, number: 119, value: 127 }), !r.els.harmonyBtn.set.has('active')));
+
+            r.apply({ type: 'cc', channel: 16, number: 94, value: 0 });
+            check('AUDIO CHILL (bật=0): =0 -> sáng; =127 -> tắt', r.els.audioChillBtn.set.has('active') && (r.apply({ type: 'cc', channel: 16, number: 94, value: 127 }), !r.els.audioChillBtn.set.has('active')));
+            check('không gửi ngược DAW trong toàn bộ G', sent.length === 0, sent);
+
+            // ---- chế độ HỌC cho FX (Studio One dùng 1 CC khác, ví dụ Mute của 1 bus FX = CC119 kênh 16, Mute=127 nghĩa là FX TẮT)
+            const msgBad = r.sandbox.window.__dawFeedbackLearn('abc');
+            check('học: tên nút sai -> báo lỗi, không bật chế độ học', /không đúng/.test(msgBad));
+            const msgOk = r.sandbox.window.__dawFeedbackLearn('FX', 'off');
+            check('học: FX/off -> báo đang học', /Đang học nút FX/.test(msgOk));
+            r.apply({ type: 'cc', channel: 16, number: 120, value: 127 }); // tin đầu tiên (bus Mute = FX TẮT)
+            const saved = r.store.dawFeedbackLearned && r.store.dawFeedbackLearned.FX;
+            check('học: lưu {kênh 16, CC120, offValue 127} vào setting dawFeedbackLearned', saved && saved.channel === 16 && saved.number === 120 && saved.offValue === 127, saved);
+            r.apply({ type: 'cc', channel: 16, number: 120, value: 0 });
+            check('đã học: CC120 =0 (bus bỏ Mute) -> FX BẬT', r.els.fxBtn.set.has('active'));
+            r.apply({ type: 'cc', channel: 16, number: 120, value: 127 });
+            check('đã học: CC120 =127 (bus Mute) -> FX TẮT', !r.els.fxBtn.set.has('active'));
+            r.apply({ type: 'cc', channel: 16, number: 108, value: 127 });
+            check('đã học: CC108 mặc định bị bỏ qua (FX không đổi)', !r.els.fxBtn.set.has('active'));
+            const forgot = r.sandbox.window.__dawFeedbackForget('FX');
+            r.apply({ type: 'cc', channel: 16, number: 108, value: 127 });
+            check('quên: về nguồn mặc định CC108 (FX sáng lại)', /Đã xoá/.test(forgot) && r.els.fxBtn.set.has('active'));
+            // học theo trạng thái BẬT: tin nhận được lúc nút BẬT; giá trị 127 => offValue = 0
+            r.sandbox.window.__dawFeedbackLearn('LOFI', 'on');
+            r.apply({ type: 'cc', channel: 14, number: 77, value: 127 });
+            const sl = r.store.dawFeedbackLearned && r.store.dawFeedbackLearned.LOFI;
+            check('học theo trạng thái BẬT: nhận 127 => offValue = 0', sl && sl.offValue === 0 && sl.number === 77 && sl.channel === 14, sl);
+            check('sau khi học, Menu không gửi ngược DAW', sent.length === 0, sent);
+        }
+    }
+
     // ===================================================================== F
     console.log('\n== F. Nối IPC + không đổi giao diện ==');
     {
@@ -239,7 +323,8 @@ function makeRenderer(mappings, sent) {
         check('DAW-FEEDBACK-03: main.js handle "daw-feedback-status" -> CommandRuntime.getFeedbackStatus(); preload có getDawFeedbackStatus', /ipcMain\.handle\("daw-feedback-status"[\s\S]{0,200}getFeedbackStatus\(\)/.test(main) && /getDawFeedbackStatus:[^\n]*"daw-feedback-status"/.test(pre));
         check('renderer.js: đăng ký electronAPI.onDawFeedback(applyDawFeedback)', /electronAPI\.onDawFeedback\(applyDawFeedback\)/.test(rend));
         const fnSrc = extractFn(rend, 'function applyDawFeedback(msg)') || '';
-        check('applyDawFeedback không chứa lời gọi gửi (setDawControlState/executeAction/sendMidi/saveData)', !/setDawControlState|executeAction|sendMidi|saveData/.test(fnSrc));
+        const blockSrc = rend.slice(rend.indexOf('const DAW_FEEDBACK_BTN = {'), rend.indexOf('window.__applyDawFeedback = applyDawFeedback;'));
+        check('toàn bộ khối phản hồi không chứa lời gọi gửi (setDawControlState/executeAction/sendMidi/saveData)', blockSrc.length > 500 && !/setDawControlState|executeAction|sendMidi|saveData/.test(blockSrc));
         let gitDiff = '';
         try { gitDiff = require('child_process').execSync('git diff --name-only', { cwd: ROOT }).toString(); } catch (e) { gitDiff = ''; }
         check('HTML/CSS không bị sửa (git diff)', !/\.(html|css)$/m.test(gitDiff), gitDiff);

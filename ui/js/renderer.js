@@ -756,33 +756,93 @@ const MONITOR_BTN_TO_CONTROL = { mic1Btn: "MIC1", mic2Btn: "MIC2", fxBtn: "FX" }
 // giá trị >= 64 = nút đang BẬT, < 64 = nút đang TẮT. Menu chỉ ĐỔI HIỂN THỊ nút cho khớp DAW — KHÔNG gửi lệnh ngược lại DAW
 // (không gọi setDawControlState/executeAction) nên không có vòng lặp. Không có thay đổi giao diện/HTML: dùng đúng class sẵn có
 // (MUSIC: không "disabled" = BẬT; MIC 1 / MIC 2 / FX: "active" = BẬT — xem style.css). Chưa chạy thật với Studio One = UNVERIFIED.
+// DAW-FEEDBACK-04 — mở rộng: TUNE (bật=127), LOFI / BÈ / AUDIO CHILL (bật=0) nhận phản hồi theo đúng kênh + CC lệnh trong Setup và quy ước giá trị Menu đang gửi.
+// FX: nếu Studio One không gán được nút FX (macro Mute 4 bus không có trạng thái), dùng chế độ HỌC trong DevTools:
+//   window.__dawFeedbackLearn("FX")  rồi trong Studio One bấm Mute 1 bus FX (bus Mute = FX TẮT) -> Menu ghi nhớ kênh + CC đó (setting dawFeedbackLearned).
+//   window.__dawFeedbackLearn("FX","on") nếu tin đầu tiên bạn gửi là lúc nút đang BẬT; window.__dawFeedbackShow() xem; window.__dawFeedbackForget("FX") xoá.
 // ==========================================================
-const DAW_FEEDBACK_BTN = { MUSIC: "musicBtn", MIC1: "mic1Btn", MIC2: "mic2Btn", FX: "fxBtn" };
+const DAW_FEEDBACK_BTN = { MUSIC: "musicBtn", MIC1: "mic1Btn", MIC2: "mic2Btn", FX: "fxBtn", BE: "harmonyBtn", AUDIO_CHILL: "audioChillBtn" }; // TUNE/LOFI không có id: tìm theo data-tune-btn / data-lofi-btn
+const DAW_FEEDBACK_CONTROLS = ["MUSIC", "MIC1", "MIC2", "FX", "TUNE", "LOFI", "BE", "AUDIO_CHILL"];
+function dawFbButton(control) {
+    if (control === "TUNE") return document.querySelector('.preset-btn[data-tune-btn="1"]');
+    if (control === "LOFI") return document.querySelector('.preset-btn[data-lofi-btn="1"]');
+    return document.getElementById(DAW_FEEDBACK_BTN[control]);
+}
+function dawFbIsOn(control, btn) { return control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active"); }
+function dawFbSetOn(control, btn, on) {
+    if (control === "MUSIC") btn.classList.toggle("disabled", !on);
+    else if (control === "TUNE") { if (typeof renderTuneBtn === "function") renderTuneBtn(btn, on); else btn.classList.toggle("active", on); }
+    else btn.classList.toggle("active", on);
+    // FX Auto phải biết trạng thái THẬT của 4 bus để lần sau gửi đúng (không bỏ qua vì tưởng "đã gửi rồi").
+    if (control === "FX") { try { window.__fxBusGroup && window.__fxBusGroup.markSent && window.__fxBusGroup.markSent("FX_BUS", on); } catch (e) { /* bỏ qua */ } }
+}
+function dawFbLearned() { try { const v = typeof getSetting === "function" ? getSetting("dawFeedbackLearned", {}) : {}; return (v && typeof v === "object") ? v : {}; } catch (e) { return {}; } }
+// Nguồn phản hồi của 1 nút: (1) cổng đã "học" bằng window.__dawFeedbackLearn, nếu có; (2) mặc định = đúng kênh + số CC của lệnh BẬT trong Setup.
+function dawFbSource(control, AR) {
+    const l = dawFbLearned()[control];
+    if (l && Number.isFinite(Number(l.number)) && Number.isFinite(Number(l.channel))) return { channel: Number(l.channel), number: Number(l.number), learnedOff: Number(l.offValue) };
+    const def = AR.DAW_STATE_CONTROLS[control];
+    const m = def ? AR.getMidiOutMapping(def.on) : null;
+    if (!m || m.kind !== "cc") return null;
+    return { channel: Number(m.channel), number: Number(m.number), values: def.values || null };
+}
+function dawFbEvalOn(src, value) {
+    const v = Number(value);
+    if (Number.isFinite(src.learnedOff)) return src.learnedOff >= 64 ? v < 64 : v >= 64; // đã học: giá trị lúc TẮT cho biết chiều
+    if (src.values) return Math.abs(v - src.values.on) <= Math.abs(v - src.values.off);   // nút bypass 1 CC: TUNE bật=127; LOFI/BÈ/AUDIO CHILL bật=0
+    return v >= 64;                                                                      // cặp ON/OFF (MUSIC/MIC 1/MIC 2/FX): >=64 = BẬT
+}
+let __dawFbLearn = null;
+window.__dawFeedbackLearn = function (control, state) {
+    const AR = window.ActionRegistry;
+    control = String(control || "").toUpperCase();
+    if (!DAW_FEEDBACK_CONTROLS.includes(control)) return "Tên nút không đúng. Dùng một trong: " + DAW_FEEDBACK_CONTROLS.join(", ");
+    state = String(state || "off").toLowerCase() === "on" ? "on" : "off";
+    if (__dawFbLearn && __dawFbLearn.timer) clearTimeout(__dawFbLearn.timer);
+    __dawFbLearn = { control, state, timer: setTimeout(() => { __dawFbLearn = null; console.log("[DawFeedback] Hết 60 giây, dừng học."); }, 60000) };
+    return "Đang học nút " + control + ". Trong Studio One hãy đưa nó về trạng thái " + (state === "on" ? "BẬT" : "TẮT") + " (bấm 1 lần). Menu ghi lại tin đầu tiên nhận được trong 60 giây.";
+};
+window.__dawFeedbackForget = function (control) {
+    try {
+        const all = Object.assign({}, dawFbLearned());
+        if (control) delete all[String(control).toUpperCase()]; else Object.keys(all).forEach((k) => delete all[k]);
+        if (typeof setSetting === "function") setSetting("dawFeedbackLearned", all);
+        return "Đã xoá. Còn lại: " + JSON.stringify(all);
+    } catch (e) { return "Lỗi: " + e; }
+};
+window.__dawFeedbackShow = function () { return JSON.stringify(dawFbLearned()); };
 function applyDawFeedback(msg) {
     try {
-        // Chẩn đoán: ghi THÔ 30 tin gần nhất nhận từ DAW (mọi CC/Note, kể cả cái không khớp nút nào) để thử với bất kỳ núm/nút nào.
-        // Xem bằng DevTools: window.__dawFeedbackRaw. Chỉ ghi vào bộ nhớ, không gửi gì, không đổi giao diện.
+        // Chẩn đoán: ghi THÔ 30 tin gần nhất nhận từ DAW (mọi CC/Note, kể cả cái không khớp nút nào). Xem: window.__dawFeedbackRaw.
         if (msg) {
             window.__dawFeedbackRaw = window.__dawFeedbackRaw || [];
             window.__dawFeedbackRaw.push({ type: msg.type, channel: msg.channel, number: msg.number, value: msg.value, at: Date.now() });
             if (window.__dawFeedbackRaw.length > 30) window.__dawFeedbackRaw.shift();
         }
         if (!msg || msg.type !== "cc") return [];
+        // Chế độ HỌC: tin CC đầu tiên sau lệnh window.__dawFeedbackLearn("FX") được gán làm nguồn phản hồi của nút đó.
+        if (__dawFbLearn) {
+            const L = __dawFbLearn; __dawFbLearn = null; if (L.timer) clearTimeout(L.timer);
+            const v = Number(msg.value);
+            const offValue = L.state === "off" ? v : (v >= 64 ? 0 : 127);
+            const all = Object.assign({}, dawFbLearned());
+            all[L.control] = { channel: Number(msg.channel), number: Number(msg.number), offValue };
+            if (typeof setSetting === "function") setSetting("dawFeedbackLearned", all);
+            console.log("[DawFeedback] Đã học " + L.control + ": kênh " + msg.channel + ", CC" + msg.number + ", giá trị lúc TẮT = " + offValue + ". Sai thì chạy lại lệnh học, hoặc window.__dawFeedbackForget('" + L.control + "').");
+        }
         const AR = window.ActionRegistry;
         if (!AR || !AR.DAW_STATE_CONTROLS || typeof AR.getMidiOutMapping !== "function") return [];
         const changed = [];
-        Object.keys(DAW_FEEDBACK_BTN).forEach((control) => {
-            const def = AR.DAW_STATE_CONTROLS[control];
-            const m = def ? AR.getMidiOutMapping(def.on) : null;
-            if (!m || m.kind !== "cc" || Number(m.number) !== Number(msg.number) || Number(m.channel) !== Number(msg.channel)) return;
-            const btn = document.getElementById(DAW_FEEDBACK_BTN[control]);
+        DAW_FEEDBACK_CONTROLS.forEach((control) => {
+            const src = dawFbSource(control, AR);
+            if (!src || src.number !== Number(msg.number) || src.channel !== Number(msg.channel)) return;
+            const btn = dawFbButton(control);
             if (!btn) return;
-            const on = Number(msg.value) >= 64;
-            const before = control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active");
+            const on = dawFbEvalOn(src, msg.value);
             window.__dawFeedbackLast = window.__dawFeedbackLast || {};
             window.__dawFeedbackLast[control] = { on, at: Date.now() };
-            if (before === on) return; // đã khớp DAW — không đổi gì
-            if (control === "MUSIC") btn.classList.toggle("disabled", !on); else btn.classList.toggle("active", on);
+            if (dawFbIsOn(control, btn) === on) return; // đã khớp DAW — không đổi gì
+            dawFbSetOn(control, btn, on);
             changed.push(control);
         });
         return changed;
