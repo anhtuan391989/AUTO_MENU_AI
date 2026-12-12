@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     getControlSource: () => ipcRenderer.invoke("get-control-source"),
 
     // DAW-FEEDBACK-01 — DAW báo trạng thái ngược về Menu: msg = { type:"cc"|"note", channel(1-16), number, value }
+    getDawFeedbackStatus: () => ipcRenderer.invoke("daw-feedback-status"), // DAW-FEEDBACK-03 (chẩn đoán)
     onDawFeedback: (callback) => ipcRenderer.on("daw-feedback", (event, msg) => callback(msg)),
 
     // ---- Now Playing (WindowsMediaSession -> Renderer, chỉ đẩy khi có event thật) ----

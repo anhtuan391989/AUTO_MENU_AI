@@ -221,6 +221,13 @@ function makeRenderer(mappings, sent) {
             noMap.apply({ type: 'cc', channel: 16, number: 104, value: 127 });
             check('chưa cấu hình mapping => bỏ qua an toàn (nút không đổi)', !noMap.els.mic1Btn.set.has('active'));
         }
+        const rawT = makeRenderer({}, []);
+        if (rawT) {
+            for (let i = 0; i < 35; i++) rawT.apply({ type: 'cc', channel: 15, number: i, value: 1 });
+            rawT.apply({ type: 'note', channel: 2, number: 60, value: 90 });
+            const raw = rawT.sandbox.window.__dawFeedbackRaw;
+            check('bộ ghi thô giữ tối đa 30 tin gần nhất (cả CC lạ lẫn Note)', Array.isArray(raw) && raw.length === 30 && raw[29].type === 'note' && raw[0].number === 6, raw && raw.length);
+        }
     }
 
     // ===================================================================== F
@@ -229,6 +236,7 @@ function makeRenderer(mappings, sent) {
         const main = read('app/main.js'), pre = read('app/preload.js'), rend = read('ui/js/renderer.js');
         check('main.js: onDawFeedback -> webContents.send("daw-feedback")', /CommandRuntime\.onDawFeedback\(/.test(main) && /send\("daw-feedback"/.test(main));
         check('preload.js: onDawFeedback lắng nghe "daw-feedback"', /onDawFeedback:[^\n]*"daw-feedback"/.test(pre));
+        check('DAW-FEEDBACK-03: main.js handle "daw-feedback-status" -> CommandRuntime.getFeedbackStatus(); preload có getDawFeedbackStatus', /ipcMain\.handle\("daw-feedback-status"[\s\S]{0,200}getFeedbackStatus\(\)/.test(main) && /getDawFeedbackStatus:[^\n]*"daw-feedback-status"/.test(pre));
         check('renderer.js: đăng ký electronAPI.onDawFeedback(applyDawFeedback)', /electronAPI\.onDawFeedback\(applyDawFeedback\)/.test(rend));
         const fnSrc = extractFn(rend, 'function applyDawFeedback(msg)') || '';
         check('applyDawFeedback không chứa lời gọi gửi (setDawControlState/executeAction/sendMidi/saveData)', !/setDawControlState|executeAction|sendMidi|saveData/.test(fnSrc));

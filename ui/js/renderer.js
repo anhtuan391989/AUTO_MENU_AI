@@ -760,6 +760,13 @@ const MONITOR_BTN_TO_CONTROL = { mic1Btn: "MIC1", mic2Btn: "MIC2", fxBtn: "FX" }
 const DAW_FEEDBACK_BTN = { MUSIC: "musicBtn", MIC1: "mic1Btn", MIC2: "mic2Btn", FX: "fxBtn" };
 function applyDawFeedback(msg) {
     try {
+        // Chẩn đoán: ghi THÔ 30 tin gần nhất nhận từ DAW (mọi CC/Note, kể cả cái không khớp nút nào) để thử với bất kỳ núm/nút nào.
+        // Xem bằng DevTools: window.__dawFeedbackRaw. Chỉ ghi vào bộ nhớ, không gửi gì, không đổi giao diện.
+        if (msg) {
+            window.__dawFeedbackRaw = window.__dawFeedbackRaw || [];
+            window.__dawFeedbackRaw.push({ type: msg.type, channel: msg.channel, number: msg.number, value: msg.value, at: Date.now() });
+            if (window.__dawFeedbackRaw.length > 30) window.__dawFeedbackRaw.shift();
+        }
         if (!msg || msg.type !== "cc") return [];
         const AR = window.ActionRegistry;
         if (!AR || !AR.DAW_STATE_CONTROLS || typeof AR.getMidiOutMapping !== "function") return [];

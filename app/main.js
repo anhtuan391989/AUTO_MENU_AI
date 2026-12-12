@@ -1261,6 +1261,10 @@ EventBus.subscribe(Events.PLUGIN_COMMAND, (message) => {
 });
 
 ipcMain.handle("ping", () => "pong");
+// DAW-FEEDBACK-03 — chẩn đoán: cổng nhận phản hồi DAW đã mở chưa? (chỉ đọc, không đổi gì)
+ipcMain.handle("daw-feedback-status", () => {
+    try { return CommandRuntime.getFeedbackStatus(); } catch (err) { return { open: false, reason: "ERROR", detail: String(err && err.message || err) }; }
+});
 
 // Cho renderer biết đang ở LEGACY_CONTROL hay AI_CONTROL — nguồn duy nhất là
 // core/shared/ControlSource.js, renderer KHÔNG tự giữ bản sao riêng.
