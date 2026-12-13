@@ -50,8 +50,11 @@ const MIN_SUBMIT_CONFIDENCE = 0.55;
 // LIVE-GATE-OFF-03 (07/12/2026) — theo yêu cầu Khói: TRỞ LẠI bản "gửi vội" (31/10–15/11): Key AI vừa chốt (độ tin cậy >= MIN_SUBMIT_CONFIDENCE)
 // là GỬI NGAY lên Server, KHÔNG chờ nghe đủ lâu / giữ Key. Cổng vẫn còn trong mã nhưng đang TẮT (2 mốc = 0).
 // Muốn bật lại cổng "chốt ổn định": LIVE_MIN_LISTEN_MS = 90 * 1000 và LIVE_KEY_HOLD_MS = 30 * 1000 (bản 16/11).
-const LIVE_MIN_LISTEN_MS = 0;
-const LIVE_KEY_HOLD_MS = 0;
+// LIVE-GATE-ON-04 (13/12/2026) — theo yêu cầu Khói: Key vừa chốt KHÔNG được gửi ngay mà không kiểm chứng. BẬT LẠI cổng "chốt ổn định":
+// AI phải nghe >= 90 giây VÀ Key phải giữ nguyên >= 30 giây mới được gửi lên Server (đo 29 bài: chốt trước 10 giây chỉ đúng 5/15).
+// Muốn về bản "gửi vội" (gửi ngay): đặt cả hai = 0.
+const LIVE_MIN_LISTEN_MS = 90 * 1000;
+const LIVE_KEY_HOLD_MS = 30 * 1000;
 const LIVE_GATE_IDLE_RESET_MS = 120 * 1000; // im quá lâu = lần phát khác của bài -> bắt đầu đếm lại (không thừa hưởng mốc cũ)
 const LIVE_GATE_MAX_ENTRIES = 200;
 // Menu (SMTC) không biết độ dài bài -> coi Key này áp dụng cho TOÀN BÀI.

@@ -93,11 +93,14 @@ const call = (s, o) => {
   ok(s._liveGate.size <= 200, 'sau 260 bài khác nhau, cổng chỉ nhớ <= 200 bài');
 
   // 9) Tắt cổng bằng cấu hình (0/0): Key live gửi ngay như trước
-  // LIVE-GATE-OFF-03: cấu hình MẶC ĐỊNH (sản xuất) = "gửi vội": Key AI live gửi NGAY, không chờ
+  // LIVE-GATE-ON-04: cấu hình MẶC ĐỊNH (sản xuất) = cổng BẬT: Key AI live phải nghe >= 90 giây và giữ Key >= 30 giây mới được gửi
   { const ck = { t: 0 }; const srv2 = makeSync(ck).srv; const sDef = new KeyServerSync({ fetchFn: srv2.fetchFn, now: () => ck.t, logger: { log() {}, error() {} } });
-    const rr = await call(sDef, { key: 'C' });
-    ok(rr.ok && rr.reason === 'submitted' && srv2.sent.length === 1 && srv2.sent[0].key === 'C', 'mặc định sản xuất: Key AI live (giây 0) GỬI NGAY lên Server — bản "gửi vội"');
-    ok(sDef.liveMinListenMs === 0 && sDef.liveKeyHoldMs === 0, 'mặc định: liveMinListenMs = 0, liveKeyHoldMs = 0 (cổng tắt)'); }
+    ok(sDef.liveMinListenMs === 90 * 1000 && sDef.liveKeyHoldMs === 30 * 1000, 'mặc định: liveMinListenMs = 90 giây, liveKeyHoldMs = 30 giây (cổng bật)');
+    const r0 = await call(sDef, { key: 'C' });
+    ok(r0.ok === false && r0.reason === 'too-early' && srv2.sent.length === 0, 'mặc định sản xuất: Key AI live (giây 0) KHÔNG được gửi ngay (too-early)');
+    ck.t = 91 * 1000; const r1 = await call(sDef, { key: 'C' });
+    ok(r1.ok && r1.reason === 'submitted' && srv2.sent.length === 1 && srv2.sent[0].key === 'C', 'mặc định: nghe 91 giây, Key giữ nguyên từ giây 0 -> được gửi lên Server');
+  }
   clock = { t: 0 }; ({ s, srv } = makeSync(clock, { liveMinListenMs: 0, liveKeyHoldMs: 0 }));
   r = await call(s, { key: 'G#' });
   ok(r.ok && r.reason === 'submitted', 'liveMinListenMs = 0 và liveKeyHoldMs = 0 -> tắt cổng, gửi ngay (để hoàn tác)');
