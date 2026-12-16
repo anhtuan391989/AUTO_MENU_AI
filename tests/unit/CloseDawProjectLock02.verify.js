@@ -1,8 +1,8 @@
-// CLOSE-DAW-02 + PROJECT-LOCK-02
-//  (1) Đóng DAW: sau khi cách cũ (UI Automation) không bấm được "No" -> có PHƯƠNG ÁN DỰ PHÒNG gõ phím N vào hộp thoại modal của DAW.
-//  (2) Pj đang khóa cứng -> khi mở kèm DAW+Pj thì tự mở BẢN COPY (DAW không mở được file gốc đang khóa).
+// CLOSE-DAW-02
+//  Đóng DAW: sau khi cách cũ (UI Automation) không bấm được "No" -> có PHƯƠNG ÁN DỰ PHÒNG gõ phím N vào hộp thoại của DAW.
+//  + nhật ký chẩn đoán DIAG-02 trong main.js. (Phần "tự mở bản copy" đã GỠ theo yêu cầu: không tạo bản copy.)
 // Logic thuần + Windows giả lập (không chạy được PowerShell thật trong môi trường test).
-const fs = require('fs'), os = require('os'), path = require('path');
+const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..', '..');
 const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 let pass = 0, fail = 0;
@@ -77,49 +77,12 @@ const decode = (args) => Buffer.from(args[args.length - 1], 'base64').toString('
     ok(!/'(Save|Yes|Lưu|Có|Cancel|Hủy)'/.test(noList), 'script cũ: vẫn KHÔNG bấm Save/Yes/Cancel');
   }
 
-  // ---------- 4) Pj khóa -> bắt buộc mở bản copy ----------
+  // ---------- 4) nối dây trong main.js ----------
   {
-    const N = C.needsWorkingCopy;
-    const base = { openProject: true, projectPath: 'C:\\P\\a.song', makeCopy: false, lockEnabled: false, fileLocked: false };
-    ok(N(base) === false, 'không khóa, không tick copy -> mở file gốc (như cũ)');
-    ok(N({ ...base, makeCopy: true }) === true, 'tick copy -> copy (như cũ)');
-    ok(N({ ...base, lockEnabled: true }) === true, 'công tắc khóa BẬT -> copy');
-    ok(N({ ...base, fileLocked: true }) === true, 'file thật đang khóa -> copy');
-    ok(N({ ...base, lockEnabled: true, openProject: false }) === false, 'không mở Project -> không cần copy');
-    ok(N({ ...base, lockEnabled: true, projectPath: '' }) === false, 'chưa chọn Pj -> không cần copy');
-
-    // chạy thật luồng mở: Pj gốc Chỉ đọc -> DAW được giao BẢN COPY ghi được
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plk-'));
-    const orig = path.join(dir, '22102026.song'); fs.writeFileSync(orig, 'SONG'); fs.chmodSync(orig, 0o444);
-    const opened = [];
-    const deps = {
-      exists: (p) => /Studio Pro\.exe$/.test(p) || fs.existsSync(p), // DAW giả lập (môi trường test không phải Windows)
-      copyFile: (a, b) => { fs.copyFileSync(a, b); try { fs.chmodSync(b, 0o666); } catch (e) { /* */ } }, // y hệt main.js
-      buildCopyPath: (p) => p.replace(/\.song$/, '_copy_X.song'),
-      shellOpen: async (p) => { opened.push(['shell', p]); return ''; },
-      spawnOpen: async (c, a) => { opened.push(['spawn', c, a]); return { ok: true, detail: 'ok' }; },
-      isRunning: async () => false, log: () => {}
-    };
-    const needs = N({ ...base, projectPath: orig, lockEnabled: true });
-    const res = await C.openDawAndProject({ launchDAW: true, dawPath: 'C:\\D\\Studio Pro.exe', projectPath: orig, openProject: true, makeCopy: needs }, deps);
-    const copyPath = path.join(dir, '22102026_copy_X.song');
-    ok(opened.length === 1 && opened[0][2][0] === copyPath && res.openedProjectPath === copyPath, 'DAW được mở KÈM BẢN COPY, không phải file gốc đang khóa', JSON.stringify(opened));
-    ok(fs.existsSync(copyPath) && fs.readFileSync(copyPath, 'utf8') === 'SONG', 'bản copy có đủ nội dung của Pj gốc');
-    ok((fs.statSync(copyPath).mode & 0o200) !== 0, 'bản copy GHI ĐƯỢC (không mang cờ Chỉ đọc của file gốc)');
-    ok((fs.statSync(orig).mode & 0o200) === 0 && fs.readFileSync(orig, 'utf8') === 'SONG', 'file gốc vẫn Chỉ đọc, nội dung nguyên vẹn');
-    fs.chmodSync(orig, 0o666); fs.rmSync(dir, { recursive: true, force: true });
-  }
-
-  // ---------- 5) nối dây trong main.js ----------
-  {
-    const main = rd('app/main.js');
-    ok(/Companion\.needsWorkingCopy\(\{ openProject, projectPath, makeCopy, lockEnabled, fileLocked \}\)/.test(main), 'main: dùng needsWorkingCopy');
-    ok(/getProjectLock\(\)\.status\(String\(projectPath\)\)/.test(main) && /s\.projectLockEnabled === true/.test(main), 'main: đọc cả cờ Setup lẫn trạng thái thật của file');
-    ok(/makeCopy: !!makeCopy \|\| forceCopy/.test(main), 'main: truyền makeCopy đã bắt buộc cho openDawAndProject');
-    const i1 = main.indexOf('PROJECT-LOCK-02'), i2 = main.indexOf('Companion.openDawAndProject');
-    ok(i1 > 0 && i2 > i1, 'main: quyết định copy diễn ra TRƯỚC khi mở DAW');
-    ok(/catch \(e\) \{ \/\* bỏ qua \*\/ \}\s*\n\s*try \{ const st = await getProjectLock/.test(main), 'main: lỗi đọc trạng thái khóa không chặn việc mở (bọc try/catch)');
-    // không đụng chỗ khác
+    const main = rd('app/main.js'), comp = rd('app/companion.js');
+    ok(!/needsWorkingCopy|forceCopy/.test(main + comp), 'KHÔNG còn code tự tạo bản copy (theo yêu cầu)');
+    ok(/Companion\.openDawAndProject\(\{ launchDAW, dawPath, projectPath, openProject, makeCopy \}/.test(main), 'main: mở DAW+Pj đúng như bản gốc (makeCopy chỉ theo ô tick)');
+    ok(/open-project-bundle ĐƯỢC GỌI/.test(main) && /Menu khởi động: Administrator=/.test(main) && /before-quit: closeCompanionWithMenu=/.test(main), 'main: có 3 dòng nhật ký chẩn đoán (khởi động / mở DAW / đóng Menu)');
     ok(/Companion\.closeCompanions\(\{ dawPath: st\.selectedDAWPath/.test(main) && /const guard = setTimeout\(\(\) => \{ __companionDone = true; app\.quit\(\); \}, 70000\)/.test(main), 'main: luồng đóng cùng Menu + chốt chặn 70 giây giữ nguyên');
   }
 

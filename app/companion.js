@@ -244,15 +244,6 @@ async function closeDaw({ dawPath, run }) {
     const detail = (out || ("mã " + (r2.code != null ? r2.code : code1))) + (diag.length ? " | " + diag.join(" ; ") : "");
     return { ok: DAW_CLOSED_RE.test(s2.out), detail };
 }
-
-// PROJECT-LOCK-02 — Pj đang KHÓA CỨNG (Chỉ đọc + cấm ghi NTFS) thì DAW KHÔNG mở được file gốc (báo "không có cấp phép để mở tệp này").
-// Cách xử lý: khi mở kèm Pj mà Pj đang khóa -> luôn mở BẢN COPY (bản copy ghi được; file gốc vẫn khóa nguyên vẹn).
-// lockEnabled = cờ công tắc trong Setup; fileLocked = trạng thái THẬT của file trên ổ đĩa. Chỉ cần 1 trong 2 là đủ.
-function needsWorkingCopy({ openProject, projectPath, makeCopy, lockEnabled, fileLocked }) {
-    if (makeCopy) return true;
-    if (!openProject || !projectPath) return false;
-    return !!(lockEnabled || fileLocked);
-}
 async function closeYoutube({ run }) {
     const r = await run("powershell.exe", psArgs(PS_CLOSE_YOUTUBE), { timeoutMs: 20000 });
     const out = String(r.stdout || "").trim().split(/\r?\n/).pop();
@@ -317,4 +308,4 @@ async function openDawAndProject(o, deps) {
     return res;
 }
 
-module.exports = { openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_DAW_FALLBACK, PS_CLOSE_YOUTUBE, exeOf, needsWorkingCopy, splitPsOutput };
+module.exports = { openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_DAW_FALLBACK, PS_CLOSE_YOUTUBE, exeOf, splitPsOutput };
