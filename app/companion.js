@@ -112,19 +112,37 @@ public class DawModal {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left; public int top; public int right; public int bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
   static bool Has(uint[] pids, uint pid) { for (int i = 0; i < pids.Length; i++) { if (pids[i] == pid) { return true; } } return false; }
-  public static IntPtr[] ModalDialogs(uint[] pids) {
+  // Hộp thoại của DAW = cửa sổ cấp cao đang hiện, thuộc DAW, thoả MỘT trong: (a) cửa sổ chủ đang bị khóa (modal);
+  // (b) lớp hộp thoại chuẩn Windows "#32770"; (c) tiêu đề đúng bằng tên DAW (hộp thoại hay đặt tiêu đề = tên chương trình, cửa sổ chính thì có thêm tên bài);
+  // (d) đang ở trước, nhỏ, không kéo giãn được.
+  public static IntPtr[] Candidates(uint[] pids, string name) {
     List<IntPtr> found = new List<IntPtr>();
+    List<IntPtr> weak = new List<IntPtr>();
+    IntPtr fg = GetForegroundWindow();
     EnumWindows(delegate(IntPtr h, IntPtr l) {
       uint pid;
       GetWindowThreadProcessId(h, out pid);
       if (!Has(pids, pid) || !IsWindowVisible(h)) { return true; }
       IntPtr owner = GetWindow(h, 4);
-      if (owner != IntPtr.Zero && !IsWindowEnabled(owner)) { found.Add(h); }
+      bool modal = owner != IntPtr.Zero && !IsWindowEnabled(owner);
+      bool dlg = ClassOf(h) == "#32770";
+      bool named = name.Length > 0 && string.Equals(Title(h).Trim(), name, StringComparison.OrdinalIgnoreCase);
+      RECT r;
+      GetWindowRect(h, out r);
+      int w = r.right - r.left; int ht = r.bottom - r.top;
+      bool thick = (GetWindowLong(h, -16) & 0x00040000) != 0;
+      bool front = (h == fg) && w > 100 && w <= 800 && ht <= 400 && !thick;
+      if (modal || dlg || named) { found.Add(h); } else if (front) { weak.Add(h); }
       return true;
     }, IntPtr.Zero);
-    return found.ToArray();
+    if (found.Count > 0) { return found.ToArray(); }
+    return weak.ToArray();
   }
+  public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.right - r.left) + "x" + (r.bottom - r.top); }
   public static string Title(IntPtr h) { StringBuilder s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string ClassOf(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static bool ForegroundIn(uint[] pids) { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return Has(pids, pid); }
@@ -151,14 +169,14 @@ while ((Get-Date) -lt $end) {
   $procs = @(Get-Process -Name $name)
   if ($procs.Count -eq 0) { if ($pressed -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' }; exit 0 }
   [uint32[]]$ids = @($procs | ForEach-Object { [uint32]$_.Id })
-  $dlgs = [DawModal]::ModalDialogs($ids)
+  $dlgs = [DawModal]::Candidates($ids, $name)
   foreach ($h in $dlgs) {
     $k = [string]$h.ToInt64()
-    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_MODAL: title=[' + [DawModal]::Title($h) + '] class=[' + [DawModal]::ClassOf($h) + ']' }
+    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_MODAL: title=[' + [DawModal]::Title($h) + '] class=[' + [DawModal]::ClassOf($h) + '] size=' + [DawModal]::Size($h) }
     if ($pressed -lt $keys.Count -and ((Get-Date) - $last).TotalMilliseconds -gt 1500) {
       [DawModal]::Focus($h)
       Start-Sleep -Milliseconds 300
-      if ([DawModal]::ForegroundIn($ids)) { [System.Windows.Forms.SendKeys]::SendWait($keys[$pressed]); $pressed++; $last = Get-Date } else { 'DIAG_FOREGROUND_NOT_DAW' }
+      if ([DawModal]::ForegroundIn($ids)) { [System.Windows.Forms.SendKeys]::SendWait($keys[$pressed]); $pressed++; $last = Get-Date; break } else { 'DIAG_FOREGROUND_NOT_DAW' }
     }
   }
   Start-Sleep -Milliseconds 400
