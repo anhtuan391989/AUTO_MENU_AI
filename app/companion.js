@@ -258,6 +258,26 @@ async function closeCompanions({ dawPath, closeDawToo = true, closeYoutubeToo = 
     return res;
 }
 
+// PROJECT-LOCK-02 — Đợi DAW NẠP XONG project rồi mới KHÓA LẠI file Pj (Menu tạm mở khóa lúc giao Pj cho DAW vì khóa cứng chặn cả việc MỞ).
+// Cách biết DAW đã nạp: tiêu đề cửa sổ của DAW (tasklist /V) có chứa tên file Pj (bỏ đuôi). Không thấy thì chờ hết hạn rồi vẫn khóa lại (không bao giờ để file mở khóa mãi).
+// Trả { loaded, waitedMs }. Không throw.
+async function waitProjectLoaded(o) {
+    const exe = o.exe, run = o.run;
+    const sleep = o.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+    const timeoutMs = o.timeoutMs > 0 ? o.timeoutMs : 90000, pollMs = o.pollMs > 0 ? o.pollMs : 1500, graceMs = o.graceMs >= 0 ? o.graceMs : 2500;
+    const base = String(o.projectPath || "").split(/[\\/]/).pop().replace(/\.[^.]*$/, "").toLowerCase();
+    let waited = 0;
+    if (!exe || !base) { await sleep(timeoutMs); return { loaded: false, waitedMs: timeoutMs }; }
+    while (waited < timeoutMs) {
+        try {
+            const r = await run("tasklist", ["/V", "/FI", "IMAGENAME eq " + exe, "/NH", "/FO", "CSV"]);
+            if (String(r.stdout || "").toLowerCase().includes(base)) { await sleep(graceMs); return { loaded: true, waitedMs: waited + graceMs }; }
+        } catch (e) { /* thử lại ở vòng sau */ }
+        await sleep(pollMs); waited += pollMs;
+    }
+    return { loaded: false, waitedMs: waited };
+}
+
 // COMPANION-02 — mở DAW + Project. Lỗi cũ: mở DAW rồi mở ngay file .song bằng một lệnh riêng -> DAW còn đang khởi động nên bỏ qua file.
 // Cách mới: DAW CHƯA chạy -> khởi động DAW KÈM project làm đối số dòng lệnh ("Studio Pro.exe" "x.song"), một lần duy nhất.
 // DAW ĐÃ chạy -> không mở lại DAW; project được giao cho DAW đang chạy qua file association.
@@ -308,4 +328,4 @@ async function openDawAndProject(o, deps) {
     return res;
 }
 
-module.exports = { openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_DAW_FALLBACK, PS_CLOSE_YOUTUBE, exeOf, splitPsOutput };
+module.exports = { waitProjectLoaded, openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_DAW_FALLBACK, PS_CLOSE_YOUTUBE, exeOf, splitPsOutput };

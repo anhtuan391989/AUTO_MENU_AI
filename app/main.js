@@ -2522,6 +2522,37 @@ async function openYoutubeRobust(url, browserPath, asApp) {
     return { ok: false, via: null, tried };
 }
 
+// PROJECT-LOCK-02 — Khóa cứng chặn cả việc DAW MỞ file Pj ("Bạn không có cấp phép để mở tệp này"). Khi Menu mở Pj cho người dùng:
+//   mở khóa tạm -> giao Pj cho DAW -> đợi DAW nạp xong (tiêu đề cửa sổ có tên Pj) -> KHÓA CỨNG LẠI. Không tạo bản copy.
+// An toàn: luôn khóa lại (hết hạn ~90 giây cũng khóa); Menu tắt giữa chừng -> khóa lại trước khi thoát; Menu bị tắt đột ngột -> lần khởi động sau tự khóa lại.
+let __tempUnlockedPath = null;
+function relockAfterOpen(projectPath, dawPath) {
+    (async () => {
+        try {
+            const w = await Companion.waitProjectLoaded({ exe: Companion.exeOf(dawPath), projectPath, run: companionRun });
+            openBundleLog("PROJECT-LOCK-02: " + (w.loaded ? "DAW đã nạp Pj" : "hết hạn chờ, chưa thấy tên Pj trên cửa sổ DAW") + " (" + w.waitedMs + "ms) -> khóa lại");
+        } catch (e) { openBundleLog("PROJECT-LOCK-02: lỗi khi chờ DAW nạp Pj (" + e.message + ") -> khóa lại ngay"); }
+        await relockNow(projectPath);
+    })();
+}
+async function relockNow(projectPath) {
+    let r = null;
+    for (let i = 0; i < 2; i++) {
+        try { r = await getProjectLock().apply({ enabled: true, projectPath }); } catch (e) { r = { ok: false, reason: e.message }; }
+        if (r && r.ok) break;
+    }
+    openBundleLog("PROJECT-LOCK-02: khóa lại Pj => " + JSON.stringify({ ok: !!(r && r.ok), level: r && r.level, reason: (r && r.reason) || null }));
+    if (r && r.ok && __tempUnlockedPath === projectPath) __tempUnlockedPath = null;
+    return r;
+}
+let __relockQuitting = false;
+app.on("before-quit", (event) => {
+    if (!__tempUnlockedPath || __relockQuitting) return;
+    __relockQuitting = true;
+    event.preventDefault();
+    relockNow(__tempUnlockedPath).catch(() => {}).then(() => { __tempUnlockedPath = null; app.quit(); });
+});
+
 ipcMain.handle("open-project-bundle", async (event, options = {}) => {
     const {
         launchDAW,
@@ -2537,8 +2568,24 @@ ipcMain.handle("open-project-bundle", async (event, options = {}) => {
     } = options;
     openBundleLog("open-project-bundle ĐƯỢC GỌI: launchDAW=" + !!launchDAW + " openProject=" + !!openProject + " makeCopy=" + !!makeCopy + " menuTựMở=" + !!autoStartup + " DAW=" + (dawPath || "(trống)") + " Pj=" + (projectPath || "(trống)"));
 
+    // PROJECT-LOCK-02: công tắc khóa cứng đang BẬT -> mở khóa tạm để DAW mở được Pj (sẽ khóa lại sau khi DAW nạp xong).
+    let tempUnlocked = false;
+    try {
+        const cfg = readSettingsFile() || {};
+        const lockOn = cfg.projectLockEnabled === true || cfg.projectLockEnabled === "true";
+        if (lockOn && openProject && projectPath && !makeCopy && fs.existsSync(projectPath)) {
+            const u = await getProjectLock().apply({ enabled: false, projectPath });
+            tempUnlocked = !!u.ok;
+            if (tempUnlocked) __tempUnlockedPath = projectPath;
+            openBundleLog("PROJECT-LOCK-02: mở khóa tạm để DAW mở Pj => " + JSON.stringify({ ok: !!u.ok, reason: u.reason || null }));
+            if (!u.ok) { tempUnlocked = false; await relockNow(projectPath); } // không mở khóa được thì giữ nguyên khóa, không để nửa chừng
+        }
+    } catch (e) { openBundleLog("PROJECT-LOCK-02: lỗi mở khóa tạm: " + e.message); }
+
     // 1+2) Mở DAW + Project (COMPANION-02: DAW chưa chạy -> mở DAW KÈM project làm đối số; DAW đã chạy -> giao project cho DAW đó)
-    const result = await Companion.openDawAndProject({ launchDAW, dawPath, projectPath, openProject, makeCopy }, {
+    let result;
+    try {
+    result = await Companion.openDawAndProject({ launchDAW, dawPath, projectPath, openProject, makeCopy }, {
         exists: (p) => fs.existsSync(p),
         // PROJECT-LOCK-01: bản COPY là bản để người dùng sửa -> luôn cho ghi được (nếu Pj gốc đang khóa Chỉ đọc, copyFile sẽ chép luôn cờ Chỉ đọc sang bản copy).
         copyFile: (a, b) => { fs.copyFileSync(a, b); try { fs.chmodSync(b, 0o666); } catch (e) { /* best-effort */ } },
@@ -2548,6 +2595,9 @@ ipcMain.handle("open-project-bundle", async (event, options = {}) => {
         isRunning: (exe) => Companion.isProcessRunning(exe, companionRun),
         log: openBundleLog
     });
+    } finally {
+        if (tempUnlocked) relockAfterOpen(projectPath, dawPath); // không chờ ở đây: Menu và YouTube đi tiếp, việc khóa lại chạy nền
+    }
 
     // 3) Mở Youtube — A108: mở BỀN hơn. Menu hiện chạy Administrator (A104) nên việc mở trình duyệt từ tiến trình quyền cao dễ "báo thành công mà không hiện cửa sổ".
     //    Thử lần lượt nhiều cách, dừng ở cách đầu tiên thành công; ghi từng bước vào open-bundle.log (cạnh app-settings.json) để có bằng chứng.
