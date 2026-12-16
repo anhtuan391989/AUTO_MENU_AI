@@ -2515,8 +2515,18 @@ ipcMain.handle("open-project-bundle", async (event, options = {}) => {
         autoStartup
     } = options;
 
+    // PROJECT-LOCK-02: Pj đang KHÓA CỨNG thì DAW không mở được file gốc ("không có cấp phép để mở tệp này") -> tự mở BẢN COPY.
+    // Dùng cả cờ trong Setup LẪN trạng thái thật của file (khóa có thể vừa bật/đang áp dụng lúc Menu khởi động). Lỗi đọc trạng thái => coi như không biết, không chặn việc mở.
+    let lockEnabled = false, fileLocked = false;
+    if (openProject && projectPath) {
+        try { const s = readSettingsFile() || {}; lockEnabled = s.projectLockEnabled === true || s.projectLockEnabled === "true"; } catch (e) { /* bỏ qua */ }
+        try { const st = await getProjectLock().status(String(projectPath)); fileLocked = !!(st && st.locked); } catch (e) { /* bỏ qua */ }
+    }
+    const forceCopy = !makeCopy && Companion.needsWorkingCopy({ openProject, projectPath, makeCopy, lockEnabled, fileLocked });
+    if (forceCopy) openBundleLog("Pj đang KHÓA CỨNG (cờ=" + lockEnabled + ", file=" + fileLocked + ") -> tự mở BẢN COPY thay vì file gốc");
+
     // 1+2) Mở DAW + Project (COMPANION-02: DAW chưa chạy -> mở DAW KÈM project làm đối số; DAW đã chạy -> giao project cho DAW đó)
-    const result = await Companion.openDawAndProject({ launchDAW, dawPath, projectPath, openProject, makeCopy }, {
+    const result = await Companion.openDawAndProject({ launchDAW, dawPath, projectPath, openProject, makeCopy: !!makeCopy || forceCopy }, {
         exists: (p) => fs.existsSync(p),
         // PROJECT-LOCK-01: bản COPY là bản để người dùng sửa -> luôn cho ghi được (nếu Pj gốc đang khóa Chỉ đọc, copyFile sẽ chép luôn cờ Chỉ đọc sang bản copy).
         copyFile: (a, b) => { fs.copyFileSync(a, b); try { fs.chmodSync(b, 0o666); } catch (e) { /* best-effort */ } },

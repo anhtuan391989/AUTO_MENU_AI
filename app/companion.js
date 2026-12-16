@@ -54,6 +54,7 @@ Get-Process -Name $name | ForEach-Object { [void]$_.CloseMainWindow() }
 $no  = @('No', "Don't Save", 'Do not save', 'Dont Save', 'Discard', 'Không', 'Không lưu', 'Khong', 'Khong luu')
 $yes = @('Save', 'Yes', 'Lưu', 'Có', 'Luu', 'Co')
 $clicked = $false
+$seen = @()
 $end = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $end) {
   if (-not (Get-Process -Name $name)) { if ($clicked) { 'CLOSED_NO_SAVE' } else { 'CLOSED' }; exit 0 }
@@ -64,6 +65,7 @@ while ((Get-Date) -lt $end) {
       $bc = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
       $btns = $w.FindAll([Windows.Automation.TreeScope]::Descendants, $bc)
       $names = @(); foreach ($b in $btns) { $names += $b.Current.Name }
+      if ($names.Count -gt 0) { $seen = $names }
       $hasYes = $false; foreach ($n in $names) { if ($yes -contains $n) { $hasYes = $true } }
       if (-not $hasYes) { continue }
       foreach ($b in $btns) {
@@ -75,7 +77,93 @@ while ((Get-Date) -lt $end) {
   }
   Start-Sleep -Milliseconds 400
 }
+if ($seen.Count -gt 0) { 'DIAG_BUTTONS: ' + ($seen -join '|') }
 if (Get-Process -Name $name) { if ($clicked) { 'STILL_RUNNING_AFTER_NO' } else { 'STILL_RUNNING_NO_DIALOG_BUTTON' } } else { 'CLOSED' }
+`;
+
+// CLOSE-DAW-02 — PHƯƠNG ÁN DỰ PHÒNG khi cách trên (UI Automation) không thấy/không bấm được nút "No" của hộp thoại hỏi lưu
+// (hay gặp khi DAW tự vẽ hộp thoại bằng khung riêng nên Windows không "thấy" nút). Cách làm:
+//   1) Tìm hộp thoại MODAL của chính DAW (cửa sổ con có cửa sổ chủ đang bị khóa) — không đoán mò cửa sổ nào khác.
+//   2) Đưa hộp thoại lên trước, KIỂM TRA cửa sổ đang ở trước thật sự thuộc DAW, rồi mới gõ phím "N" (= No).
+//      Lần 2 thử Alt+N, lần 3 thử N. Tối đa 3 lần.
+// KHÔNG bao giờ gõ Y / S / Enter / Esc (không thể chọn Yes/Save/Cancel). Không kill tiến trình.
+// Script này chạy RIÊNG (sau cách trên) nên nếu có lỗi cũng không ảnh hưởng cách đóng cũ.
+const PS_CLOSE_DAW_FALLBACK = String.raw`
+param([string]$Exe, [int]$TimeoutSec = 25)
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class DawModal {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  static bool Has(uint[] pids, uint pid) { for (int i = 0; i < pids.Length; i++) { if (pids[i] == pid) { return true; } } return false; }
+  public static IntPtr[] ModalDialogs(uint[] pids) {
+    List<IntPtr> found = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      uint pid;
+      GetWindowThreadProcessId(h, out pid);
+      if (!Has(pids, pid) || !IsWindowVisible(h)) { return true; }
+      IntPtr owner = GetWindow(h, 4);
+      if (owner != IntPtr.Zero && !IsWindowEnabled(owner)) { found.Add(h); }
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+  public static string Title(IntPtr h) { StringBuilder s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
+  public static string ClassOf(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static bool ForegroundIn(uint[] pids) { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return Has(pids, pid); }
+  public static void Focus(IntPtr h) {
+    uint pid;
+    uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    uint me = GetCurrentThreadId();
+    bool att = (fgThread != 0 && fgThread != me) && AttachThreadInput(me, fgThread, true);
+    ShowWindow(h, 9);
+    BringWindowToTop(h);
+    SetForegroundWindow(h);
+    if (att) { AttachThreadInput(me, fgThread, false); }
+  }
+}
+'@
+if (-not ('DawModal' -as [type])) { 'DIAG_ADDTYPE_FAILED' }
+$name = [IO.Path]::GetFileNameWithoutExtension($Exe)
+$keys = @('n', '%n', 'n')
+$pressed = 0
+$last = [DateTime]::MinValue
+$seen = @{}
+$end = (Get-Date).AddSeconds($TimeoutSec)
+while ((Get-Date) -lt $end) {
+  $procs = @(Get-Process -Name $name)
+  if ($procs.Count -eq 0) { if ($pressed -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' }; exit 0 }
+  [uint32[]]$ids = @($procs | ForEach-Object { [uint32]$_.Id })
+  $dlgs = [DawModal]::ModalDialogs($ids)
+  foreach ($h in $dlgs) {
+    $k = [string]$h.ToInt64()
+    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_MODAL: title=[' + [DawModal]::Title($h) + '] class=[' + [DawModal]::ClassOf($h) + ']' }
+    if ($pressed -lt $keys.Count -and ((Get-Date) - $last).TotalMilliseconds -gt 1500) {
+      [DawModal]::Focus($h)
+      Start-Sleep -Milliseconds 300
+      if ([DawModal]::ForegroundIn($ids)) { [System.Windows.Forms.SendKeys]::SendWait($keys[$pressed]); $pressed++; $last = Get-Date } else { 'DIAG_FOREGROUND_NOT_DAW' }
+    }
+  }
+  Start-Sleep -Milliseconds 400
+}
+if (@(Get-Process -Name $name).Count -eq 0) { if ($pressed -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' } } elseif ($pressed -gt 0) { 'STILL_RUNNING_AFTER_KEYS' } else { 'STILL_RUNNING_NO_MODAL_DIALOG' }
 `;
 
 // PowerShell: đóng TAB YouTube (không đóng cả cửa sổ trình duyệt): đưa cửa sổ lên trước, XÁC NHẬN cửa sổ trước mặt đúng là YouTube, rồi Ctrl+W.
@@ -106,15 +194,46 @@ function psArgs(script, extra) {
     return ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc].concat(extra || []);
 }
 
+// Tách đầu ra PowerShell: dòng CUỐI = kết quả; các dòng "DIAG..." phía trên = thông tin chẩn đoán (ghi vào log để biết hộp thoại là gì).
+function splitPsOutput(stdout) {
+    const lines = String(stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const out = lines.length ? lines[lines.length - 1] : "";
+    return { out, diag: lines.slice(0, -1).filter((l) => /^DIAG/.test(l)) };
+}
+const DAW_CLOSED_RE = /^(CLOSED|CLOSED_NO_SAVE|NOT_RUNNING)$/;
+const PS_PARAM_HEADER = "param([string]$Exe, [int]$TimeoutSec = 25)";
+
+// CLOSE-DAW-02: 2 bước. Bước 1 (UI Automation, như cũ) chờ ngắn ~10 giây; nếu DAW chưa đóng -> bước 2 (tìm hộp thoại modal của DAW
+// rồi gõ phím N = No), chờ thêm ~22 giây. Tổng vẫn nằm trong "chốt chặn 70 giây" của main.js.
 async function closeDaw({ dawPath, run }) {
     const exe = exeOf(dawPath);
     if (!exe) return { ok: false, detail: "Chưa có đường dẫn DAW." };
     // Tham số script đưa qua biến đầu script (EncodedCommand không nhận tham số rời) -> nhúng giá trị đã escape.
+    // Dùng hàm thay thế (không dùng chuỗi) để ký tự "$" trong tên file không bị JS hiểu nhầm.
     const safe = exe.replace(/'/g, "''");
-    const script = PS_CLOSE_DAW.replace("param([string]$Exe, [int]$TimeoutSec = 25)", "$Exe = '" + safe + "'; $TimeoutSec = 25");
-    const r = await run("powershell.exe", psArgs(script), { timeoutMs: 45000 });
-    const out = String(r.stdout || "").trim().split(/\r?\n/).pop();
-    return { ok: /^(CLOSED|CLOSED_NO_SAVE|NOT_RUNNING)$/.test(out), detail: out || ("mã " + r.code) };
+    const build = (tpl, sec) => tpl.replace(PS_PARAM_HEADER, () => "$Exe = '" + safe + "'; $TimeoutSec = " + sec);
+
+    let diag = [], out1 = "", code1 = null;
+    try {
+        const r1 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW, 10)), { timeoutMs: 30000 });
+        const s1 = splitPsOutput(r1.stdout); out1 = s1.out; diag = diag.concat(s1.diag); code1 = r1.code;
+    } catch (e) { diag.push("DIAG_STEP1_ERROR: " + String((e && e.message) || e)); }
+    if (DAW_CLOSED_RE.test(out1)) return { ok: true, detail: out1 };
+
+    const r2 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW_FALLBACK, 22)), { timeoutMs: 40000 });
+    const s2 = splitPsOutput(r2.stdout); diag = diag.concat(s2.diag);
+    const out = s2.out || out1;
+    const detail = (out || ("mã " + (r2.code != null ? r2.code : code1))) + (diag.length ? " | " + diag.join(" ; ") : "");
+    return { ok: DAW_CLOSED_RE.test(s2.out), detail };
+}
+
+// PROJECT-LOCK-02 — Pj đang KHÓA CỨNG (Chỉ đọc + cấm ghi NTFS) thì DAW KHÔNG mở được file gốc (báo "không có cấp phép để mở tệp này").
+// Cách xử lý: khi mở kèm Pj mà Pj đang khóa -> luôn mở BẢN COPY (bản copy ghi được; file gốc vẫn khóa nguyên vẹn).
+// lockEnabled = cờ công tắc trong Setup; fileLocked = trạng thái THẬT của file trên ổ đĩa. Chỉ cần 1 trong 2 là đủ.
+function needsWorkingCopy({ openProject, projectPath, makeCopy, lockEnabled, fileLocked }) {
+    if (makeCopy) return true;
+    if (!openProject || !projectPath) return false;
+    return !!(lockEnabled || fileLocked);
 }
 async function closeYoutube({ run }) {
     const r = await run("powershell.exe", psArgs(PS_CLOSE_YOUTUBE), { timeoutMs: 20000 });
@@ -180,4 +299,4 @@ async function openDawAndProject(o, deps) {
     return res;
 }
 
-module.exports = { openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_YOUTUBE, exeOf };
+module.exports = { openDawAndProject, STATE_FILE, readState, writeState, clearState, isProcessRunning, shouldSkipYoutube, closeCompanions, closeDaw, closeYoutube, PS_CLOSE_DAW, PS_CLOSE_DAW_FALLBACK, PS_CLOSE_YOUTUBE, exeOf, needsWorkingCopy, splitPsOutput };
