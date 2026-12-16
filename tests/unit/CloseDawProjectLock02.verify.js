@@ -46,13 +46,21 @@ const decode = (args) => Buffer.from(args[args.length - 1], 'base64').toString('
     const F = C.PS_CLOSE_DAW_FALLBACK;
     ok(!/Stop-Process|taskkill|\.Kill\(|TerminateProcess/i.test(F), 'dự phòng: KHÔNG kill tiến trình');
     const keys = F.match(/\$keys\s*=\s*@\(([^)]*)\)/);
-    ok(!!keys && keys[1].replace(/\s/g, '') === "'n','%n','n'", 'dự phòng: chỉ gõ N / Alt+N / N', keys && keys[1]);
+    ok(!!keys && keys[1].replace(/\s/g, '') === "'post','n','%n','post'", 'dự phòng: chỉ gửi/gõ N (gửi thẳng vào hộp thoại) / N / Alt+N / N', keys && keys[1]);
     ok(!/SendWait\(\s*'[^']*'/.test(F) || !/SendWait\(\s*'(y|s|\{ENTER\}|\{ESC\}|~)/i.test(F), 'dự phòng: không gõ Y / S / Enter / Esc');
     ok(!/\{ENTER\}|\{ESC\}|'~'|'y'|'%y'|'s'|'%s'/i.test(F), 'dự phòng: không có phím Yes/Save/Enter/Esc nào trong script');
     ok(/ForegroundIn\(\$ids\)\)\s*\{\s*\[System\.Windows\.Forms\.SendKeys\]::SendWait/.test(F), 'dự phòng: chỉ gõ phím SAU KHI xác nhận cửa sổ đang ở trước thuộc DAW');
     ok(/GetWindow\(h, 4\)/.test(F) && /!IsWindowEnabled\(owner\)/.test(F), 'dự phòng: chỉ nhắm hộp thoại MODAL (cửa sổ chủ đang bị khóa) của chính DAW');
-    ok(/\$pressed -lt \$keys\.Count/.test(F), 'dự phòng: giới hạn số lần gõ (tối đa 3)');
+    ok(/\$pressed -lt \$keys\.Count/.test(F), 'dự phòng: giới hạn số lần gõ (tối đa 4)');
     ok(/DIAG_ADDTYPE_FAILED/.test(F), 'dự phòng: biết báo khi biên dịch phần C# lỗi');
+    // CLOSE-DAW-03 (từ log thật: hộp thoại là #32770 "Studio Pro" 366x132; có thêm cửa sổ bóng đổ CCLShadowWindowClass của plugin làm lệch mục tiêu)
+    ok(/IndexOf\("Shadow"/.test(F), 'dự phòng: bỏ qua cửa sổ bóng đổ của plugin (CCLShadowWindowClass)');
+    ok(/if \(first\.Count > 0\) \{ return first\.ToArray\(\); \}/.test(F) && /if \(dlg\) \{ first\.Add\(h\); \}/.test(F), 'dự phòng: ưu tiên hộp thoại chuẩn #32770');
+    ok(/w > 900 && ht > 500/.test(F), 'dự phòng: bỏ qua cửa sổ chính to của DAW');
+    const pm = F.match(/PostMessage\(h, 0x[0-9A-Fa-f]+, \(IntPtr\)0x[0-9A-Fa-f]+/g) || [];
+    ok(pm.length === 3 && pm.every((x) => /0x4E|0x6E/.test(x)), 'PostN: chỉ gửi phím N (0x4E / 0x6E), không phím nào khác', pm.join(' | '));
+    ok(/\$keys\[\$pressed\] -eq 'post'\) \{ \[DawModal\]::PostN\(\$h\)/.test(F), 'dự phòng: lần đầu gửi N thẳng vào hộp thoại (không cần giành focus)');
+    ok(/keybd_event\(0x12/.test(F), 'dự phòng: mẹo Alt để Windows cho phép đưa hộp thoại lên trước');
 
     // cấu trúc here-string: @' ... '@ (không nở biến), C# không có $ hay `
     const lines = F.split('\n');

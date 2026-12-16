@@ -111,6 +111,8 @@ public class DawModal {
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left; public int top; public int right; public int bottom; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -120,6 +122,7 @@ public class DawModal {
   // (b) lớp hộp thoại chuẩn Windows "#32770"; (c) tiêu đề đúng bằng tên DAW (hộp thoại hay đặt tiêu đề = tên chương trình, cửa sổ chính thì có thêm tên bài);
   // (d) đang ở trước, nhỏ, không kéo giãn được.
   public static IntPtr[] Candidates(uint[] pids, string name) {
+    List<IntPtr> first = new List<IntPtr>();
     List<IntPtr> found = new List<IntPtr>();
     List<IntPtr> weak = new List<IntPtr>();
     IntPtr fg = GetForegroundWindow();
@@ -136,9 +139,14 @@ public class DawModal {
       int w = r.right - r.left; int ht = r.bottom - r.top;
       bool thick = (GetWindowLong(h, -16) & 0x00040000) != 0;
       bool front = (h == fg) && w > 100 && w <= 800 && ht <= 400 && !thick;
-      if (modal || dlg || named) { found.Add(h); } else if (front) { weak.Add(h); }
+      // Bỏ qua: cửa sổ bóng đổ của plugin (lớp *Shadow*) và cửa sổ chính to (không phải hộp thoại).
+      if (ClassOf(h).IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) >= 0) { return true; }
+      if (w > 900 && ht > 500) { return true; }
+      // Ưu tiên số 1: hộp thoại chuẩn Windows (#32770) — đúng hộp thoại "Do you want to save" của Studio Pro (366x132).
+      if (dlg) { first.Add(h); } else if (modal || named) { found.Add(h); } else if (front) { weak.Add(h); }
       return true;
     }, IntPtr.Zero);
+    if (first.Count > 0) { return first.ToArray(); }
     if (found.Count > 0) { return found.ToArray(); }
     return weak.ToArray();
   }
@@ -146,11 +154,19 @@ public class DawModal {
   public static string Title(IntPtr h) { StringBuilder s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string ClassOf(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static bool ForegroundIn(uint[] pids) { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return Has(pids, pid); }
+  // Gửi phím N THẲNG vào hộp thoại (không cần cửa sổ phải đang ở trước) — chỉ phím N, không phím nào khác.
+  public static void PostN(IntPtr h) {
+    PostMessage(h, 0x100, (IntPtr)0x4E, IntPtr.Zero);
+    PostMessage(h, 0x102, (IntPtr)0x6E, IntPtr.Zero);
+    PostMessage(h, 0x101, (IntPtr)0x4E, IntPtr.Zero);
+  }
   public static void Focus(IntPtr h) {
     uint pid;
     uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
     uint me = GetCurrentThreadId();
     bool att = (fgThread != 0 && fgThread != me) && AttachThreadInput(me, fgThread, true);
+    keybd_event(0x12, 0, 0, UIntPtr.Zero);
+    keybd_event(0x12, 0, 2, UIntPtr.Zero);
     ShowWindow(h, 9);
     BringWindowToTop(h);
     SetForegroundWindow(h);
@@ -160,7 +176,7 @@ public class DawModal {
 '@
 if (-not ('DawModal' -as [type])) { 'DIAG_ADDTYPE_FAILED' }
 $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
-$keys = @('n', '%n', 'n')
+$keys = @('post', 'n', '%n', 'post')
 $pressed = 0
 $last = [DateTime]::MinValue
 $seen = @{}
@@ -174,6 +190,7 @@ while ((Get-Date) -lt $end) {
     $k = [string]$h.ToInt64()
     if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_MODAL: title=[' + [DawModal]::Title($h) + '] class=[' + [DawModal]::ClassOf($h) + '] size=' + [DawModal]::Size($h) }
     if ($pressed -lt $keys.Count -and ((Get-Date) - $last).TotalMilliseconds -gt 1500) {
+      if ($keys[$pressed] -eq 'post') { [DawModal]::PostN($h); $pressed++; $last = Get-Date; break }
       [DawModal]::Focus($h)
       Start-Sleep -Milliseconds 300
       if ([DawModal]::ForegroundIn($ids)) { [System.Windows.Forms.SendKeys]::SendWait($keys[$pressed]); $pressed++; $last = Get-Date; break } else { 'DIAG_FOREGROUND_NOT_DAW' }
