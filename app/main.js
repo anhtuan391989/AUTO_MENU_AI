@@ -2514,6 +2514,7 @@ ipcMain.handle("open-project-bundle", async (event, options = {}) => {
         youtubeAsApp,
         autoStartup
     } = options;
+    openBundleLog("open-project-bundle ĐƯỢC GỌI: launchDAW=" + !!launchDAW + " openProject=" + !!openProject + " makeCopy=" + !!makeCopy + " menuTựMở=" + !!autoStartup + " DAW=" + (dawPath || "(trống)") + " Pj=" + (projectPath || "(trống)"));
 
     // PROJECT-LOCK-02: Pj đang KHÓA CỨNG thì DAW không mở được file gốc ("không có cấp phép để mở tệp này") -> tự mở BẢN COPY.
     // Dùng cả cờ trong Setup LẪN trạng thái thật của file (khóa có thể vừa bật/đang áp dụng lúc Menu khởi động). Lỗi đọc trạng thái => coi như không biết, không chặn việc mở.
@@ -2589,6 +2590,8 @@ app.whenReady().then(() => licenseReady).then(() => {
     try {
         const s = readSettingsFile() || {};
         const pj = typeof s.projectPath === "string" ? s.projectPath.trim() : "";
+        // DIAG-02: 1 dòng nhật ký mỗi lần Menu khởi động -> biết Menu (main process) thật sự đọc công tắc nào, ghi vào thư mục nào.
+        openBundleLog("Menu khởi động: Administrator=" + menuIsElevated() + " userData=" + app.getPath("userData") + " | launchDAW=" + s.launchDAW + " projectOpenEnabled=" + s.projectOpenEnabled + " closeCompanionWithMenu=" + s.closeCompanionWithMenu + " projectLockEnabled=" + s.projectLockEnabled + " DAW=" + (s.selectedDAWPath || "(trống)"));
         // Chỉ KHÓA lúc khởi động (không bao giờ mở khóa ở đây) — nếu cài đặt thiếu/hỏng thì file vẫn giữ nguyên trạng thái đang khóa.
         if ((s.projectLockEnabled === true || s.projectLockEnabled === "true") && pj) {
             getProjectLock().apply({ enabled: true, projectPath: pj })
@@ -2599,10 +2602,11 @@ app.whenReady().then(() => licenseReady).then(() => {
 });
 
 // COMPANION-01 — "Đóng DAW và Youtube cùng Menu": chặn thoát 1 lần, đóng DAW (hộp thoại lưu project -> chọn No) + tab YouTube, rồi thoát thật.
-let __companionClosing = false, __companionDone = false;
+let __companionClosing = false, __companionDone = false, __companionBqLogged = false;
 app.on("before-quit", (event) => {
     if (__companionDone) return;
     const st = readSettingsFile() || {};
+    if (!__companionBqLogged) { __companionBqLogged = true; openBundleLog("before-quit: closeCompanionWithMenu=" + st.closeCompanionWithMenu + " DAW=" + (st.selectedDAWPath || "(trống)") + " -> " + ((st.closeCompanionWithMenu === true || st.closeCompanionWithMenu === "true") ? "sẽ đóng DAW" : "KHÔNG đóng DAW (công tắc tắt)")); }
     if (!(st.closeCompanionWithMenu === true || st.closeCompanionWithMenu === "true")) return;
     event.preventDefault();
     if (__companionClosing) return;
