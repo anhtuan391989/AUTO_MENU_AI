@@ -38,6 +38,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // Executable Path trong nhóm Startup & Paths ----
     checkPathIsFile: (filePath) => ipcRenderer.invoke("check-path-is-file", filePath),
 
+    // ---- TUNE-NEW-01: chuột phải TUNE > "Tune New" bật/tắt KeyToneBridge ----
+    tuneNewSet: (enabled) => ipcRenderer.invoke("tune-new-set", !!enabled),
+    tuneNewStatus: () => ipcRenderer.invoke("tune-new-status"),
+
     // ---- Cài đặt lưu trên file (thay localStorage) ----
     loadSettingsSync: () => ipcRenderer.sendSync("load-settings-sync"),
     saveSettingsSync: (data) => ipcRenderer.sendSync("save-settings-sync", data),

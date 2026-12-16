@@ -2351,6 +2351,27 @@ ipcMain.handle("check-path-exists", (event, filePath) => {
     }
 });
 
+// TUNE-NEW-01 — chuột phải TUNE > "Tune New": bật/tắt KeyToneBridge.exe (đọc Key từ tab YouTube -> MIDI xuống Auto-Tune). Mã ở app/keyToneBridge.js.
+let __tuneNewBridge = null;
+function getTuneNewBridge() {
+    if (!__tuneNewBridge) {
+        __tuneNewBridge = require("./keyToneBridge").createBridge({
+            srcDir: RuntimePaths.unpackedPath(path.join(__dirname, "..", "keytone")),
+            workDir: path.join(app.getPath("userData"), "KeyToneBridge"),
+            log: (m) => console.log("[TuneNew] " + m)
+        });
+    }
+    return __tuneNewBridge;
+}
+ipcMain.handle("tune-new-set", (event, enabled) => {
+    try { const b = getTuneNewBridge(); return enabled ? b.start() : b.stop(); }
+    catch (err) { console.error("tune-new-set lỗi:", err); return { ok: false, running: false, message: String((err && err.message) || err) }; }
+});
+ipcMain.handle("tune-new-status", () => {
+    try { return getTuneNewBridge().status(); } catch (err) { return { ok: false, running: false }; }
+});
+app.on("before-quit", () => { try { if (__tuneNewBridge) __tuneNewBridge.stop(); } catch (err) { /* không chặn việc thoát app */ } });
+
 // TASK A55 — Startup & Paths: phân biệt "path tồn tại nhưng là thư mục" với "path tồn tại và
 // là file thật" — checkPathExists (trên) không phân biệt được 2 trường hợp này, mà đặc tả A55
 // yêu cầu DAW Executable Path PHẢI là file, không được là thư mục. Không launch/execute file

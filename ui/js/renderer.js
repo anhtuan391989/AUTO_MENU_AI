@@ -1079,9 +1079,27 @@ function initTuneBypassLockMenu() {
     card.id = "tuneBypassLockCard";
     card.style.cssText = "position:fixed;display:none;z-index:3000;background:#081523;border:1px solid #1f3a57;border-radius:8px;padding:8px 12px;color:#cfe3f7;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5);";
     card.innerHTML = '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">'
-        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>';
+        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>'
+        + '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;margin-top:6px;">'
+        + '<input type="checkbox" id="tuneNewChk" style="cursor:pointer;"><span>Tune New</span></label>'
+        + '<div id="tuneNewMsg" style="display:none;margin-top:4px;font-size:11px;color:#ff8a8a;"></div>';
     document.body.appendChild(card);
     const chk = card.querySelector("#tuneBypassLockChk");
+    // TUNE-NEW-01 — "Tune New": bật/tắt KeyToneBridge (đọc Key tab YouTube -> MIDI xuống Auto-Tune). Nhớ lựa chọn, mở lại Menu tự bật lại.
+    const newChk = card.querySelector("#tuneNewChk");
+    const newMsg = card.querySelector("#tuneNewMsg");
+    const applyTuneNew = (on) => {
+        newMsg.style.display = "none";
+        let p = null;
+        try { p = window.electronAPI?.tuneNewSet?.(on); } catch (e) { p = null; }
+        if (!p || typeof p.then !== "function") return;
+        p.then((r) => {
+            if (on && r && r.ok === false) { newChk.checked = false; setSetting("tuneNew", false); newMsg.textContent = r.message || "Không bật được Tune New"; newMsg.style.display = "block"; }
+        }).catch(() => { /* bỏ qua */ });
+    };
+    newChk.checked = getSetting("tuneNew", false) === true;
+    newChk.addEventListener("change", () => { const on = !!newChk.checked; setSetting("tuneNew", on); applyTuneNew(on); });
+    if (newChk.checked) applyTuneNew(true); // khôi phục sau khi mở lại Menu
     const baseTitle = btn.title || "";
     const syncTitle = (locked) => { btn.title = locked ? "TUNE đang KHOÁ ở OFF (bypass hoàn toàn) — chuột phải, bỏ tick để mở" : baseTitle; };
     chk.checked = __tuneBypassLocked();
@@ -1101,6 +1119,7 @@ function initTuneBypassLockMenu() {
         e.preventDefault();
         if (card.style.display !== "none") { hide(); return; }
         chk.checked = __tuneBypassLocked(); // đọc trạng thái hiện tại mỗi lần mở
+        newChk.checked = getSetting("tuneNew", false) === true;
         card.style.display = "block";
         const r = btn.getBoundingClientRect();
         const w = card.offsetWidth, h = card.offsetHeight;

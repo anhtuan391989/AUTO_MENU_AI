@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Bridge for ToolPro",
+  "version": "1.1",
+  "description": "Do tone bai hat tren YouTube va ghi vao tieu de tab cho KeyTone Bridge",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
