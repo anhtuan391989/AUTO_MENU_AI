@@ -18,7 +18,7 @@ const decode = (args) => Buffer.from(args[args.length - 1], 'base64').toString('
     calls.length = 0;
     let r = await C.closeDaw({ dawPath: 'C:\\D\\Studio Pro.exe', run: mk(['CLOSED_NO_SAVE\r\n']) });
     ok(r.ok === true && calls.length === 1, 'cách cũ bấm được No -> xong, KHÔNG chạy phương án dự phòng', calls.length);
-    ok(/\$TimeoutSec = 3/.test(calls[0]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[0]), 'bước 1 chờ ngắn (3 giây) và nhúng đúng tên DAW');
+    ok(/\$TimeoutSec = 1/.test(calls[0]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[0]), 'bước 1 chờ ngắn (1 giây) và nhúng đúng tên DAW');
 
     calls.length = 0;
     r = await C.closeDaw({ dawPath: 'C:\\D\\Studio Pro.exe', run: mk(['DIAG_BUTTONS: Yes|No\r\nSTILL_RUNNING_NO_DIALOG_BUTTON\r\n', 'DIAG_MODAL: title=[Studio Pro] class=[#32770]\r\nCLOSED_NO_SAVE\r\n']) });

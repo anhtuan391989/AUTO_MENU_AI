@@ -238,7 +238,7 @@ function splitPsOutput(stdout) {
 const DAW_CLOSED_RE = /^(CLOSED|CLOSED_NO_SAVE|NOT_RUNNING)$/;
 const PS_PARAM_HEADER = "param([string]$Exe, [int]$TimeoutSec = 25)";
 
-// CLOSE-DAW-03: 2 bước. Bước 1 (UI Automation, như cũ) chờ ngắn ~3 giây; nếu DAW chưa đóng -> bước 2 (tìm hộp thoại chuẩn của DAW
+// CLOSE-DAW-03: 2 bước. Bước 1 (UI Automation, như cũ) chờ ngắn ~1 giây; nếu DAW chưa đóng -> bước 2 (tìm hộp thoại chuẩn của DAW
 // rồi bấm nút No), chờ tối đa ~20 giây. Khi bấm được thì DAW đóng sau vài giây. Tổng vẫn nằm trong "chốt chặn 70 giây" của main.js.
 async function closeDaw({ dawPath, run }) {
     const exe = exeOf(dawPath);
@@ -250,7 +250,7 @@ async function closeDaw({ dawPath, run }) {
 
     let diag = [], out1 = "", code1 = null;
     try {
-        const r1 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW, 3)), { timeoutMs: 30000 });
+        const r1 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW, 1)), { timeoutMs: 30000 });
         const s1 = splitPsOutput(r1.stdout); out1 = s1.out; diag = diag.concat(s1.diag); code1 = r1.code;
     } catch (e) { diag.push("DIAG_STEP1_ERROR: " + String((e && e.message) || e)); }
     if (DAW_CLOSED_RE.test(out1)) return { ok: true, detail: out1 };
