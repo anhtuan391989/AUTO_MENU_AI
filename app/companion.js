@@ -83,8 +83,9 @@ if (Get-Process -Name $name) { if ($clicked) { 'STILL_RUNNING_AFTER_NO' } else {
 
 // CLOSE-DAW-03 — PHƯƠNG ÁN DỰ PHÒNG khi cách trên (UI Automation) không thấy nút "No" của hộp thoại hỏi lưu.
 // Log thật cho thấy hộp thoại "Do you want to save your changes in ..." của Studio Pro là hộp thoại CHUẨN Windows (lớp #32770) với 3 nút Yes / No / Cancel,
-// còn gõ phím N không có tác dụng. Cách làm: tìm hộp thoại #32770 của chính DAW, rồi BẤM nút số 7 (IDNO = "No") bằng BM_CLICK (không cần giành focus).
-// Chỉ bấm nếu nút số 7 có chữ đúng là "No"/"Không". KHÔNG gõ phím nào, KHÔNG bao giờ chạm Yes (6) hay Cancel (2). Không kill tiến trình.
+// còn gõ phím N không có tác dụng; nút của nó cũng KHÔNG phải nút chuẩn mã 7 (log: NO_BUTTON_ID7). Cách làm: tìm hộp thoại #32770 của chính DAW, rồi
+// (1) nếu có cửa sổ con chữ "No" -> BM_CLICK vào nó; (2) nếu không -> bấm chuột đúng vị trí nút No (có kiểm tra cỡ hộp thoại + điểm bấm thuộc hộp thoại).
+// KHÔNG gõ phím nào, KHÔNG bao giờ nhắm Yes hay Cancel. Không kill tiến trình.
 // Script này chạy RIÊNG (sau cách trên) nên nếu có lỗi cũng không ảnh hưởng cách đóng cũ.
 const PS_CLOSE_DAW_FALLBACK = String.raw`
 param([string]$Exe, [int]$TimeoutSec = 25)
@@ -101,8 +102,15 @@ public class DawModal {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x; public int y; }
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left; public int top; public int right; public int bottom; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   static bool Has(uint[] pids, uint pid) { for (int i = 0; i < pids.Length; i++) { if (pids[i] == pid) { return true; } } return false; }
@@ -120,14 +128,51 @@ public class DawModal {
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.right - r.left) + "x" + (r.bottom - r.top); }
   public static string Title(IntPtr h) { StringBuilder s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string ClassOf(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
-  // Chỉ bấm nút có mã 7 (IDNO của hộp thoại chuẩn) VÀ chữ trên nút đúng là "No" / "Không". Không bao giờ chạm nút Yes (6) hay Cancel (2).
+  // Liệt kê tối đa 12 cửa sổ con của hộp thoại (lớp / chữ / mã) để ghi log chẩn đoán.
+  public static string Children(IntPtr dlg) {
+    StringBuilder sb = new StringBuilder();
+    int n = 0;
+    EnumChildWindows(dlg, delegate(IntPtr h, IntPtr l) {
+      if (n < 12) { sb.Append(ClassOf(h) + "/" + Title(h) + "/" + GetDlgCtrlID(h) + " ; "); n++; }
+      return true;
+    }, IntPtr.Zero);
+    return sb.ToString();
+  }
+  static IntPtr FindNoChild(IntPtr dlg) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(dlg, delegate(IntPtr h, IntPtr l) {
+      string t = Title(h).Replace("&", "").Trim().ToLowerInvariant();
+      if (t == "no" || t == "kh\u00f4ng") { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // Cách 1: có cửa sổ con chữ "No"/"Không" -> BM_CLICK vào đúng nút đó.
+  // Cách 2 (hộp thoại tự vẽ nút, không có cửa sổ con): bấm chuột đúng vị trí nút No (đo từ ảnh thật: 63.9% chiều ngang, 78% chiều cao hộp thoại 366x132).
+  //   Chỉ bấm khi kích thước đúng cỡ hộp thoại đó VÀ điểm bấm đúng là của hộp thoại (WindowFromPoint). Bấm xong trả con trỏ về chỗ cũ.
   public static string ClickNo(IntPtr dlg) {
-    IntPtr b = GetDlgItem(dlg, 7);
-    if (b == IntPtr.Zero) { return "NO_BUTTON_ID7"; }
-    string t = Title(b).Replace("&", "").Trim().ToLowerInvariant();
-    if (t != "no" && t != "kh\u00f4ng") { return "BUTTON7_TEXT=[" + t + "]"; }
-    PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
-    return "CLICKED_NO";
+    IntPtr b = FindNoChild(dlg);
+    if (b != IntPtr.Zero) { PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero); return "CLICKED_NO_BUTTON"; }
+    RECT r;
+    GetWindowRect(dlg, out r);
+    int w = r.right - r.left;
+    int ht = r.bottom - r.top;
+    if (w < 340 || w > 400 || ht < 115 || ht > 150) { return "SIZE_MISMATCH_" + w + "x" + ht; }
+    int x = r.left + (int)(w * 0.639);
+    int y = r.top + (int)(ht * 0.780);
+    POINT pt;
+    pt.x = x;
+    pt.y = y;
+    IntPtr hit = WindowFromPoint(pt);
+    IntPtr root = hit == IntPtr.Zero ? IntPtr.Zero : GetAncestor(hit, 2);
+    if (root != dlg) { return "HIT_OTHER_WINDOW"; }
+    POINT old;
+    GetCursorPos(out old);
+    SetCursorPos(x, y);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+    SetCursorPos(old.x, old.y);
+    return "CLICKED_NO_MOUSE_" + x + "_" + y;
   }
 }
 '@
@@ -143,11 +188,11 @@ while ((Get-Date) -lt $end) {
   [uint32[]]$ids = @($procs | ForEach-Object { [uint32]$_.Id })
   foreach ($h in [DawModal]::Dialogs($ids)) {
     $k = [string]$h.ToInt64()
-    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_DIALOG: title=[' + [DawModal]::Title($h) + '] size=' + [DawModal]::Size($h) }
+    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_DIALOG: title=[' + [DawModal]::Title($h) + '] size=' + [DawModal]::Size($h); 'DIAG_CHILDREN: ' + [DawModal]::Children($h) }
     if ($clicks -lt 5 -and ((Get-Date) - $last).TotalMilliseconds -gt 1000) {
       $r = [DawModal]::ClickNo($h)
       if (-not $seen.ContainsKey($k + $r)) { $seen[$k + $r] = 1; 'DIAG_CLICK: ' + $r }
-      if ($r -eq 'CLICKED_NO') { $clicks++; $last = Get-Date; break }
+      if ($r -like 'CLICKED_NO*') { $clicks++; $last = Get-Date; break }
     }
   }
   Start-Sleep -Milliseconds 250
