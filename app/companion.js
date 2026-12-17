@@ -81,17 +81,14 @@ if ($seen.Count -gt 0) { 'DIAG_BUTTONS: ' + ($seen -join '|') }
 if (Get-Process -Name $name) { if ($clicked) { 'STILL_RUNNING_AFTER_NO' } else { 'STILL_RUNNING_NO_DIALOG_BUTTON' } } else { 'CLOSED' }
 `;
 
-// CLOSE-DAW-02 — PHƯƠNG ÁN DỰ PHÒNG khi cách trên (UI Automation) không thấy/không bấm được nút "No" của hộp thoại hỏi lưu
-// (hay gặp khi DAW tự vẽ hộp thoại bằng khung riêng nên Windows không "thấy" nút). Cách làm:
-//   1) Tìm hộp thoại MODAL của chính DAW (cửa sổ con có cửa sổ chủ đang bị khóa) — không đoán mò cửa sổ nào khác.
-//   2) Đưa hộp thoại lên trước, KIỂM TRA cửa sổ đang ở trước thật sự thuộc DAW, rồi mới gõ phím "N" (= No).
-//      Lần 2 thử Alt+N, lần 3 thử N. Tối đa 3 lần.
-// KHÔNG bao giờ gõ Y / S / Enter / Esc (không thể chọn Yes/Save/Cancel). Không kill tiến trình.
+// CLOSE-DAW-03 — PHƯƠNG ÁN DỰ PHÒNG khi cách trên (UI Automation) không thấy nút "No" của hộp thoại hỏi lưu.
+// Log thật cho thấy hộp thoại "Do you want to save your changes in ..." của Studio Pro là hộp thoại CHUẨN Windows (lớp #32770) với 3 nút Yes / No / Cancel,
+// còn gõ phím N không có tác dụng. Cách làm: tìm hộp thoại #32770 của chính DAW, rồi BẤM nút số 7 (IDNO = "No") bằng BM_CLICK (không cần giành focus).
+// Chỉ bấm nếu nút số 7 có chữ đúng là "No"/"Không". KHÔNG gõ phím nào, KHÔNG bao giờ chạm Yes (6) hay Cancel (2). Không kill tiến trình.
 // Script này chạy RIÊNG (sau cách trên) nên nếu có lỗi cũng không ảnh hưởng cách đóng cũ.
 const PS_CLOSE_DAW_FALLBACK = String.raw`
 param([string]$Exe, [int]$TimeoutSec = 25)
 $ErrorActionPreference = 'SilentlyContinue'
-Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Text;
@@ -102,104 +99,62 @@ public class DawModal {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
-  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
-  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
-  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left; public int top; public int right; public int bottom; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
   static bool Has(uint[] pids, uint pid) { for (int i = 0; i < pids.Length; i++) { if (pids[i] == pid) { return true; } } return false; }
-  // Hộp thoại của DAW = cửa sổ cấp cao đang hiện, thuộc DAW, thoả MỘT trong: (a) cửa sổ chủ đang bị khóa (modal);
-  // (b) lớp hộp thoại chuẩn Windows "#32770"; (c) tiêu đề đúng bằng tên DAW (hộp thoại hay đặt tiêu đề = tên chương trình, cửa sổ chính thì có thêm tên bài);
-  // (d) đang ở trước, nhỏ, không kéo giãn được.
-  public static IntPtr[] Candidates(uint[] pids, string name) {
-    List<IntPtr> first = new List<IntPtr>();
+  // Hộp thoại "Do you want to save your changes" của Studio Pro là hộp thoại chuẩn Windows (lớp #32770) của chính DAW.
+  public static IntPtr[] Dialogs(uint[] pids) {
     List<IntPtr> found = new List<IntPtr>();
-    List<IntPtr> weak = new List<IntPtr>();
-    IntPtr fg = GetForegroundWindow();
     EnumWindows(delegate(IntPtr h, IntPtr l) {
       uint pid;
       GetWindowThreadProcessId(h, out pid);
-      if (!Has(pids, pid) || !IsWindowVisible(h)) { return true; }
-      IntPtr owner = GetWindow(h, 4);
-      bool modal = owner != IntPtr.Zero && !IsWindowEnabled(owner);
-      bool dlg = ClassOf(h) == "#32770";
-      bool named = name.Length > 0 && string.Equals(Title(h).Trim(), name, StringComparison.OrdinalIgnoreCase);
-      RECT r;
-      GetWindowRect(h, out r);
-      int w = r.right - r.left; int ht = r.bottom - r.top;
-      bool thick = (GetWindowLong(h, -16) & 0x00040000) != 0;
-      bool front = (h == fg) && w > 100 && w <= 800 && ht <= 400 && !thick;
-      // Bỏ qua: cửa sổ bóng đổ của plugin (lớp *Shadow*) và cửa sổ chính to (không phải hộp thoại).
-      if (ClassOf(h).IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) >= 0) { return true; }
-      if (w > 900 && ht > 500) { return true; }
-      // Ưu tiên số 1: hộp thoại chuẩn Windows (#32770) — đúng hộp thoại "Do you want to save" của Studio Pro (366x132).
-      if (dlg) { first.Add(h); } else if (modal || named) { found.Add(h); } else if (front) { weak.Add(h); }
+      if (Has(pids, pid) && IsWindowVisible(h) && ClassOf(h) == "#32770") { found.Add(h); }
       return true;
     }, IntPtr.Zero);
-    if (first.Count > 0) { return first.ToArray(); }
-    if (found.Count > 0) { return found.ToArray(); }
-    return weak.ToArray();
+    return found.ToArray();
   }
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.right - r.left) + "x" + (r.bottom - r.top); }
   public static string Title(IntPtr h) { StringBuilder s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string ClassOf(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
-  public static bool ForegroundIn(uint[] pids) { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return Has(pids, pid); }
-  // Gửi phím N THẲNG vào hộp thoại (không cần cửa sổ phải đang ở trước) — chỉ phím N, không phím nào khác.
-  public static void PostN(IntPtr h) {
-    PostMessage(h, 0x100, (IntPtr)0x4E, IntPtr.Zero);
-    PostMessage(h, 0x102, (IntPtr)0x6E, IntPtr.Zero);
-    PostMessage(h, 0x101, (IntPtr)0x4E, IntPtr.Zero);
-  }
-  public static void Focus(IntPtr h) {
-    uint pid;
-    uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
-    uint me = GetCurrentThreadId();
-    bool att = (fgThread != 0 && fgThread != me) && AttachThreadInput(me, fgThread, true);
-    keybd_event(0x12, 0, 0, UIntPtr.Zero);
-    keybd_event(0x12, 0, 2, UIntPtr.Zero);
-    ShowWindow(h, 9);
-    BringWindowToTop(h);
-    SetForegroundWindow(h);
-    if (att) { AttachThreadInput(me, fgThread, false); }
+  // Chỉ bấm nút có mã 7 (IDNO của hộp thoại chuẩn) VÀ chữ trên nút đúng là "No" / "Không". Không bao giờ chạm nút Yes (6) hay Cancel (2).
+  public static string ClickNo(IntPtr dlg) {
+    IntPtr b = GetDlgItem(dlg, 7);
+    if (b == IntPtr.Zero) { return "NO_BUTTON_ID7"; }
+    string t = Title(b).Replace("&", "").Trim().ToLowerInvariant();
+    if (t != "no" && t != "kh\u00f4ng") { return "BUTTON7_TEXT=[" + t + "]"; }
+    PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    return "CLICKED_NO";
   }
 }
 '@
 if (-not ('DawModal' -as [type])) { 'DIAG_ADDTYPE_FAILED' }
 $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
-$keys = @('post', 'n', '%n', 'post')
-$pressed = 0
+$clicks = 0
 $last = [DateTime]::MinValue
 $seen = @{}
 $end = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $end) {
   $procs = @(Get-Process -Name $name)
-  if ($procs.Count -eq 0) { if ($pressed -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' }; exit 0 }
+  if ($procs.Count -eq 0) { if ($clicks -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' }; exit 0 }
   [uint32[]]$ids = @($procs | ForEach-Object { [uint32]$_.Id })
-  $dlgs = [DawModal]::Candidates($ids, $name)
-  foreach ($h in $dlgs) {
+  foreach ($h in [DawModal]::Dialogs($ids)) {
     $k = [string]$h.ToInt64()
-    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_MODAL: title=[' + [DawModal]::Title($h) + '] class=[' + [DawModal]::ClassOf($h) + '] size=' + [DawModal]::Size($h) }
-    if ($pressed -lt $keys.Count -and ((Get-Date) - $last).TotalMilliseconds -gt 1500) {
-      if ($keys[$pressed] -eq 'post') { [DawModal]::PostN($h); $pressed++; $last = Get-Date; break }
-      [DawModal]::Focus($h)
-      Start-Sleep -Milliseconds 300
-      if ([DawModal]::ForegroundIn($ids)) { [System.Windows.Forms.SendKeys]::SendWait($keys[$pressed]); $pressed++; $last = Get-Date; break } else { 'DIAG_FOREGROUND_NOT_DAW' }
+    if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; 'DIAG_DIALOG: title=[' + [DawModal]::Title($h) + '] size=' + [DawModal]::Size($h) }
+    if ($clicks -lt 5 -and ((Get-Date) - $last).TotalMilliseconds -gt 1000) {
+      $r = [DawModal]::ClickNo($h)
+      if (-not $seen.ContainsKey($k + $r)) { $seen[$k + $r] = 1; 'DIAG_CLICK: ' + $r }
+      if ($r -eq 'CLICKED_NO') { $clicks++; $last = Get-Date; break }
     }
   }
-  Start-Sleep -Milliseconds 400
+  Start-Sleep -Milliseconds 250
 }
-if (@(Get-Process -Name $name).Count -eq 0) { if ($pressed -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' } } elseif ($pressed -gt 0) { 'STILL_RUNNING_AFTER_KEYS' } else { 'STILL_RUNNING_NO_MODAL_DIALOG' }
+if (@(Get-Process -Name $name).Count -eq 0) { if ($clicks -gt 0) { 'CLOSED_NO_SAVE' } else { 'CLOSED' } } elseif ($clicks -gt 0) { 'STILL_RUNNING_AFTER_CLICK' } else { 'STILL_RUNNING_NO_MODAL_DIALOG' }
 `;
+
 
 // PowerShell: đóng TAB YouTube (không đóng cả cửa sổ trình duyệt): đưa cửa sổ lên trước, XÁC NHẬN cửa sổ trước mặt đúng là YouTube, rồi Ctrl+W.
 const PS_CLOSE_YOUTUBE = String.raw`
@@ -238,8 +193,8 @@ function splitPsOutput(stdout) {
 const DAW_CLOSED_RE = /^(CLOSED|CLOSED_NO_SAVE|NOT_RUNNING)$/;
 const PS_PARAM_HEADER = "param([string]$Exe, [int]$TimeoutSec = 25)";
 
-// CLOSE-DAW-02: 2 bước. Bước 1 (UI Automation, như cũ) chờ ngắn ~10 giây; nếu DAW chưa đóng -> bước 2 (tìm hộp thoại modal của DAW
-// rồi gõ phím N = No), chờ thêm ~22 giây. Tổng vẫn nằm trong "chốt chặn 70 giây" của main.js.
+// CLOSE-DAW-03: 2 bước. Bước 1 (UI Automation, như cũ) chờ ngắn ~3 giây; nếu DAW chưa đóng -> bước 2 (tìm hộp thoại chuẩn của DAW
+// rồi bấm nút No), chờ tối đa ~20 giây. Khi bấm được thì DAW đóng sau vài giây. Tổng vẫn nằm trong "chốt chặn 70 giây" của main.js.
 async function closeDaw({ dawPath, run }) {
     const exe = exeOf(dawPath);
     if (!exe) return { ok: false, detail: "Chưa có đường dẫn DAW." };
@@ -250,12 +205,12 @@ async function closeDaw({ dawPath, run }) {
 
     let diag = [], out1 = "", code1 = null;
     try {
-        const r1 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW, 10)), { timeoutMs: 30000 });
+        const r1 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW, 3)), { timeoutMs: 30000 });
         const s1 = splitPsOutput(r1.stdout); out1 = s1.out; diag = diag.concat(s1.diag); code1 = r1.code;
     } catch (e) { diag.push("DIAG_STEP1_ERROR: " + String((e && e.message) || e)); }
     if (DAW_CLOSED_RE.test(out1)) return { ok: true, detail: out1 };
 
-    const r2 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW_FALLBACK, 22)), { timeoutMs: 40000 });
+    const r2 = await run("powershell.exe", psArgs(build(PS_CLOSE_DAW_FALLBACK, 20)), { timeoutMs: 40000 });
     const s2 = splitPsOutput(r2.stdout); diag = diag.concat(s2.diag);
     const out = s2.out || out1;
     const detail = (out || ("mã " + (r2.code != null ? r2.code : code1))) + (diag.length ? " | " + diag.join(" ; ") : "");

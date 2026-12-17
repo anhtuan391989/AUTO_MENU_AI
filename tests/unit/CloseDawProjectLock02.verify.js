@@ -18,12 +18,12 @@ const decode = (args) => Buffer.from(args[args.length - 1], 'base64').toString('
     calls.length = 0;
     let r = await C.closeDaw({ dawPath: 'C:\\D\\Studio Pro.exe', run: mk(['CLOSED_NO_SAVE\r\n']) });
     ok(r.ok === true && calls.length === 1, 'cách cũ bấm được No -> xong, KHÔNG chạy phương án dự phòng', calls.length);
-    ok(/\$TimeoutSec = 10/.test(calls[0]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[0]), 'bước 1 chờ ngắn (10 giây) và nhúng đúng tên DAW');
+    ok(/\$TimeoutSec = 3/.test(calls[0]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[0]), 'bước 1 chờ ngắn (3 giây) và nhúng đúng tên DAW');
 
     calls.length = 0;
     r = await C.closeDaw({ dawPath: 'C:\\D\\Studio Pro.exe', run: mk(['DIAG_BUTTONS: Yes|No\r\nSTILL_RUNNING_NO_DIALOG_BUTTON\r\n', 'DIAG_MODAL: title=[Studio Pro] class=[#32770]\r\nCLOSED_NO_SAVE\r\n']) });
     ok(r.ok === true && calls.length === 2, 'cách cũ không xong -> chạy phương án dự phòng -> đóng được', JSON.stringify(r));
-    ok(/DawModal/.test(calls[1]) && /\$TimeoutSec = 22/.test(calls[1]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[1]) && !/param\(/.test(calls[1]), 'bước 2 là script dự phòng, chờ 22 giây, nhúng đúng tên DAW');
+    ok(/DawModal/.test(calls[1]) && /\$TimeoutSec = 20/.test(calls[1]) && /\$Exe = 'Studio Pro\.exe'/.test(calls[1]) && !/param\(/.test(calls[1]), 'bước 2 là script dự phòng, chờ 20 giây, nhúng đúng tên DAW');
 
     calls.length = 0;
     r = await C.closeDaw({ dawPath: 'C:\\D\\Studio Pro.exe', run: mk(['STILL_RUNNING_NO_DIALOG_BUTTON', 'DIAG_MODAL: title=[Studio Pro] class=[Qt5QWindowIcon]\r\nDIAG_FOREGROUND_NOT_DAW\r\nSTILL_RUNNING_NO_MODAL_DIALOG']) });
@@ -41,26 +41,19 @@ const decode = (args) => Buffer.from(args[args.length - 1], 'base64').toString('
     ok(s.out === 'CLOSED' && s.diag.length === 2, 'tách dòng kết quả / dòng chẩn đoán');
   }
 
-  // ---------- 2) an toàn của script dự phòng ----------
+  // ---------- 2) an toàn của script dự phòng (bấm nút No chuẩn Windows) ----------
   {
     const F = C.PS_CLOSE_DAW_FALLBACK;
     ok(!/Stop-Process|taskkill|\.Kill\(|TerminateProcess/i.test(F), 'dự phòng: KHÔNG kill tiến trình');
-    const keys = F.match(/\$keys\s*=\s*@\(([^)]*)\)/);
-    ok(!!keys && keys[1].replace(/\s/g, '') === "'post','n','%n','post'", 'dự phòng: chỉ gửi/gõ N (gửi thẳng vào hộp thoại) / N / Alt+N / N', keys && keys[1]);
-    ok(!/SendWait\(\s*'[^']*'/.test(F) || !/SendWait\(\s*'(y|s|\{ENTER\}|\{ESC\}|~)/i.test(F), 'dự phòng: không gõ Y / S / Enter / Esc');
-    ok(!/\{ENTER\}|\{ESC\}|'~'|'y'|'%y'|'s'|'%s'/i.test(F), 'dự phòng: không có phím Yes/Save/Enter/Esc nào trong script');
-    ok(/ForegroundIn\(\$ids\)\)\s*\{\s*\[System\.Windows\.Forms\.SendKeys\]::SendWait/.test(F), 'dự phòng: chỉ gõ phím SAU KHI xác nhận cửa sổ đang ở trước thuộc DAW');
-    ok(/GetWindow\(h, 4\)/.test(F) && /!IsWindowEnabled\(owner\)/.test(F), 'dự phòng: chỉ nhắm hộp thoại MODAL (cửa sổ chủ đang bị khóa) của chính DAW');
-    ok(/\$pressed -lt \$keys\.Count/.test(F), 'dự phòng: giới hạn số lần gõ (tối đa 4)');
-    ok(/DIAG_ADDTYPE_FAILED/.test(F), 'dự phòng: biết báo khi biên dịch phần C# lỗi');
-    // CLOSE-DAW-03 (từ log thật: hộp thoại là #32770 "Studio Pro" 366x132; có thêm cửa sổ bóng đổ CCLShadowWindowClass của plugin làm lệch mục tiêu)
-    ok(/IndexOf\("Shadow"/.test(F), 'dự phòng: bỏ qua cửa sổ bóng đổ của plugin (CCLShadowWindowClass)');
-    ok(/if \(first\.Count > 0\) \{ return first\.ToArray\(\); \}/.test(F) && /if \(dlg\) \{ first\.Add\(h\); \}/.test(F), 'dự phòng: ưu tiên hộp thoại chuẩn #32770');
-    ok(/w > 900 && ht > 500/.test(F), 'dự phòng: bỏ qua cửa sổ chính to của DAW');
-    const pm = F.match(/PostMessage\(h, 0x[0-9A-Fa-f]+, \(IntPtr\)0x[0-9A-Fa-f]+/g) || [];
-    ok(pm.length === 3 && pm.every((x) => /0x4E|0x6E/.test(x)), 'PostN: chỉ gửi phím N (0x4E / 0x6E), không phím nào khác', pm.join(' | '));
-    ok(/\$keys\[\$pressed\] -eq 'post'\) \{ \[DawModal\]::PostN\(\$h\)/.test(F), 'dự phòng: lần đầu gửi N thẳng vào hộp thoại (không cần giành focus)');
-    ok(/keybd_event\(0x12/.test(F), 'dự phòng: mẹo Alt để Windows cho phép đưa hộp thoại lên trước');
+    ok(!/SendKeys|SendWait|keybd_event|SendInput/i.test(F), 'dự phòng: KHÔNG gõ phím nào (bỏ hẳn cách gõ phím)');
+    ok(/GetDlgItem\(dlg, 7\)/.test(F), 'dự phòng: chỉ lấy nút số 7 (IDNO = No)');
+    ok(!/GetDlgItem\(dlg, (1|2|6)\)/.test(F) && !/\b(IDYES|IDCANCEL|IDOK)\b/.test(F), 'dự phòng: không chạm nút Yes(6)/Cancel(2)/OK(1)');
+    ok(/t != "no" && t != "kh\\u00f4ng"/.test(F) && /return "BUTTON7_TEXT=/.test(F), 'dự phòng: chỉ bấm khi chữ trên nút là "No"/"Không", ngược lại không làm gì');
+    const pm = F.match(/PostMessage\([^;]*;/g) || [];
+    ok(pm.filter((x) => !/^PostMessage\(IntPtr|^PostMessage\(h, uint/.test(x)).length === 1 && /PostMessage\(b, 0x00F5, IntPtr\.Zero, IntPtr\.Zero\)/.test(F), 'dự phòng: chỉ gửi đúng 1 loại thông điệp: BM_CLICK (0x00F5) vào nút No', pm.join(' | '));
+    ok(/ClassOf\(h\) == "#32770"/.test(F) && /Has\(pids, pid\)/.test(F) && /IsWindowVisible\(h\)/.test(F), 'dự phòng: chỉ nhắm hộp thoại chuẩn #32770 đang hiện của CHÍNH tiến trình DAW');
+    ok(/\$clicks -lt 5/.test(F), 'dự phòng: giới hạn số lần bấm (tối đa 5)');
+    ok(/DIAG_ADDTYPE_FAILED/.test(F) && /DIAG_CLICK/.test(F) && /DIAG_DIALOG/.test(F), 'dự phòng: ghi chẩn đoán (biên dịch C# lỗi / hộp thoại thấy / kết quả bấm)');
 
     // cấu trúc here-string: @' ... '@ (không nở biến), C# không có $ hay `
     const lines = F.split('\n');
