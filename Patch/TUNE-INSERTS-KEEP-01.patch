@@ -23,10 +23,10 @@ index d2ee333..ee79e85 100644
  }
 diff --git a/tests/unit/TuneInsertsKeep01.verify.js b/tests/unit/TuneInsertsKeep01.verify.js
 new file mode 100644
-index 0000000..da6484b
+index 0000000..c283d05
 --- /dev/null
 +++ b/tests/unit/TuneInsertsKeep01.verify.js
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,158 @@
 +/**
 + * TuneInsertsKeep01.verify.js — TUNE-INSERTS-KEEP-01
 + * Nút TUNE: mặc định BẬT mỗi lần mở Menu (không nhớ trạng thái lần trước) và KHÔNG đổi từ BẬT sang TẮT chỉ vì tắt hết INSERTS.
@@ -73,6 +73,17 @@ index 0000000..da6484b
 +    ok(m.win.__presetsInsertsLocked() === false && m.win.__insertsLockSettling() === true, 'bật lại 1 mic: mở khoá, vài giây đầu vẫn "đang ổn định"');
 +    clock.t += 1600;
 +    ok(m.win.__insertsLockSettling() === false, 'sau 1,6 giây: hết "đang ổn định"');
++    const c2 = { t: 2000000 };
++    const two = runMicMode(true, c2);
++    two.set(false, true); // 2 mic đang dùng, CHỈ tắt INSERTS MIC 1
++    ok(two.win.__presetsInsertsLocked() === false, '2 mic, chỉ tắt MIC 1: 6 nút KHÔNG bị khoá (như cũ)');
++    ok(two.win.__insertsAnyOff() === true && two.win.__insertsLockSettling() === true, '2 mic, chỉ tắt MIC 1: báo "có INSERTS tắt" + đang ổn định');
++    c2.t += 1600;
++    ok(two.win.__insertsAnyOff() === true && two.win.__insertsLockSettling() === false, 'sau 1,6 giây: vẫn báo có INSERTS tắt, hết ổn định');
++    two.set(true, true);
++    ok(two.win.__insertsAnyOff() === false && two.win.__insertsLockSettling() === true, 'bật lại MIC 1: không còn INSERTS tắt, vài giây đầu vẫn ổn định');
++    two.set(true, false); c2.t += 1600;
++    ok(two.win.__insertsAnyOff() === true, '2 mic, chỉ tắt MIC 2: cũng báo có INSERTS tắt');
 +    const one = runMicMode(false, { t: 5 });
 +    one.set(false, true);
 +    ok(one.win.__presetsInsertsLocked() === true, '1 mic: tắt INSERTS MIC 1 là khoá (mic 2 ẩn không tính) — như cũ');
@@ -88,7 +99,7 @@ index 0000000..da6484b
 +        DAW_STATE_CONTROLS: { TUNE: { on: 'TUNE_BYPASS', values: { on: 127, off: 0 } }, LOFI: { on: 'LOFI_STATE', values: { on: 0, off: 127 } } },
 +        getMidiOutMapping: (a) => mappings[a] || null,
 +    };
-+    const win = { ActionRegistry: AR, __presetsInsertsLocked: () => env.locked, __insertsLockSettling: () => env.settling };
++    const win = { ActionRegistry: AR, __presetsInsertsLocked: () => env.locked, __insertsAnyOff: () => env.anyOff, __insertsLockSettling: () => env.settling };
 +    const sb = {
 +        window: win,
 +        document: { getElementById: () => null, querySelector: (s) => (s.includes('data-tune-btn') ? tune : s.includes('data-lofi-btn') ? lofi : null) },
@@ -119,7 +130,10 @@ index 0000000..da6484b
 +    ok(R.tune.set.has('active') && R.tune.text === 'TUNE ON', 'DAW báo Tune bật lại -> nút về TUNE ON');
 +    env.locked = true;
 +    ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active') && R.tune.text === 'TUNE ON', 'TẮT HẾT INSERTS (khoá): tin "Tune tắt" từ DAW KHÔNG đổi nút (vẫn TUNE ON)');
-+    env.locked = false; env.settling = true;
++    env.locked = false; env.anyOff = true; // ĐÚNG ca của Khói: 2 mic, chỉ tắt INSERTS MIC 1 (không khoá 6 nút)
++    ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active') && R.tune.text === 'TUNE ON', '2 MIC, CHỈ TẮT INSERTS MIC 1: tin "Tune tắt" từ DAW KHÔNG đổi nút (vẫn TUNE ON)');
++    env.anyOff = false;
++    env.settling = true;
 +    ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active'), 'vừa mở khoá lại (đang ổn định): vẫn giữ TUNE ON');
 +    env.settling = false;
 +    R.apply(tuneOff);
@@ -172,18 +186,21 @@ index 0000000..da6484b
 +console.log(`\n==== TuneInsertsKeep01: ${pass} OK, ${fail} FAIL ====`);
 +process.exit(fail ? 1 : 0);
 diff --git a/ui/js/micMode.js b/ui/js/micMode.js
-index 4945a17..c8405ae 100644
+index 4945a17..234dff7 100644
 --- a/ui/js/micMode.js
 +++ b/ui/js/micMode.js
-@@ -107,13 +107,19 @@
+@@ -107,13 +107,23 @@
          var b = document.getElementById(id);
          return !b || b.classList.contains("active"); // chưa có nút INSERTS thì không khoá nhầm
      }
-+    var lockChangedAt = 0; // TUNE-INSERTS-KEEP-01: thời điểm khoá/mở khoá gần nhất (để renderer.js bỏ qua tin phản hồi DAW dội về ngay sau đó)
++    var lockChangedAt = 0; // TUNE-INSERTS-KEEP-01: thời điểm INSERTS đổi gần nhất (để renderer.js bỏ qua tin phản hồi DAW dội về ngay sau đó)
++    var anyOff = false, insertsSig = ""; // anyOff = có ÍT NHẤT 1 INSERTS (mic đang dùng) đang TẮT
      function updateLock() {
-+        var was = locked;
++        var m1 = insertsOn("mic1InsertsBtn"), m2 = !useMic2() || insertsOn("mic2InsertsBtn");
++        anyOff = !(m1 && m2);
++        var sig = (m1 ? "1" : "0") + (m2 ? "1" : "0");
++        if (sig !== insertsSig) { if (insertsSig !== "") lockChangedAt = Date.now(); insertsSig = sig; } // bất kỳ INSERTS nào đổi (kể cả chỉ MIC 1 khi MIC 2 còn bật)
          locked = !(insertsOn("mic1InsertsBtn") || (useMic2() && insertsOn("mic2InsertsBtn")));
-+        if (locked !== was) lockChangedAt = Date.now();
          lockedButtons().forEach(function (b) {
              b.classList.toggle("inserts-locked", locked);
              b.setAttribute("aria-disabled", locked ? "true" : "false");
@@ -191,12 +208,13 @@ index 4945a17..c8405ae 100644
      }
 +    // TUNE-INSERTS-KEEP-01 — chỉ ĐỌC trạng thái khoá cho renderer.js: tắt hết INSERTS chỉ là "không cho dùng", KHÔNG được làm nút TUNE đổi từ BẬT sang TẮT.
 +    window.__presetsInsertsLocked = function () { return locked; };
++    window.__insertsAnyOff = function () { return anyOff; }; // có ít nhất 1 INSERTS tắt (kể cả khi mic kia còn bật)
 +    window.__insertsLockSettling = function () { return lockChangedAt > 0 && (Date.now() - lockChangedAt) < 1500; };
      function block(e) {
          if (!locked) return;
          var b = e.target && e.target.closest ? e.target.closest(".preset-btn") : null;
 diff --git a/ui/js/renderer.js b/ui/js/renderer.js
-index 035f25b..1ac4cc3 100644
+index 035f25b..38450a3 100644
 --- a/ui/js/renderer.js
 +++ b/ui/js/renderer.js
 @@ -768,6 +768,13 @@ function dawFbButton(control) {
@@ -205,10 +223,10 @@ index 035f25b..1ac4cc3 100644
  }
 +// TUNE-INSERTS-KEEP-01 — nút TUNE mặc định BẬT mỗi lần mở Menu (không nhớ trạng thái lần trước) và KHÔNG tự đổi sang TẮT chỉ vì tắt hết INSERTS.
 +// Tắt hết INSERTS (micMode.js) chỉ KHOÁ 6 nút, không đụng trạng thái Tune. Nhưng DAW hay dội tin phản hồi (CC bypass Auto-Tune) lúc Inserts đổi và lúc Menu vừa mở
-+// (trạng thái cũ của DAW) -> trước đây applyDawFeedback đổi nút thành "TẮT TUNE". Nay bỏ qua tin phản hồi TUNE trong 3 trường hợp dưới đây.
++// (trạng thái cũ của DAW) -> trước đây applyDawFeedback đổi nút thành "TẮT TUNE". Nay bỏ qua tin phản hồi TUNE khi: có BẤT KỲ INSERTS nào đang tắt (kể cả chỉ MIC 1 khi MIC 2 còn bật), vừa đổi INSERTS, hoặc 3 giây đầu sau khi mở Menu.
 +const __TUNE_BOOT_HOLD_UNTIL = Date.now() + 3000; // 3 giây đầu sau khi mở Menu: không để tin cũ của DAW đè mặc định TUNE ON
 +function __tuneFeedbackHeld() {
-+    try { return Date.now() < __TUNE_BOOT_HOLD_UNTIL || !!window.__presetsInsertsLocked?.() || !!window.__insertsLockSettling?.(); } catch (e) { return false; }
++    try { return Date.now() < __TUNE_BOOT_HOLD_UNTIL || !!window.__insertsAnyOff?.() || !!window.__presetsInsertsLocked?.() || !!window.__insertsLockSettling?.(); } catch (e) { return false; }
 +}
  function dawFbIsOn(control, btn) { return control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active"); }
  function dawFbSetOn(control, btn, on) {

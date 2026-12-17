@@ -44,6 +44,17 @@ console.log('== A. micMode.js công bố trạng thái khoá ==');
     ok(m.win.__presetsInsertsLocked() === false && m.win.__insertsLockSettling() === true, 'bật lại 1 mic: mở khoá, vài giây đầu vẫn "đang ổn định"');
     clock.t += 1600;
     ok(m.win.__insertsLockSettling() === false, 'sau 1,6 giây: hết "đang ổn định"');
+    const c2 = { t: 2000000 };
+    const two = runMicMode(true, c2);
+    two.set(false, true); // 2 mic đang dùng, CHỈ tắt INSERTS MIC 1
+    ok(two.win.__presetsInsertsLocked() === false, '2 mic, chỉ tắt MIC 1: 6 nút KHÔNG bị khoá (như cũ)');
+    ok(two.win.__insertsAnyOff() === true && two.win.__insertsLockSettling() === true, '2 mic, chỉ tắt MIC 1: báo "có INSERTS tắt" + đang ổn định');
+    c2.t += 1600;
+    ok(two.win.__insertsAnyOff() === true && two.win.__insertsLockSettling() === false, 'sau 1,6 giây: vẫn báo có INSERTS tắt, hết ổn định');
+    two.set(true, true);
+    ok(two.win.__insertsAnyOff() === false && two.win.__insertsLockSettling() === true, 'bật lại MIC 1: không còn INSERTS tắt, vài giây đầu vẫn ổn định');
+    two.set(true, false); c2.t += 1600;
+    ok(two.win.__insertsAnyOff() === true, '2 mic, chỉ tắt MIC 2: cũng báo có INSERTS tắt');
     const one = runMicMode(false, { t: 5 });
     one.set(false, true);
     ok(one.win.__presetsInsertsLocked() === true, '1 mic: tắt INSERTS MIC 1 là khoá (mic 2 ẩn không tính) — như cũ');
@@ -59,7 +70,7 @@ function feedbackRuntime(env) {
         DAW_STATE_CONTROLS: { TUNE: { on: 'TUNE_BYPASS', values: { on: 127, off: 0 } }, LOFI: { on: 'LOFI_STATE', values: { on: 0, off: 127 } } },
         getMidiOutMapping: (a) => mappings[a] || null,
     };
-    const win = { ActionRegistry: AR, __presetsInsertsLocked: () => env.locked, __insertsLockSettling: () => env.settling };
+    const win = { ActionRegistry: AR, __presetsInsertsLocked: () => env.locked, __insertsAnyOff: () => env.anyOff, __insertsLockSettling: () => env.settling };
     const sb = {
         window: win,
         document: { getElementById: () => null, querySelector: (s) => (s.includes('data-tune-btn') ? tune : s.includes('data-lofi-btn') ? lofi : null) },
@@ -90,7 +101,10 @@ console.log('== B. Tin phản hồi DAW không được đổi TUNE khi khoá In
     ok(R.tune.set.has('active') && R.tune.text === 'TUNE ON', 'DAW báo Tune bật lại -> nút về TUNE ON');
     env.locked = true;
     ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active') && R.tune.text === 'TUNE ON', 'TẮT HẾT INSERTS (khoá): tin "Tune tắt" từ DAW KHÔNG đổi nút (vẫn TUNE ON)');
-    env.locked = false; env.settling = true;
+    env.locked = false; env.anyOff = true; // ĐÚNG ca của Khói: 2 mic, chỉ tắt INSERTS MIC 1 (không khoá 6 nút)
+    ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active') && R.tune.text === 'TUNE ON', '2 MIC, CHỈ TẮT INSERTS MIC 1: tin "Tune tắt" từ DAW KHÔNG đổi nút (vẫn TUNE ON)');
+    env.anyOff = false;
+    env.settling = true;
     ok(R.apply(tuneOff).length === 0 && R.tune.set.has('active'), 'vừa mở khoá lại (đang ổn định): vẫn giữ TUNE ON');
     env.settling = false;
     R.apply(tuneOff);

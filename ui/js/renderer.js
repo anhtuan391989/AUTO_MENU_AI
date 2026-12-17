@@ -770,10 +770,10 @@ function dawFbButton(control) {
 }
 // TUNE-INSERTS-KEEP-01 — nút TUNE mặc định BẬT mỗi lần mở Menu (không nhớ trạng thái lần trước) và KHÔNG tự đổi sang TẮT chỉ vì tắt hết INSERTS.
 // Tắt hết INSERTS (micMode.js) chỉ KHOÁ 6 nút, không đụng trạng thái Tune. Nhưng DAW hay dội tin phản hồi (CC bypass Auto-Tune) lúc Inserts đổi và lúc Menu vừa mở
-// (trạng thái cũ của DAW) -> trước đây applyDawFeedback đổi nút thành "TẮT TUNE". Nay bỏ qua tin phản hồi TUNE trong 3 trường hợp dưới đây.
+// (trạng thái cũ của DAW) -> trước đây applyDawFeedback đổi nút thành "TẮT TUNE". Nay bỏ qua tin phản hồi TUNE khi: có BẤT KỲ INSERTS nào đang tắt (kể cả chỉ MIC 1 khi MIC 2 còn bật), vừa đổi INSERTS, hoặc 3 giây đầu sau khi mở Menu.
 const __TUNE_BOOT_HOLD_UNTIL = Date.now() + 3000; // 3 giây đầu sau khi mở Menu: không để tin cũ của DAW đè mặc định TUNE ON
 function __tuneFeedbackHeld() {
-    try { return Date.now() < __TUNE_BOOT_HOLD_UNTIL || !!window.__presetsInsertsLocked?.() || !!window.__insertsLockSettling?.(); } catch (e) { return false; }
+    try { return Date.now() < __TUNE_BOOT_HOLD_UNTIL || !!window.__insertsAnyOff?.() || !!window.__presetsInsertsLocked?.() || !!window.__insertsLockSettling?.(); } catch (e) { return false; }
 }
 function dawFbIsOn(control, btn) { return control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active"); }
 function dawFbSetOn(control, btn, on) {

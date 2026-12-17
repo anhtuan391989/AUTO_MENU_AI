@@ -107,11 +107,14 @@
         var b = document.getElementById(id);
         return !b || b.classList.contains("active"); // chưa có nút INSERTS thì không khoá nhầm
     }
-    var lockChangedAt = 0; // TUNE-INSERTS-KEEP-01: thời điểm khoá/mở khoá gần nhất (để renderer.js bỏ qua tin phản hồi DAW dội về ngay sau đó)
+    var lockChangedAt = 0; // TUNE-INSERTS-KEEP-01: thời điểm INSERTS đổi gần nhất (để renderer.js bỏ qua tin phản hồi DAW dội về ngay sau đó)
+    var anyOff = false, insertsSig = ""; // anyOff = có ÍT NHẤT 1 INSERTS (mic đang dùng) đang TẮT
     function updateLock() {
-        var was = locked;
+        var m1 = insertsOn("mic1InsertsBtn"), m2 = !useMic2() || insertsOn("mic2InsertsBtn");
+        anyOff = !(m1 && m2);
+        var sig = (m1 ? "1" : "0") + (m2 ? "1" : "0");
+        if (sig !== insertsSig) { if (insertsSig !== "") lockChangedAt = Date.now(); insertsSig = sig; } // bất kỳ INSERTS nào đổi (kể cả chỉ MIC 1 khi MIC 2 còn bật)
         locked = !(insertsOn("mic1InsertsBtn") || (useMic2() && insertsOn("mic2InsertsBtn")));
-        if (locked !== was) lockChangedAt = Date.now();
         lockedButtons().forEach(function (b) {
             b.classList.toggle("inserts-locked", locked);
             b.setAttribute("aria-disabled", locked ? "true" : "false");
@@ -119,6 +122,7 @@
     }
     // TUNE-INSERTS-KEEP-01 — chỉ ĐỌC trạng thái khoá cho renderer.js: tắt hết INSERTS chỉ là "không cho dùng", KHÔNG được làm nút TUNE đổi từ BẬT sang TẮT.
     window.__presetsInsertsLocked = function () { return locked; };
+    window.__insertsAnyOff = function () { return anyOff; }; // có ít nhất 1 INSERTS tắt (kể cả khi mic kia còn bật)
     window.__insertsLockSettling = function () { return lockChangedAt > 0 && (Date.now() - lockChangedAt) < 1500; };
     function block(e) {
         if (!locked) return;
