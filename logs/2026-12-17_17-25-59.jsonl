@@ -9,3 +9,85 @@
 {"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":5,"visibility":"visible","framesSeen":1984,"fxOn":false,"timestamp":1797503189466}
 {"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":3,"visibility":"visible","framesSeen":4233,"fxOn":false,"timestamp":1797503219469}
 {"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":1,"visibility":"visible","framesSeen":6490,"fxOn":false,"timestamp":1797503249566}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":10,"visibility":"visible","framesSeen":8739,"fxOn":false,"timestamp":1797503279567}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":9,"visibility":"visible","framesSeen":10877,"fxOn":false,"timestamp":1797503309567}
+{"event":"INSERTS","which":"MIC1","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503314989}
+{"event":"INSERTS","which":"MIC2","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503316623}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":10,"visibility":"visible","framesSeen":13038,"fxOn":false,"timestamp":1797503339567}
+{"event":"INSERTS","which":"MIC1","target":true,"value":127,"result":"OK","reason":"menu-button","timestamp":1797503349204}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":48,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":48},"msSinceFrame":15,"visibility":"visible","framesSeen":15123,"fxOn":false,"timestamp":1797503369567}
+{"event":"FX_AUTO","musicState":"SOURCE_UNAVAILABLE","actionState":"IDLE","target":false,"lastResult":null,"lastDbfs":null,"levelStats":{"n":0,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":0},"msSinceFrame":2725,"framesSeen":16249,"timestamp":1797503389218}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"IDLE","target":false,"lastResult":null,"lastDbfs":null,"levelStats":{"n":3,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":3},"msSinceFrame":8,"framesSeen":16252,"timestamp":1797503394066}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":10,"visibility":"visible","framesSeen":16672,"fxOn":false,"timestamp":1797503399667}
+{"event":"FIRST_EVIDENCE","frame":25}
+{"event":"FIRST_PROVISIONAL","frame":31,"key":"F Major","confidence":0.5585719567464067}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":false,"lastResult":null,"lastDbfs":-27.4,"levelStats":{"n":76,"finite":40,"min":-121.1,"avg":-36.4,"max":-21,"digitalSilence":36},"msSinceFrame":2,"framesSeen":17963,"timestamp":1797503416870}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":true,"lastResult":null,"lastDbfs":-27.4,"levelStats":{"n":76,"finite":40,"min":-121.1,"avg":-36.4,"max":-21,"digitalSilence":36},"msSinceFrame":3,"framesSeen":17963,"timestamp":1797503416870}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797503416871}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797503416876}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-27.4,"levelStats":{"n":76,"finite":40,"min":-121.1,"avg":-36.4,"max":-21,"digitalSilence":36},"msSinceFrame":9,"framesSeen":17963,"timestamp":1797503416877}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-677.7,"levelStats":{"n":75,"finite":75,"min":-677.7,"avg":-574,"max":-470.4,"digitalSilence":0},"msSinceFrame":7,"framesSeen":18212,"timestamp":1797503420167}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":null,"lastDbfs":-677.7,"levelStats":{"n":75,"finite":75,"min":-677.7,"avg":-574,"max":-470.4,"digitalSilence":0},"msSinceFrame":7,"framesSeen":18212,"timestamp":1797503420167}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"inserts-auto-music","timestamp":1797503420168}
+{"event":"FX_SENDS","target":false,"value":127,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797503420183}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-680.3,"levelStats":{"n":75,"finite":75,"min":-680.3,"avg":-576.7,"max":-472.5,"digitalSilence":0},"msSinceFrame":9,"framesSeen":18213,"timestamp":1797503420183}
+{"event":"FIRST_EVIDENCE","frame":18}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-15.9,"levelStats":{"n":76,"finite":39,"min":-117.8,"avg":-21.4,"max":-15.8,"digitalSilence":37},"msSinceFrame":12,"framesSeen":18415,"timestamp":1797503422867}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":null,"lastDbfs":-15.9,"levelStats":{"n":76,"finite":39,"min":-117.8,"avg":-21.4,"max":-15.8,"digitalSilence":37},"msSinceFrame":13,"framesSeen":18415,"timestamp":1797503422867}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797503422870}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797503422873}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-13.8,"levelStats":{"n":76,"finite":40,"min":-117.8,"avg":-21.2,"max":-13.8,"digitalSilence":36},"msSinceFrame":5,"framesSeen":18416,"timestamp":1797503422873}
+{"event":"FIRST_PROVISIONAL","frame":91,"key":"G Minor","confidence":0.5513913387004767}
+{"event":"KEY_LOG","song":"LỠ THƯƠNG NHAU (Bò Sữa Bay OST) - Tone Nam | Mounter x Nguyễn Hùng|","titleHint":null,"timestamp":1797503424151,"key":"A# Major","key2":null,"confidence":0.8115326258832681,"margin":null,"bassAgreement":null,"lockMs":1874}
+{"event":"FIRST_EVIDENCE","frame":45}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":76,"finite":75,"min":-240.8,"avg":-129.5,"max":-55.1,"digitalSilence":1},"msSinceFrame":12,"visibility":"visible","framesSeen":18926,"fxOn":true,"timestamp":1797503429667}
+{"event":"FIRST_PROVISIONAL","frame":61,"key":"F Minor","confidence":0.5563754332036429}
+{"event":"KEY_LOG","song":"Bảo Bối - Dương Edward x Phạm Bảo Nam | Tone Nam Chuẩn|","titleHint":null,"timestamp":1797503429759,"key":"C Major","key2":null,"confidence":0.6515592258264231,"margin":null,"bassAgreement":null,"lockMs":858}
+{"event":"KEY_LOG","song":"Bảo Bối - Dương Edward x Phạm Bảo Nam | Tone Nam Chuẩn|","titleHint":null,"timestamp":1797503433359,"key":"G Major","key2":null,"confidence":1,"margin":null,"bassAgreement":null,"lockMs":4458}
+{"event":"FIRST_EVIDENCE","frame":13}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-701.6,"levelStats":{"n":75,"finite":75,"min":-701.6,"avg":-599.7,"max":-495.5,"digitalSilence":0},"msSinceFrame":4,"framesSeen":19655,"timestamp":1797503439368}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":null,"lastDbfs":-701.6,"levelStats":{"n":75,"finite":75,"min":-701.6,"avg":-599.7,"max":-495.5,"digitalSilence":0},"msSinceFrame":5,"framesSeen":19655,"timestamp":1797503439368}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"inserts-auto-music","timestamp":1797503439369}
+{"event":"FX_SENDS","target":false,"value":127,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797503439373}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-701.6,"levelStats":{"n":75,"finite":75,"min":-701.6,"avg":-599.7,"max":-495.5,"digitalSilence":0},"msSinceFrame":10,"framesSeen":19655,"timestamp":1797503439373}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":11,"visibility":"visible","framesSeen":21183,"fxOn":false,"timestamp":1797503459766}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":6,"visibility":"visible","framesSeen":23432,"fxOn":false,"timestamp":1797503489766}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":1,"visibility":"visible","framesSeen":25680,"fxOn":false,"timestamp":1797503519766}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":9,"visibility":"visible","framesSeen":27929,"fxOn":false,"timestamp":1797503549766}
+{"event":"INSERTS","which":"MIC1","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503566592}
+{"event":"INSERTS","which":"MIC2","target":true,"value":127,"result":"OK","reason":"menu-button","timestamp":1797503567685}
+{"event":"INSERTS","which":"MIC2","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503569119}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":4,"visibility":"visible","framesSeen":30179,"fxOn":false,"timestamp":1797503579766}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":12,"visibility":"visible","framesSeen":32428,"fxOn":false,"timestamp":1797503609766}
+{"event":"INSERTS","which":"MIC1","target":true,"value":127,"result":"OK","reason":"menu-button","timestamp":1797503626753}
+{"event":"FIRST_EVIDENCE","frame":63}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":false,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-28.4,"levelStats":{"n":75,"finite":41,"min":-763.2,"avg":-83.9,"max":-20,"digitalSilence":34},"msSinceFrame":7,"framesSeen":34514,"timestamp":1797503637567}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":null,"lastDbfs":-28.4,"levelStats":{"n":75,"finite":41,"min":-763.2,"avg":-83.9,"max":-20,"digitalSilence":34},"msSinceFrame":8,"framesSeen":34514,"timestamp":1797503637567}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797503637568}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797503637575}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-28,"levelStats":{"n":75,"finite":41,"min":-763.2,"avg":-66.1,"max":-20,"digitalSilence":34},"msSinceFrame":3,"framesSeen":34515,"timestamp":1797503637575}
+{"event":"FIRST_PROVISIONAL","frame":91,"key":"C# Minor","confidence":0.5796279080497084}
+{"event":"FIRST_EVIDENCE","frame":12}
+{"event":"KEY_LOG","song":"Tình Yêu Mang Theo | Nhật Tinh Anh - Gốc có melody HAY NHẤT|","titleHint":null,"timestamp":1797503639110,"key":"G# Minor","key2":null,"confidence":1,"margin":null,"bassAgreement":null,"lockMs":1028}
+{"event":"FIRST_PROVISIONAL","frame":91,"key":"G# Minor","confidence":0.5583845239483298}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":74,"finite":74,"min":-34.5,"avg":-25.8,"max":-19.8,"digitalSilence":0},"msSinceFrame":8,"visibility":"visible","framesSeen":34679,"fxOn":true,"timestamp":1797503639767}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503643102}
+{"event":"FIRST_EVIDENCE","frame":12}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797503654581}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-708.4,"levelStats":{"n":75,"finite":75,"min":-708.4,"avg":-607.4,"max":-505.1,"digitalSilence":0},"msSinceFrame":11,"framesSeen":35902,"timestamp":1797503656066}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"inserts-auto-music","timestamp":1797503656067}
+{"event":"FIRST_EVIDENCE","frame":16}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-34.5,"levelStats":{"n":76,"finite":34,"min":-140.7,"avg":-38.2,"max":-33.7,"digitalSilence":42},"msSinceFrame":10,"framesSeen":36248,"timestamp":1797503660666}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797503660667}
+{"event":"FIRST_PROVISIONAL","frame":61,"key":"B Major","confidence":0.5152905456883408}
+{"event":"KEY_LOG","song":"Tình Yêu Mang Theo | Nhật Tinh Anh - Gốc có melody HAY NHẤT|","titleHint":null,"timestamp":1797503662039,"key":"F# Major","key2":null,"confidence":1,"margin":null,"bassAgreement":null,"lockMs":1881}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"menu-button","timestamp":1797503665689}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-658.5,"avg":-556,"max":-453.3,"digitalSilence":0},"msSinceFrame":10,"visibility":"visible","framesSeen":36939,"fxOn":true,"timestamp":1797503669867}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-700.8,"levelStats":{"n":75,"finite":75,"min":-700.8,"avg":-597.9,"max":-495.6,"digitalSilence":0},"msSinceFrame":9,"framesSeen":36954,"timestamp":1797503670066}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":7,"visibility":"visible","framesSeen":39172,"fxOn":true,"timestamp":1797503699867}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":2,"visibility":"visible","framesSeen":41422,"fxOn":true,"timestamp":1797503729867}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":2,"visibility":"visible","framesSeen":43679,"fxOn":true,"timestamp":1797503759966}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":10,"visibility":"visible","framesSeen":45928,"fxOn":true,"timestamp":1797503789966}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":5,"visibility":"visible","framesSeen":48178,"fxOn":true,"timestamp":1797503819967}
+{"event":"FIRST_EVIDENCE","frame":23}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":2,"visibility":"visible","framesSeen":50429,"fxOn":true,"timestamp":1797503849968}

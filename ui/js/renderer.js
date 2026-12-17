@@ -768,6 +768,13 @@ function dawFbButton(control) {
     if (control === "LOFI") return document.querySelector('.preset-btn[data-lofi-btn="1"]');
     return document.getElementById(DAW_FEEDBACK_BTN[control]);
 }
+// TUNE-INSERTS-KEEP-01 — nút TUNE mặc định BẬT mỗi lần mở Menu (không nhớ trạng thái lần trước) và KHÔNG tự đổi sang TẮT chỉ vì tắt hết INSERTS.
+// Tắt hết INSERTS (micMode.js) chỉ KHOÁ 6 nút, không đụng trạng thái Tune. Nhưng DAW hay dội tin phản hồi (CC bypass Auto-Tune) lúc Inserts đổi và lúc Menu vừa mở
+// (trạng thái cũ của DAW) -> trước đây applyDawFeedback đổi nút thành "TẮT TUNE". Nay bỏ qua tin phản hồi TUNE trong 3 trường hợp dưới đây.
+const __TUNE_BOOT_HOLD_UNTIL = Date.now() + 3000; // 3 giây đầu sau khi mở Menu: không để tin cũ của DAW đè mặc định TUNE ON
+function __tuneFeedbackHeld() {
+    try { return Date.now() < __TUNE_BOOT_HOLD_UNTIL || !!window.__presetsInsertsLocked?.() || !!window.__insertsLockSettling?.(); } catch (e) { return false; }
+}
 function dawFbIsOn(control, btn) { return control === "MUSIC" ? !btn.classList.contains("disabled") : btn.classList.contains("active"); }
 function dawFbSetOn(control, btn, on) {
     if (control === "MUSIC") btn.classList.toggle("disabled", !on);
@@ -838,6 +845,7 @@ function applyDawFeedback(msg) {
             if (!src || src.number !== Number(msg.number) || src.channel !== Number(msg.channel)) return;
             const btn = dawFbButton(control);
             if (!btn) return;
+            if (control === "TUNE" && __tuneFeedbackHeld()) return; // TUNE-INSERTS-KEEP-01: đang khoá Inserts / vừa mở Menu -> giữ nguyên nút TUNE
             const on = dawFbEvalOn(src, msg.value);
             window.__dawFeedbackLast = window.__dawFeedbackLast || {};
             window.__dawFeedbackLast[control] = { on, at: Date.now() };
@@ -2160,6 +2168,7 @@ function __keySendOff() { try { return getSetting("keySendToTuneOff", false) ===
 function __setTuneAuto(on, reason) {
     try {
         if (on && __tuneBypassLocked()) return; // TUNE-BYPASS-LOCK-01: khoá bypass -> tự động cũng không được bật Tune
+        if (window.__presetsInsertsLocked?.()) return; // TUNE-INSERTS-KEEP-01: tắt hết INSERTS = 6 nút bị khoá -> Tune tự động cũng đứng yên (không BẬT/TẮT)
         const b = document.querySelector('.preset-btn[data-tune-btn="1"]');
         if (!b || b.classList.contains("active") === on) return; // không có nút / đã đúng trạng thái -> không gửi gì
         renderTuneBtn(b, on);

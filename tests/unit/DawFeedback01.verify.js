@@ -108,7 +108,7 @@ function makeRenderer(mappings, sent, opts) {
             getElementById: (id) => els[id] || null,
             querySelector: (sel) => (sel.includes('data-tune-btn') ? tuneEl : sel.includes('data-lofi-btn') ? lofiEl : null),
         },
-        console: { log() {}, warn() {}, error() {} }, Number, Object, Date, JSON, String, Math, Array,
+        console: { log() {}, warn() {}, error() {} }, Number, Object, Date: { now: () => Date.now() + (global.__dfSkew || 0) }, JSON, String, Math, Array, // TUNE-INSERTS-KEEP-01: Date giả để vượt 3 giây giữ-mặc-định lúc mở Menu
         setTimeout: () => 1, clearTimeout: () => {},
         getSetting: (k, f) => (store[k] !== undefined ? store[k] : f),
         setSetting: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); return true; },
@@ -119,7 +119,9 @@ function makeRenderer(mappings, sent, opts) {
     const a = src.indexOf('const DAW_FEEDBACK_BTN = {');
     const b = src.indexOf('window.__applyDawFeedback = applyDawFeedback;');
     if (a < 0 || b < 0) return null;
+    global.__dfSkew = 0; // TUNE-INSERTS-KEEP-01: đồng hồ giả bắt đầu từ 0 mỗi lần dựng
     vm.runInContext(src.slice(a, b) + '\nwindow.__applyDawFeedback = applyDawFeedback;', sandbox);
+    global.__dfSkew = 10000; // coi như Menu đã mở > 3 giây
     els.tune = tuneEl; els.lofi = lofiEl;
     return { apply: sandbox.window.__applyDawFeedback, els, sandbox, store, marks };
 }
