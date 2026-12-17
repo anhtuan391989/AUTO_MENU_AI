@@ -785,7 +785,7 @@ app.whenReady().then(async () => {
     });
 
     let __lastTuneKeyLog = ""; // TUNE-NEW-03: ghi nhật ký khi nhận tin mới (đổi bài/đổi trạng thái) để dễ truy vết
-    youtubeSession.on("tune-key", (t) => { try { const sig = t.videoId + "|" + t.tone + "|" + t.status.replace(/\d+$/, ""); if (sig !== __lastTuneKeyLog) { __lastTuneKeyLog = sig; console.log("[TuneNew] nhận từ extension:", t.videoId, t.tone || "-", t.status || "-"); } sendToRenderer("tune-new-tone", t); } catch (err) { /* bỏ qua */ } }); // TUNE-NEW-02: Key của KeyTone -> renderer (chế độ "Tune New")
+    youtubeSession.on("tune-key", (t) => { try { const now = youtubeSession.getLatestSnapshot(); if (now && now.isPlaying && now.videoId !== t.videoId) return; /* TUNE-NEW-04: nhiều tab/trình duyệt -> chỉ nhận Key của video ĐANG PHÁT */ const sig = t.videoId + "|" + t.tone + "|" + t.status.replace(/\d+$/, ""); if (sig !== __lastTuneKeyLog) { __lastTuneKeyLog = sig; console.log("[TuneNew] nhận từ extension:", t.videoId, t.tone || "-", t.status || "-"); } sendToRenderer("tune-new-tone", t); } catch (err) { /* bỏ qua */ } }); // TUNE-NEW-02: Key của KeyTone -> renderer (chế độ "Tune New")
     youtubeSession.on("unavailable", (info) => {
         // Cổng bận (vd HT DAW đang chạy) hoặc lỗi mở cổng: Menu vẫn chạy bình thường bằng SMTC/MPC-HC; module tự thử lại sau 15s.
         console.log("[YoutubeExtension] UNAVAILABLE", info);

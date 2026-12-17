@@ -2035,6 +2035,11 @@ function formatCountdownMMSS(ms) {
 // 1 hàm DUY NHẤT vẽ lại 2 dòng hiển thị mới trong card Key — tránh nhiều nơi tự
 // set textContent lệch nhau. KHÔNG đụng #keyInfo (giữ nguyên hành vi/text hiện có).
 function refreshKeySourceDisplay() {
+    __refreshKeySourceDisplayCore();
+    if (typeof __tuneNewPaint === "function") __tuneNewPaint(); // TUNE-NEW-04: chế độ Tune New -> trạng thái hiện ngay trong ô Key
+}
+
+function __refreshKeySourceDisplayCore() {
 
     if (typeof syncNowPlayingKeyText === "function") syncNowPlayingKeyText(); // Key cạnh tên bài luôn theo Key đang áp dụng
 
@@ -4784,8 +4789,22 @@ function __akStatusLine(result) {
     if (!txt && result) return `${__akLabel()} (${Math.round(result.confidence * 100)}% tin cậy)`;
     return __akLabel() + ": " + txt;
 }
+// TUNE-NEW-04: dòng dưới Key trong ô "ĐANG NGHE" (#keyInfo bị CSS ẩn nên trước đây không thấy gì). KHÔNG ghi vào #currentKey (ô đó được lưu vào cấu hình).
+function __tuneNewPaint() {
+    try {
+        if (!aiKeyDetectLineEl) return;
+        if (!__tuneNewOn()) { aiKeyDetectLineEl.title = ""; return; }
+        const s = (typeof TuneNew !== "undefined" && TuneNew) ? TuneNew.getState() : null;
+        const text = "Tune New: " + (s && s.lockedKey ? s.lockedKey + " · " : "") + ((s && s.status) || "ĐANG NGHE");
+        aiKeyDetectLineEl.textContent = text;
+        aiKeyDetectLineEl.title = text; // dòng dài bị cắt "…" -> rê chuột để đọc hết
+        const label = document.getElementById("activeSourceLabel");
+        if (label && getActiveSourceName() === "ai") label.textContent = "ACTIVE: TUNE NEW";
+    } catch (e) { /* chỉ hiển thị, không được làm hỏng luồng Key */ }
+}
 function __akShowStatus(s) { // gọi mỗi khi mức tin cậy đã chốt đổi (kể cả khi Key không đổi) -> cập nhật % ngay
     try {
+        __tuneNewPaint(); // TUNE-NEW-04: chạy trước các chốt chặn bên dưới (Database/Manual vẫn thấy Tune New dò ra gì)
         if (!s || (!s.key && !(__tuneNewOn() && s.text)) || !__akTempOn()) return; // TUNE-NEW-03: Tune New còn hiện cả trạng thái chưa có Key ("ĐANG NGHE (7s)", "CHƯA NHẬN ĐƯỢC TIN…")
         if (typeof getActiveSourceName === "function" && getActiveSourceName() !== "ai") return; // Manual / Song Database đang điều khiển: không đè dòng của họ
         if (typeof keyInfoEl === "undefined" || !keyInfoEl || (typeof __autoKeyRun !== "undefined" && __autoKeyRun.busy)) return;
@@ -4902,6 +4921,7 @@ function initAutoKeyTempCard() {
         const temp = mode !== "ai";
         setSetting(__AK_TEMP_SETTING, mode);
         __akDisableInactive(); // RSTUNE-01: dừng ngay engine của chế độ cũ
+        if (typeof refreshKeySourceDisplay === "function") refreshKeySourceDisplay(); // TUNE-NEW-04: bật/tắt Tune New -> ô Key đổi chữ ngay
         if (temp) __akLoadEngine();
         if (typeof isManualKeyHeld === "function" && isManualKeyHeld()) return; // đang giữ Key tay: chỉ lưu chế độ, có hiệu lực ở bài/lần dò sau
         const sys = window.__systemAudioSource;

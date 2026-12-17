@@ -1,0 +1,22 @@
+{"event":"FX_AUTO","musicState":"SOURCE_UNAVAILABLE","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":null,"levelStats":{"n":0,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":0},"msSinceFrame":null,"framesSeen":0,"timestamp":1797494442477}
+{"event":"FX_AUTO","musicState":"UNKNOWN","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":null,"levelStats":{"n":3,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":3},"msSinceFrame":11,"framesSeen":3,"timestamp":1797494443797}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"IDLE","target":null,"lastResult":null,"lastDbfs":null,"levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":4,"framesSeen":221,"timestamp":1797494446697}
+{"event":"FX_AUTO","musicState":"MUSIC_SILENT","actionState":"IDLE","target":false,"lastResult":null,"lastDbfs":null,"levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":5,"framesSeen":221,"timestamp":1797494446697}
+{"event":"INSERTS","which":"ALL","target":false,"value":0,"result":"OK","reason":"inserts-auto-music","timestamp":1797494446697}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_SILENT","levelStats":{"n":75,"finite":0,"min":null,"avg":null,"max":null,"digitalSilence":75},"msSinceFrame":2,"visibility":"visible","framesSeen":2156,"fxOn":false,"timestamp":1797494472498}
+{"event":"FIRST_EVIDENCE","frame":582}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":false,"lastResult":null,"lastDbfs":-26.6,"levelStats":{"n":75,"finite":75,"min":-118.6,"avg":-72.6,"max":-16.2,"digitalSilence":0},"msSinceFrame":2,"framesSeen":4102,"timestamp":1797494498697}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"IDLE","target":true,"lastResult":null,"lastDbfs":-26.6,"levelStats":{"n":75,"finite":75,"min":-118.6,"avg":-72.6,"max":-16.2,"digitalSilence":0},"msSinceFrame":3,"framesSeen":4102,"timestamp":1797494498697}
+{"event":"INSERTS","which":"ALL","target":true,"value":127,"result":"OK","reason":"inserts-auto-music","timestamp":1797494498698}
+{"event":"FX_SENDS","target":true,"value":0,"ok":6,"total":6,"results":{"FX_SENDS_1":"OK","FX_SENDS_2":"OK","FX_SENDS_3":"OK","FX_SENDS_4":"OK","FX_SENDS_5":"OK","FX_SENDS_6":"OK"},"reason":"fx-auto","daw":"Studio Pro 8","timestamp":1797494498702}
+{"event":"FX_AUTO","musicState":"MUSIC_PRESENT","actionState":"SEND_SENT_UNCONFIRMED","target":true,"lastResult":{"ok":true,"partial":false,"reason":null},"lastDbfs":-26.6,"levelStats":{"n":75,"finite":75,"min":-118.6,"avg":-72.6,"max":-16.2,"digitalSilence":0},"msSinceFrame":8,"framesSeen":4102,"timestamp":1797494498702}
+{"event":"FIRST_PROVISIONAL","frame":662,"key":"F# Major","confidence":0.5136725832380606}
+{"event":"FIRST_EVIDENCE","frame":13}
+{"event":"FIRST_PROVISIONAL","frame":31,"key":"A# Minor","confidence":0.5493808687116133}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-30.3,"avg":-24.7,"max":-19.2,"digitalSilence":0},"msSinceFrame":2,"visibility":"visible","framesSeen":4396,"fxOn":true,"timestamp":1797494502597}
+{"event":"FIRST_EVIDENCE","frame":11}
+{"event":"FIRST_PROVISIONAL","frame":31,"key":"D# Major","confidence":0.6763157242882173}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-43.3,"avg":-33.5,"max":-19.7,"digitalSilence":0},"msSinceFrame":3,"visibility":"visible","framesSeen":6653,"fxOn":true,"timestamp":1797494532697}
+{"event":"FIRST_EVIDENCE","frame":45}
+{"event":"FIRST_PROVISIONAL","frame":181,"key":"D# Minor","confidence":0.571282386175676}
+{"event":"FX_AUTO_DIAG","musicState":"MUSIC_PRESENT","levelStats":{"n":75,"finite":75,"min":-25.7,"avg":-20.5,"max":-16.2,"digitalSilence":0},"msSinceFrame":12,"visibility":"visible","framesSeen":8903,"fxOn":true,"timestamp":1797494562697}
