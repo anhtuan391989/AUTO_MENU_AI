@@ -41,6 +41,7 @@ const EXT_ORIGIN_RE = /^(chrome|moz)-extension:\/\//i;
 const MAX_TITLE_LEN = 300;
 const MAX_DURATION_SEC = 24 * 60 * 60;
 const OTHER_TAB_GUARD_MS = 3000;
+const TONE_RE = /^[A-G]#?m?(:2|:t)?$/; // TUNE-NEW-02
 
 function isFiniteNumber(n) {
     return typeof n === "number" && Number.isFinite(n);
@@ -149,7 +150,8 @@ class YoutubeExtensionSession extends EventEmitter {
             } : {};
 
             const pathOnly = String(req.url || "").split("?")[0];
-            if (pathOnly !== "/youtube") return finish(404, cors);
+            if (pathOnly !== "/youtube" && pathOnly !== "/tune-key") return finish(404, cors); // TUNE-NEW-02: /tune-key = Key do tiện ích KeyTone dò (kênh RIÊNG, không đụng /youtube)
+            const isTuneKey = pathOnly === "/tune-key";
             if (req.method === "OPTIONS") return finish(204, cors);
             if (req.method !== "POST") return finish(405, cors);
 
@@ -166,7 +168,7 @@ class YoutubeExtensionSession extends EventEmitter {
                 if (aborted) return;
                 let info = null;
                 try { info = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return finish(400, cors); }
-                try { this.ingest(info); } catch (err) { this._safeEmitError(err); }
+                try { if (isTuneKey) this.ingestTuneKey(info); else this.ingest(info); } catch (err) { this._safeEmitError(err); }
                 finish(204, cors);
             });
             req.on("error", () => { /* kết nối đứt giữa chừng: bỏ qua */ });
@@ -237,6 +239,28 @@ class YoutubeExtensionSession extends EventEmitter {
                 this._lastEmittedKey = key;
                 try { this.emit("change", { ...snapshot }); } catch { /* listener lỗi không được lan ra */ }
             }
+            return true;
+        } catch (err) {
+            this._safeEmitError(err);
+            return false;
+        }
+    }
+
+    /**
+     * TUNE-NEW-02 — nhận Key do tiện ích KeyTone (thuật toán dò gốc, chạy trong trình duyệt) báo về.
+     * Kênh riêng, KHÔNG đụng trạng thái Now Playing (_snapshot). Phát "tune-key" { videoId, tone, status, at }.
+     * tone hợp lệ: "Am" | "C#" | "Am:2" | "Am:t" ; status: chữ trạng thái ngắn (vd "dang-nghe-12"). KHÔNG throw.
+     * @returns {boolean} true nếu bản tin hợp lệ
+     */
+    ingestTuneKey(info) {
+        try {
+            if (!info || typeof info !== "object") return false;
+            const id = typeof info.video_id === "string" ? info.video_id : "";
+            if (!VIDEO_ID_RE.test(id)) return false;
+            const tone = typeof info.tone === "string" && TONE_RE.test(info.tone) ? info.tone : "";
+            const status = typeof info.status === "string" ? info.status.replace(/[^A-Za-z0-9_\-]/g, "").slice(0, 40) : "";
+            if (!tone && !status) return false;
+            try { this.emit("tune-key", { videoId: id, tone, status, at: this._now() }); } catch { /* listener lỗi không được lan ra */ }
             return true;
         } catch (err) {
             this._safeEmitError(err);

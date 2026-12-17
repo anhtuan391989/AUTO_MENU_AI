@@ -18,6 +18,7 @@
     let listened = 0, lastT = 0;   // số giây nhạc đã nghe thật (tính theo đồng hồ, không phụ thuộc số mẫu)
     let titleKey = "";             // tone đọc từ tiêu đề video (nếu có)
     let staleTitle = "", changeAt = 0;
+    let lastSent = "", lastSentAt = 0;   // TUNE-NEW-02
 
     const resetKey = () => {
         fine.fill(0);
@@ -165,7 +166,7 @@
             let sec = Math.floor(video.currentTime);
             let dur = (isFinite(video.duration) && video.duration > 0) ? "/" + Math.floor(video.duration) + "s" : "";
             let videoId = new URLSearchParams(window.location.search).get("v") || "";
-            let baseTitle = document.title.replace(/^\[\d+s(?:\/\d+s)?\]\s*(\{.*?\}\s*)?(<[^>]*>\s*)?/, "");
+            let baseTitle = document.title;   // TUNE-NEW-02: tiêu đề không còn bị thêm tiền tố nên đọc thẳng
 
             if (videoId !== lastVideoId) {
                 lastVideoId = videoId;
@@ -180,12 +181,14 @@
                 if (tk) { titleKey = tk; currentKey = tk + ":t"; phase = 2; }
             }
 
-            // Format: [30s/258s] {VIDEOID} <A#m> Tên bài hát
-            let prefix = `[${sec}s${dur}] ` + (videoId ? `{${videoId}} ` : "") + (currentKey ? `<${currentKey}> ` : "");
-            let finalTitle = prefix + baseTitle;
-
-            if (document.title !== finalTitle) {
-                document.title = finalTitle;
+            // TUNE-NEW-02: KHÔNG ghi vào tiêu đề tab nữa (tránh đụng tiện ích Now Playing). Báo Key về Menu qua service_worker.js (POST 127.0.0.1:8765/tune-key).
+            // Thuật toán dò ở trên giữ NGUYÊN; chỉ đổi nơi báo kết quả. Tone hợp lệ: <A> <A:2> <A:t> ; còn lại là chữ trạng thái.
+            const isTone = /^[A-G]#?m?(:2|:t)?$/.test(currentKey);
+            const msg = { type: 'tune-key', video_id: videoId, tone: isTone ? currentKey : '', status: isTone ? '' : currentKey };
+            const sig = msg.video_id + '|' + msg.tone + '|' + msg.status;
+            if (videoId && (sig !== lastSent || Date.now() - lastSentAt > 1000)) {
+                lastSent = sig; lastSentAt = Date.now();
+                try { chrome.runtime.sendMessage(msg); } catch (_) {}
             }
         }
     };

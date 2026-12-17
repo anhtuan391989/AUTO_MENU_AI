@@ -1,8 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Bridge for ToolPro",
-  "version": "1.1",
-  "description": "Do tone bai hat tren YouTube va ghi vao tieu de tab cho KeyTone Bridge",
+  "name": "KeyTone cho AUTO MENU AI (Tune New)",
+  "version": "2.0",
+  "description": "Do tone bai hat tren YouTube (thuat toan KeyTone) va gui ve AUTO MENU AI tren may nay.",
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "host_permissions": [
+    "http://127.0.0.1:8765/*"
+  ],
   "content_scripts": [
     {
       "matches": [

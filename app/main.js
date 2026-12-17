@@ -784,6 +784,8 @@ app.whenReady().then(async () => {
         dispatchUnifiedNowPlaying();
     });
 
+    let __lastTuneKeyLog = ""; // TUNE-NEW-03: ghi nhật ký khi nhận tin mới (đổi bài/đổi trạng thái) để dễ truy vết
+    youtubeSession.on("tune-key", (t) => { try { const sig = t.videoId + "|" + t.tone + "|" + t.status.replace(/\d+$/, ""); if (sig !== __lastTuneKeyLog) { __lastTuneKeyLog = sig; console.log("[TuneNew] nhận từ extension:", t.videoId, t.tone || "-", t.status || "-"); } sendToRenderer("tune-new-tone", t); } catch (err) { /* bỏ qua */ } }); // TUNE-NEW-02: Key của KeyTone -> renderer (chế độ "Tune New")
     youtubeSession.on("unavailable", (info) => {
         // Cổng bận (vd HT DAW đang chạy) hoặc lỗi mở cổng: Menu vẫn chạy bình thường bằng SMTC/MPC-HC; module tự thử lại sau 15s.
         console.log("[YoutubeExtension] UNAVAILABLE", info);
@@ -2350,27 +2352,6 @@ ipcMain.handle("check-path-exists", (event, filePath) => {
         return false;
     }
 });
-
-// TUNE-NEW-01 — chuột phải TUNE > "Tune New": bật/tắt KeyToneBridge.exe (đọc Key từ tab YouTube -> MIDI xuống Auto-Tune). Mã ở app/keyToneBridge.js.
-let __tuneNewBridge = null;
-function getTuneNewBridge() {
-    if (!__tuneNewBridge) {
-        __tuneNewBridge = require("./keyToneBridge").createBridge({
-            srcDir: RuntimePaths.unpackedPath(path.join(__dirname, "..", "keytone")),
-            workDir: path.join(app.getPath("userData"), "KeyToneBridge"),
-            log: (m) => console.log("[TuneNew] " + m)
-        });
-    }
-    return __tuneNewBridge;
-}
-ipcMain.handle("tune-new-set", (event, enabled) => {
-    try { const b = getTuneNewBridge(); return enabled ? b.start() : b.stop(); }
-    catch (err) { console.error("tune-new-set lỗi:", err); return { ok: false, running: false, message: String((err && err.message) || err) }; }
-});
-ipcMain.handle("tune-new-status", () => {
-    try { return getTuneNewBridge().status(); } catch (err) { return { ok: false, running: false }; }
-});
-app.on("before-quit", () => { try { if (__tuneNewBridge) __tuneNewBridge.stop(); } catch (err) { /* không chặn việc thoát app */ } });
 
 // TASK A55 — Startup & Paths: phân biệt "path tồn tại nhưng là thư mục" với "path tồn tại và
 // là file thật" — checkPathExists (trên) không phân biệt được 2 trường hợp này, mà đặc tả A55

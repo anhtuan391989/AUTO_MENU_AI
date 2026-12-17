@@ -158,7 +158,7 @@ function build(opts) {
 {
     const sb = build(); const btn = sb.__els.btn; const card = sb.document.body.children[0];
     const aiChk = card.children[0].children[0], akChk = card.children[1].children[0];
-    ok(card.id === 'autoKeyTempCard' && card.children.length === 5 && card.children[2].children[1].textContent === 'Khói Tune' && card.children[4].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
+    ok(card.id === 'autoKeyTempCard' && card.children.length === 6 && card.children[2].children[1].textContent === 'Khói Tune' && card.children[4].children[1].textContent === 'Tune New' && card.children[5].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
     ok(card.children[0].children[1].textContent === 'Dò bằng AI' && card.children[1].children[1].textContent === 'Auto Key tạm thời', 'nhãn: "Dò bằng AI" và "Auto Key tạm thời"');
     ok(btn.listeners.contextmenu && btn.listeners.contextmenu.length === 1, 'chuột phải nút AUTO DETECT mở thẻ');
     let prevented = false; btn.listeners.contextmenu[0]({ preventDefault() { prevented = true; } });
@@ -199,8 +199,8 @@ function build(opts) {
 
 console.log('G. Các điểm nối trong renderer.js + KHÔNG sửa HTML / KeyEngine');
 ok(/window\.__keyDetectStopWatcher = \(typeof __akDetectOnce === "function" \? __akDetectOnce : KeyEngine\.detectOnce\)\(\(result\) => \{/.test(r), 'chu trình dò Key chọn nguồn qua __akDetectOnce (mặc định vẫn KeyEngine.detectOnce)');
-ok(/!\(result && result\.engine === "autokey-live"\) && !\(keySource\.manual && \(keySource\.manual\.active/.test(r), 'Key của Auto Key tạm KHÔNG tự thay Key Database (DB_BYPASS_AUTO)');
-ok(/if \(result && result\.engine === "autokey-live"\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r), 'Key của Auto Key tạm KHÔNG ghi lên Key Server (dòng gốc `if (keySource.songDb && !keySource.songDb.active)` giữ nguyên)');
+ok(/!\(result && result\.engine === "autokey-live"\) && !\(result && result\.engine === "tune-new"\) && !\(keySource\.manual && \(keySource\.manual\.active/.test(r), 'Key của Auto Key tạm KHÔNG tự thay Key Database (DB_BYPASS_AUTO)');
+ok(/if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r), 'Key của Auto Key tạm KHÔNG ghi lên Key Server (dòng gốc `if (keySource.songDb && !keySource.songDb.active)` giữ nguyên)');
 ok(/KeyEngine\.onProvisionalEstimate\(\(estimate\) => \{\n\s+if \(typeof __akTempOn === "function" && __akTempOn\(\)\) return;/.test(r), 'Key tạm/tự sửa của AI cũ im lặng khi đang dùng Auto Key tạm thời');
 ok(/KeyEngine\.init\(audioContext, source\);\n\s+if \(typeof __akBind === "function"\) __akBind\(audioContext, source\);/.test(r), 'bindAiEnginesToSystemAudio khởi động chu trình mới cho engine');
 ok((r.match(/if \(typeof AutoKeyLive !== "undefined"\) AutoKeyLive\.stop\(\); \/\/ AUTOKEY-TEMP-01/g) || []).length === 2, 'mất thiết bị (2 chỗ) -> engine dừng bắt âm thanh');

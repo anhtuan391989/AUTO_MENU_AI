@@ -38,9 +38,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // Executable Path trong nhóm Startup & Paths ----
     checkPathIsFile: (filePath) => ipcRenderer.invoke("check-path-is-file", filePath),
 
-    // ---- TUNE-NEW-01: chuột phải TUNE > "Tune New" bật/tắt KeyToneBridge ----
-    tuneNewSet: (enabled) => ipcRenderer.invoke("tune-new-set", !!enabled),
-    tuneNewStatus: () => ipcRenderer.invoke("tune-new-status"),
 
     // ---- Cài đặt lưu trên file (thay localStorage) ----
     loadSettingsSync: () => ipcRenderer.sendSync("load-settings-sync"),
@@ -83,6 +80,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // ---- Now Playing (WindowsMediaSession -> Renderer, chỉ đẩy khi có event thật) ----
     // snapshot: { application, title, artist, album, thumbnail, timestamp } | null
     onNowPlayingChange: (callback) => ipcRenderer.on("now-playing-change", (event, snapshot) => callback(snapshot)),
+    onTuneNewTone: (callback) => ipcRenderer.on("tune-new-tone", (event, t) => callback(t)), // TUNE-NEW-02
     // info: { reason, message? } — xem core/integration/WindowsMediaSession.js, event "unavailable"
     onNowPlayingUnavailable: (callback) => ipcRenderer.on("now-playing-unavailable", (event, info) => callback(info)),
     // Đồng hồ bài đang phát: { hasTimeline:true, positionSec, durationSec, playing, source } | { hasTimeline:false, source } | null (không có bài)

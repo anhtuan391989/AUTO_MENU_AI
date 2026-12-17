@@ -1,0 +1,809 @@
+diff --git a/app/keyToneBridge.js b/app/keyToneBridge.js
+deleted file mode 100644
+index 2fa7850..0000000
+--- a/app/keyToneBridge.js
++++ /dev/null
+@@ -1,79 +0,0 @@
+-"use strict";
+-
+-/**
+- * TUNE-NEW-01 — KeyToneBridge nhúng vào Menu (chuột phải nút TUNE -> ô "Tune New").
+- * KeyToneBridge.exe (nguyên bản, không sửa) đọc tiêu đề tab YouTube do extension ghi: [45s] {VIDEOID} <Am> Tên bài
+- * rồi gửi MIDI CC (Key + Scale) qua loopMIDI xuống Auto-Tune. Module này CHỈ bật/tắt chương trình đó.
+- *
+- * - Chạy trong thư mục dữ liệu người dùng (…/KeyToneBridge) vì exe tự ghi keytone.ini cạnh nó
+- *   (thư mục cài đặt có thể không cho ghi). keytone.ini CHỈ chép lần đầu -> không ghi đè chỉnh tay của người dùng.
+- * - Chỉ Windows. Menu thoát -> tắt luôn tiến trình con của mình.
+- */
+-
+-const path = require("path");
+-const fs = require("fs");
+-
+-function copyTree(fsx, src, dst) {
+-    fsx.mkdirSync(dst, { recursive: true });
+-    for (const e of fsx.readdirSync(src, { withFileTypes: true })) {
+-        const s = path.join(src, e.name), d = path.join(dst, e.name);
+-        if (e.isDirectory()) copyTree(fsx, s, d);
+-        else if (e.isFile()) fsx.copyFileSync(s, d);
+-    }
+-}
+-
+-function createBridge(opts) {
+-    const o = opts || {};
+-    const fsx = o.fs || fs;
+-    const spawnFn = o.spawn || require("child_process").spawn;
+-    const platform = o.platform || process.platform;
+-    const srcDir = o.srcDir;   // thư mục keytone/ đi kèm app
+-    const workDir = o.workDir; // thư mục chạy thật
+-    const log = o.log || (() => {});
+-    let child = null;
+-
+-    function ensureFiles() {
+-        fsx.mkdirSync(workDir, { recursive: true });
+-        fsx.copyFileSync(path.join(srcDir, "KeyToneBridge.exe"), path.join(workDir, "KeyToneBridge.exe")); // luôn cập nhật theo bản đi kèm
+-        const ini = path.join(workDir, "keytone.ini");
+-        if (!fsx.existsSync(ini)) fsx.copyFileSync(path.join(srcDir, "keytone.ini"), ini); // mặc định đã nối sẵn MIDI; không ghi đè về sau
+-        else { // chuyển bản cũ: cổng mặc định cũ "loopMIDI Port 1" -> "AUTO MENU AI" (mọi MIDI đi qua cổng của Menu); cổng người dùng tự đặt thì giữ nguyên
+-            const cur = fsx.readFileSync(ini, "utf8");
+-            const fixed = cur.replace(/^(\s*port\s*=\s*)loopMIDI Port 1\s*$/mi, "$1AUTO MENU AI");
+-            if (fixed !== cur) fsx.writeFileSync(ini, fixed);
+-        }
+-        const xml = path.join(srcDir, "keymidi.xml");
+-        if (fsx.existsSync(xml)) fsx.copyFileSync(xml, path.join(workDir, "keymidi.xml"));
+-        const ext = path.join(srcDir, "extension");
+-        if (fsx.existsSync(ext)) copyTree(fsx, ext, path.join(workDir, "extension"));
+-    }
+-
+-    function isRunning() { return !!(child && child.exitCode === null && !child.killed); }
+-
+-    function start() {
+-        if (platform !== "win32") return { ok: false, running: false, message: "Tune New chỉ chạy trên Windows" };
+-        if (isRunning()) return { ok: true, running: true, message: "đang chạy" };
+-        try {
+-            ensureFiles();
+-            const ch = spawnFn(path.join(workDir, "KeyToneBridge.exe"), [], { cwd: workDir, stdio: "ignore", windowsHide: false });
+-            child = ch;
+-            ch.on("error", (e) => { log("lỗi chạy: " + e.message); if (child === ch) child = null; });
+-            ch.on("exit", (code) => { log("đã thoát mã " + code); if (child === ch) child = null; });
+-            return { ok: true, running: true, message: "đã bật" };
+-        } catch (e) {
+-            child = null;
+-            return { ok: false, running: false, message: "không bật được: " + (e && e.message ? e.message : e) };
+-        }
+-    }
+-
+-    function stop() {
+-        const ch = child;
+-        child = null;
+-        if (ch) { try { ch.kill(); } catch (e) { /* đã thoát */ } }
+-        return { ok: true, running: false, message: "đã tắt" };
+-    }
+-
+-    return { start, stop, isRunning, ensureFiles, status: () => ({ ok: true, running: isRunning() }) };
+-}
+-
+-module.exports = { createBridge };
+diff --git a/app/main.js b/app/main.js
+index 18db1e0..35e177a 100644
+--- a/app/main.js
++++ b/app/main.js
+@@ -784,6 +784,7 @@ app.whenReady().then(async () => {
+         dispatchUnifiedNowPlaying();
+     });
+ 
++    youtubeSession.on("tune-key", (t) => { try { sendToRenderer("tune-new-tone", t); } catch (err) { /* bỏ qua */ } }); // TUNE-NEW-02: Key của KeyTone -> renderer (chế độ "Tune New")
+     youtubeSession.on("unavailable", (info) => {
+         // Cổng bận (vd HT DAW đang chạy) hoặc lỗi mở cổng: Menu vẫn chạy bình thường bằng SMTC/MPC-HC; module tự thử lại sau 15s.
+         console.log("[YoutubeExtension] UNAVAILABLE", info);
+@@ -2351,27 +2352,6 @@ ipcMain.handle("check-path-exists", (event, filePath) => {
+     }
+ });
+ 
+-// TUNE-NEW-01 — chuột phải TUNE > "Tune New": bật/tắt KeyToneBridge.exe (đọc Key từ tab YouTube -> MIDI xuống Auto-Tune). Mã ở app/keyToneBridge.js.
+-let __tuneNewBridge = null;
+-function getTuneNewBridge() {
+-    if (!__tuneNewBridge) {
+-        __tuneNewBridge = require("./keyToneBridge").createBridge({
+-            srcDir: RuntimePaths.unpackedPath(path.join(__dirname, "..", "keytone")),
+-            workDir: path.join(app.getPath("userData"), "KeyToneBridge"),
+-            log: (m) => console.log("[TuneNew] " + m)
+-        });
+-    }
+-    return __tuneNewBridge;
+-}
+-ipcMain.handle("tune-new-set", (event, enabled) => {
+-    try { const b = getTuneNewBridge(); return enabled ? b.start() : b.stop(); }
+-    catch (err) { console.error("tune-new-set lỗi:", err); return { ok: false, running: false, message: String((err && err.message) || err) }; }
+-});
+-ipcMain.handle("tune-new-status", () => {
+-    try { return getTuneNewBridge().status(); } catch (err) { return { ok: false, running: false }; }
+-});
+-app.on("before-quit", () => { try { if (__tuneNewBridge) __tuneNewBridge.stop(); } catch (err) { /* không chặn việc thoát app */ } });
+-
+ // TASK A55 — Startup & Paths: phân biệt "path tồn tại nhưng là thư mục" với "path tồn tại và
+ // là file thật" — checkPathExists (trên) không phân biệt được 2 trường hợp này, mà đặc tả A55
+ // yêu cầu DAW Executable Path PHẢI là file, không được là thư mục. Không launch/execute file
+diff --git a/app/preload.js b/app/preload.js
+index 355e123..da84816 100644
+--- a/app/preload.js
++++ b/app/preload.js
+@@ -38,9 +38,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
+     // Executable Path trong nhóm Startup & Paths ----
+     checkPathIsFile: (filePath) => ipcRenderer.invoke("check-path-is-file", filePath),
+ 
+-    // ---- TUNE-NEW-01: chuột phải TUNE > "Tune New" bật/tắt KeyToneBridge ----
+-    tuneNewSet: (enabled) => ipcRenderer.invoke("tune-new-set", !!enabled),
+-    tuneNewStatus: () => ipcRenderer.invoke("tune-new-status"),
+ 
+     // ---- Cài đặt lưu trên file (thay localStorage) ----
+     loadSettingsSync: () => ipcRenderer.sendSync("load-settings-sync"),
+@@ -83,6 +80,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
+     // ---- Now Playing (WindowsMediaSession -> Renderer, chỉ đẩy khi có event thật) ----
+     // snapshot: { application, title, artist, album, thumbnail, timestamp } | null
+     onNowPlayingChange: (callback) => ipcRenderer.on("now-playing-change", (event, snapshot) => callback(snapshot)),
++    onTuneNewTone: (callback) => ipcRenderer.on("tune-new-tone", (event, t) => callback(t)), // TUNE-NEW-02
+     // info: { reason, message? } — xem core/integration/WindowsMediaSession.js, event "unavailable"
+     onNowPlayingUnavailable: (callback) => ipcRenderer.on("now-playing-unavailable", (event, info) => callback(info)),
+     // Đồng hồ bài đang phát: { hasTimeline:true, positionSec, durationSec, playing, source } | { hasTimeline:false, source } | null (không có bài)
+diff --git a/core/integration/YoutubeExtensionSession.js b/core/integration/YoutubeExtensionSession.js
+index 53f7aed..d702b6d 100644
+--- a/core/integration/YoutubeExtensionSession.js
++++ b/core/integration/YoutubeExtensionSession.js
+@@ -41,6 +41,7 @@ const EXT_ORIGIN_RE = /^(chrome|moz)-extension:\/\//i;
+ const MAX_TITLE_LEN = 300;
+ const MAX_DURATION_SEC = 24 * 60 * 60;
+ const OTHER_TAB_GUARD_MS = 3000;
++const TONE_RE = /^[A-G]#?m?(:2|:t)?$/; // TUNE-NEW-02
+ 
+ function isFiniteNumber(n) {
+     return typeof n === "number" && Number.isFinite(n);
+@@ -149,7 +150,8 @@ class YoutubeExtensionSession extends EventEmitter {
+             } : {};
+ 
+             const pathOnly = String(req.url || "").split("?")[0];
+-            if (pathOnly !== "/youtube") return finish(404, cors);
++            if (pathOnly !== "/youtube" && pathOnly !== "/tune-key") return finish(404, cors); // TUNE-NEW-02: /tune-key = Key do tiện ích KeyTone dò (kênh RIÊNG, không đụng /youtube)
++            const isTuneKey = pathOnly === "/tune-key";
+             if (req.method === "OPTIONS") return finish(204, cors);
+             if (req.method !== "POST") return finish(405, cors);
+ 
+@@ -166,7 +168,7 @@ class YoutubeExtensionSession extends EventEmitter {
+                 if (aborted) return;
+                 let info = null;
+                 try { info = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return finish(400, cors); }
+-                try { this.ingest(info); } catch (err) { this._safeEmitError(err); }
++                try { if (isTuneKey) this.ingestTuneKey(info); else this.ingest(info); } catch (err) { this._safeEmitError(err); }
+                 finish(204, cors);
+             });
+             req.on("error", () => { /* kết nối đứt giữa chừng: bỏ qua */ });
+@@ -244,6 +246,28 @@ class YoutubeExtensionSession extends EventEmitter {
+         }
+     }
+ 
++    /**
++     * TUNE-NEW-02 — nhận Key do tiện ích KeyTone (thuật toán dò gốc, chạy trong trình duyệt) báo về.
++     * Kênh riêng, KHÔNG đụng trạng thái Now Playing (_snapshot). Phát "tune-key" { videoId, tone, status, at }.
++     * tone hợp lệ: "Am" | "C#" | "Am:2" | "Am:t" ; status: chữ trạng thái ngắn (vd "dang-nghe-12"). KHÔNG throw.
++     * @returns {boolean} true nếu bản tin hợp lệ
++     */
++    ingestTuneKey(info) {
++        try {
++            if (!info || typeof info !== "object") return false;
++            const id = typeof info.video_id === "string" ? info.video_id : "";
++            if (!VIDEO_ID_RE.test(id)) return false;
++            const tone = typeof info.tone === "string" && TONE_RE.test(info.tone) ? info.tone : "";
++            const status = typeof info.status === "string" ? info.status.replace(/[^A-Za-z0-9_\-]/g, "").slice(0, 40) : "";
++            if (!tone && !status) return false;
++            try { this.emit("tune-key", { videoId: id, tone, status, at: this._now() }); } catch { /* listener lỗi không được lan ra */ }
++            return true;
++        } catch (err) {
++            this._safeEmitError(err);
++            return false;
++        }
++    }
++
+     _checkStale() {
+         try {
+             if (!this._snapshot) return;
+diff --git a/keytone/extension/content.js b/keytone/extension/content.js
+index 919aacb..e945279 100644
+--- a/keytone/extension/content.js
++++ b/keytone/extension/content.js
+@@ -18,6 +18,7 @@
+     let listened = 0, lastT = 0;   // số giây nhạc đã nghe thật (tính theo đồng hồ, không phụ thuộc số mẫu)
+     let titleKey = "";             // tone đọc từ tiêu đề video (nếu có)
+     let staleTitle = "", changeAt = 0;
++    let lastSent = "", lastSentAt = 0;   // TUNE-NEW-02
+ 
+     const resetKey = () => {
+         fine.fill(0);
+@@ -165,7 +166,7 @@
+             let sec = Math.floor(video.currentTime);
+             let dur = (isFinite(video.duration) && video.duration > 0) ? "/" + Math.floor(video.duration) + "s" : "";
+             let videoId = new URLSearchParams(window.location.search).get("v") || "";
+-            let baseTitle = document.title.replace(/^\[\d+s(?:\/\d+s)?\]\s*(\{.*?\}\s*)?(<[^>]*>\s*)?/, "");
++            let baseTitle = document.title;   // TUNE-NEW-02: tiêu đề không còn bị thêm tiền tố nên đọc thẳng
+ 
+             if (videoId !== lastVideoId) {
+                 lastVideoId = videoId;
+@@ -180,12 +181,14 @@
+                 if (tk) { titleKey = tk; currentKey = tk + ":t"; phase = 2; }
+             }
+ 
+-            // Format: [30s/258s] {VIDEOID} <A#m> Tên bài hát
+-            let prefix = `[${sec}s${dur}] ` + (videoId ? `{${videoId}} ` : "") + (currentKey ? `<${currentKey}> ` : "");
+-            let finalTitle = prefix + baseTitle;
+-
+-            if (document.title !== finalTitle) {
+-                document.title = finalTitle;
++            // TUNE-NEW-02: KHÔNG ghi vào tiêu đề tab nữa (tránh đụng tiện ích Now Playing). Báo Key về Menu qua service_worker.js (POST 127.0.0.1:8765/tune-key).
++            // Thuật toán dò ở trên giữ NGUYÊN; chỉ đổi nơi báo kết quả. Tone hợp lệ: <A> <A:2> <A:t> ; còn lại là chữ trạng thái.
++            const isTone = /^[A-G]#?m?(:2|:t)?$/.test(currentKey);
++            const msg = { type: 'tune-key', video_id: videoId, tone: isTone ? currentKey : '', status: isTone ? '' : currentKey };
++            const sig = msg.video_id + '|' + msg.tone + '|' + msg.status;
++            if (videoId && (sig !== lastSent || Date.now() - lastSentAt > 1000)) {
++                lastSent = sig; lastSentAt = Date.now();
++                try { chrome.runtime.sendMessage(msg); } catch (_) {}
+             }
+         }
+     };
+diff --git a/keytone/extension/manifest.json b/keytone/extension/manifest.json
+index 96860ae..ae118a2 100644
+--- a/keytone/extension/manifest.json
++++ b/keytone/extension/manifest.json
+@@ -1,8 +1,14 @@
+ {
+   "manifest_version": 3,
+-  "name": "YouTube Bridge for ToolPro",
+-  "version": "1.1",
+-  "description": "Do tone bai hat tren YouTube va ghi vao tieu de tab cho KeyTone Bridge",
++  "name": "KeyTone cho AUTO MENU AI (Tune New)",
++  "version": "2.0",
++  "description": "Do tone bai hat tren YouTube (thuat toan KeyTone) va gui ve AUTO MENU AI tren may nay.",
++  "background": {
++    "service_worker": "service_worker.js"
++  },
++  "host_permissions": [
++    "http://127.0.0.1:8765/*"
++  ],
+   "content_scripts": [
+     {
+       "matches": [
+diff --git a/keytone/extension/service_worker.js b/keytone/extension/service_worker.js
+new file mode 100644
+index 0000000..0d44538
+--- /dev/null
++++ b/keytone/extension/service_worker.js
+@@ -0,0 +1,14 @@
++// TUNE-NEW-02 — chuyển Key do content.js dò được về AUTO MENU AI (chỉ trên máy này, cổng 127.0.0.1:8765).
++// Menu chưa mở / cổng bận thì bỏ qua, nhịp sau gửi lại.
++const TUNE_ENDPOINT = 'http://127.0.0.1:8765/tune-key';
++
++chrome.runtime.onMessage.addListener((message, sender) => {
++  if (!message || message.type !== 'tune-key' || !sender.tab) return;
++  if (!/^[A-Za-z0-9_-]{11}$/.test(message.video_id || '')) return;
++  fetch(TUNE_ENDPOINT, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify({ video_id: message.video_id, tone: message.tone || '', status: message.status || '' }),
++    cache: 'no-store'
++  }).catch(() => { /* Menu chưa chạy */ });
++});
+diff --git a/package.json b/package.json
+index fc3ca57..d02873b 100644
+--- a/package.json
++++ b/package.json
+@@ -88,7 +88,7 @@
+     "asar": true,
+     "asarUnpack": [
+       "ahk/**/*",
+-      "keytone/**/*",
++      "keytone/extension/**/*",
+       "core/key_detector.py",
+       "core/fast_key_detector.py",
+       "core/integration/smtc-daemon.ps1"
+@@ -111,9 +111,6 @@
+       "core/**/*",
+       "ui/**/*",
+       "ahk/**/*",
+-      "keytone/KeyToneBridge.exe",
+-      "keytone/keytone.ini",
+-      "keytone/keymidi.xml",
+       "keytone/extension/**/*",
+       "docs/d1/midi-mapping.xml",
+       "docs/d1/midi-mapping.xsd",
+diff --git a/tests/unit/AutoKeyLive01.verify.js b/tests/unit/AutoKeyLive01.verify.js
+index fc30f32..4058b14 100644
+--- a/tests/unit/AutoKeyLive01.verify.js
++++ b/tests/unit/AutoKeyLive01.verify.js
+@@ -158,7 +158,7 @@ function build(opts) {
+ {
+     const sb = build(); const btn = sb.__els.btn; const card = sb.document.body.children[0];
+     const aiChk = card.children[0].children[0], akChk = card.children[1].children[0];
+-    ok(card.id === 'autoKeyTempCard' && card.children.length === 5 && card.children[2].children[1].textContent === 'Khói Tune' && card.children[4].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
++    ok(card.id === 'autoKeyTempCard' && card.children.length === 6 && card.children[2].children[1].textContent === 'Khói Tune' && card.children[4].children[1].textContent === 'Tune New' && card.children[5].children[1].textContent === 'Tắt gửi sang Auto Tune', 'thẻ có 4 ô tích (3 ô chọn-một gồm "RS Tune" [RSTUNE-01] + ô độc lập "Tắt gửi sang Auto Tune", KEY-SEND-OFF-01)');
+     ok(card.children[0].children[1].textContent === 'Dò bằng AI' && card.children[1].children[1].textContent === 'Auto Key tạm thời', 'nhãn: "Dò bằng AI" và "Auto Key tạm thời"');
+     ok(btn.listeners.contextmenu && btn.listeners.contextmenu.length === 1, 'chuột phải nút AUTO DETECT mở thẻ');
+     let prevented = false; btn.listeners.contextmenu[0]({ preventDefault() { prevented = true; } });
+@@ -199,8 +199,8 @@ function build(opts) {
+ 
+ console.log('G. Các điểm nối trong renderer.js + KHÔNG sửa HTML / KeyEngine');
+ ok(/window\.__keyDetectStopWatcher = \(typeof __akDetectOnce === "function" \? __akDetectOnce : KeyEngine\.detectOnce\)\(\(result\) => \{/.test(r), 'chu trình dò Key chọn nguồn qua __akDetectOnce (mặc định vẫn KeyEngine.detectOnce)');
+-ok(/!\(result && result\.engine === "autokey-live"\) && !\(keySource\.manual && \(keySource\.manual\.active/.test(r), 'Key của Auto Key tạm KHÔNG tự thay Key Database (DB_BYPASS_AUTO)');
+-ok(/if \(result && result\.engine === "autokey-live"\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r), 'Key của Auto Key tạm KHÔNG ghi lên Key Server (dòng gốc `if (keySource.songDb && !keySource.songDb.active)` giữ nguyên)');
++ok(/!\(result && result\.engine === "autokey-live"\) && !\(result && result\.engine === "tune-new"\) && !\(keySource\.manual && \(keySource\.manual\.active/.test(r), 'Key của Auto Key tạm KHÔNG tự thay Key Database (DB_BYPASS_AUTO)');
++ok(/if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r), 'Key của Auto Key tạm KHÔNG ghi lên Key Server (dòng gốc `if (keySource.songDb && !keySource.songDb.active)` giữ nguyên)');
+ ok(/KeyEngine\.onProvisionalEstimate\(\(estimate\) => \{\n\s+if \(typeof __akTempOn === "function" && __akTempOn\(\)\) return;/.test(r), 'Key tạm/tự sửa của AI cũ im lặng khi đang dùng Auto Key tạm thời');
+ ok(/KeyEngine\.init\(audioContext, source\);\n\s+if \(typeof __akBind === "function"\) __akBind\(audioContext, source\);/.test(r), 'bindAiEnginesToSystemAudio khởi động chu trình mới cho engine');
+ ok((r.match(/if \(typeof AutoKeyLive !== "undefined"\) AutoKeyLive\.stop\(\); \/\/ AUTOKEY-TEMP-01/g) || []).length === 2, 'mất thiết bị (2 chỗ) -> engine dừng bắt âm thanh');
+diff --git a/tests/unit/Combo01.verify.js b/tests/unit/Combo01.verify.js
+index ad19ea6..858f241 100644
+--- a/tests/unit/Combo01.verify.js
++++ b/tests/unit/Combo01.verify.js
+@@ -71,7 +71,7 @@ console.log('\n== G. Không ở chế độ combo -> mọi hàm im lặng; đổ
+ 
+ console.log('\n== H. Nối trong renderer.js ==');
+ ok(/const comboChk = addRow\("keyModeComboChk", "Kết hợp Khói Tune \+ AI"/.test(src) && /comboChk\.addEventListener\("change", \(\) => choose\("combo"\)\)/.test(src), 'thẻ chuột phải có ô "Kết hợp RS Tune + AI"');
+-ok(/function __akTempOn\(\) \{ const m = __akMode\(\); return m === "autokey-temp" \|\| m === "rs-tune"; \}/.test(src), 'combo KHÔNG bật __akTempOn (vẫn là AI: KeyEngine + gửi Server như cũ)');
++ok(/function __akTempOn\(\) \{ const m = __akMode\(\); return m === "autokey-temp" \|\| m === "rs-tune" \|\| m === "tune-new"; \}/.test(src), 'combo KHÔNG bật __akTempOn (vẫn là AI: KeyEngine + gửi Server như cũ)');
+ ok(/RsTune\.onStatus\(__comboOn\(\) \? __comboOnRsStatus : __akShowStatus\)/.test(src), 'RS Tune nối vào __comboOnRsStatus khi ở combo');
+ ok(/__comboNoteAi\(result\); \/\/ COMBO-01/.test(src) && /__comboAgreeCheck\(\); \/\/ COMBO-01/.test(src), 'handler Key AI gọi __comboNoteAi + __comboAgreeCheck');
+ ok(!/combo/i.test(fs.readFileSync(path.join(__dirname, '../../ui/index.html'), 'utf8')), 'index.html KHÔNG bị sửa');
+diff --git a/tests/unit/ExeProtect01.verify.js b/tests/unit/ExeProtect01.verify.js
+index 40caaac..0739632 100644
+--- a/tests/unit/ExeProtect01.verify.js
++++ b/tests/unit/ExeProtect01.verify.js
+@@ -16,7 +16,7 @@ const files = b.files;
+ // 1) asar bật + danh sách giải nén
+ ok(b.asar === true, 'build.asar = true (code không còn là file rời đọc được)');
+ const unpack = b.asarUnpack || [];
+-['ahk/**/*', 'keytone/**/*', 'core/key_detector.py', 'core/fast_key_detector.py', 'core/integration/smtc-daemon.ps1'] // TUNE-NEW-01: thêm keytone/ (KeyToneBridge.exe)
++['ahk/**/*', 'keytone/extension/**/*', 'core/key_detector.py', 'core/fast_key_detector.py', 'core/integration/smtc-daemon.ps1'] // TUNE-NEW-02: thêm keytone/extension (tiện ích KeyTone)
+     .forEach((u) => ok(unpack.includes(u), 'asarUnpack có ' + u));
+ ok(unpack.length === 5, 'asarUnpack chỉ gồm đúng 5 mục cần cho chương trình ngoài (không giải nén thừa)');
+ 
+diff --git a/tests/unit/RsTune01.verify.js b/tests/unit/RsTune01.verify.js
+index 23b03e9..2e7c6d2 100644
+--- a/tests/unit/RsTune01.verify.js
++++ b/tests/unit/RsTune01.verify.js
+@@ -101,12 +101,12 @@ console.log('C. Nối dây + không sửa HTML/KeyEngine');
+ ok((r.match(/if \(typeof RsTune !== "undefined"\) RsTune\.stop\(\); \/\/ RSTUNE-01/g) || []).length === 2, 'mất thiết bị (2 chỗ) -> RsTune dừng bắt âm thanh');
+ ok(/__akLoadScript\("js\/engines\/rsKeyLite\.js"\)\.then\(\(ok\) => \(ok \? __akLoadScript\("js\/engines\/rsTuneEngine\.js"\)/.test(r), 'nạp rsKeyLite.js rồi rsTuneEngine.js bằng script động (đúng thứ tự)');
+ // RSTUNE-02: gửi Key Server
+-ok(/if \(result && result\.engine === "autokey-live"\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r) && !/"rs-tune"\) \{ \/\* AUTOKEY/.test(r), 'nhánh gửi Key Server chỉ chặn "autokey-live": Key "rs-tune" đi tiếp vào submitDetectedKey (khi Database/Server chưa có bài)');
++ok(/if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r) && !/"rs-tune"\) \{ \/\* AUTOKEY/.test(r), 'nhánh gửi Key Server chỉ chặn "autokey-live": Key "rs-tune" đi tiếp vào submitDetectedKey (khi Database/Server chưa có bài)');
+ ok(/&& !\(result && result\.engine === "rs-tune"\)[^\n]*\n\s*&& \(__aiBeatsDatabase/.test(r), 'Key RS Tune KHÔNG tự thay Key Database (DB_BYPASS_AUTO bị chặn riêng cho "rs-tune")');
+ ok(/result\.engine === "rs-tune" && keyInfoEl && !__autoKeyRun\.busy\) keyInfoEl\.textContent = __akStatusLine\(result\)/.test(r), 'dòng KEY hiện "RS Tune: ĐÃ CHỐT (xx%)" khi RS Tune chốt');
+ // Chạy THẬT đoạn mã gửi Key Server trích từ renderer.js với từng loại engine
+ {
+-    const m = /try \{\n\s*if \(result && result\.engine === "autokey-live"\)[\s\S]*?\n        \} catch \(e\) \{\}/.exec(r);
++    const m = /try \{\n\s*if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\)[\s\S]*?\n        \} catch \(e\) \{\}/.exec(r);
+     ok(!!m, 'tìm thấy đoạn mã gửi Key Server trong renderer.js');
+     const run = (engine, songDbActive) => { const sent = [], notes = [];
+         const sbx = { result: { key: 'C Major', confidence: 0.9, engine }, keySource: { songDb: { active: songDbActive } },
+diff --git a/tests/unit/TuneNew01.verify.js b/tests/unit/TuneNew01.verify.js
+deleted file mode 100644
+index 00f41a9..0000000
+--- a/tests/unit/TuneNew01.verify.js
++++ /dev/null
+@@ -1,69 +0,0 @@
+-/**
+- * TuneNew01.verify.js — TUNE-NEW-01
+- * Test THẬT: app/keyToneBridge.js chạy với file thật trong thư mục tạm (spawn giả để không mở exe),
+- * cộng kiểm tra nối dây (renderer/main/preload/package) trên source thật.
+- * Chạy: node tests/unit/TuneNew01.verify.js
+- */
+-'use strict';
+-const fs = require('fs'), os = require('os'), path = require('path');
+-const { EventEmitter } = require('events');
+-const { createBridge } = require('../../app/keyToneBridge');
+-const ROOT = path.join(__dirname, '..', '..');
+-let pass = 0, fail = 0;
+-const ok = (c, l) => { if (c) { pass++; console.log('  OK  ', l); } else { fail++; console.error('  FAIL ', l); } };
+-const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+-
+-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunenew-'));
+-const workDir = path.join(tmp, 'work');
+-const srcDir = path.join(ROOT, 'keytone');
+-const spawned = [];
+-const fakeSpawn = (exe, args, o) => { const c = new EventEmitter(); c.exitCode = null; c.killed = false; c.kill = () => { c.killed = true; c.exitCode = 0; c.emit('exit', 0); }; spawned.push({ exe, args, o, c }); return c; };
+-
+-console.log('Gói đi kèm');
+-for (const f of ['KeyToneBridge.exe', 'keytone.ini', 'keymidi.xml', 'extension/content.js', 'extension/manifest.json']) ok(fs.existsSync(path.join(srcDir, f)), 'có keytone/' + f);
+-const ini = read('keytone/keytone.ini');
+-ok(/port=AUTO MENU AI/.test(ini) && /\[key\][\s\S]*cc=17/.test(ini) && /\[scale\][\s\S]*cc=18/.test(ini), 'keytone.ini mặc định đã nối sẵn MIDI (cổng AUTO MENU AI, Key=CC17, Scale=CC18)');
+-
+-console.log('Bật/tắt');
+-const b = createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'win32' });
+-let r = b.start();
+-ok(r.ok && r.running && b.isRunning(), 'start() bật được');
+-ok(spawned.length === 1 && spawned[0].exe === path.join(workDir, 'KeyToneBridge.exe') && spawned[0].o.cwd === workDir, 'chạy exe trong thư mục dữ liệu, cwd đúng');
+-ok(fs.existsSync(path.join(workDir, 'KeyToneBridge.exe')) && fs.existsSync(path.join(workDir, 'keytone.ini')) && fs.existsSync(path.join(workDir, 'extension', 'content.js')), 'đã chép exe + ini + extension ra thư mục chạy');
+-b.start();
+-ok(spawned.length === 1, 'bật lần 2 không chạy trùng');
+-r = b.stop();
+-ok(r.ok && !r.running && !b.isRunning() && spawned[0].c.killed, 'stop() tắt tiến trình');
+-b.stop(); ok(!b.isRunning(), 'stop() khi đã tắt không lỗi');
+-
+-console.log('Giữ chỉnh tay');
+-fs.writeFileSync(path.join(workDir, 'keytone.ini'), '[midi]\nport=USER\n');
+-const b2 = createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'win32' });
+-b2.start(); b2.stop();
+-ok(fs.readFileSync(path.join(workDir, 'keytone.ini'), 'utf8').includes('port=USER'), 'keytone.ini người dùng đã chỉnh không bị ghi đè');
+-
+-fs.writeFileSync(path.join(workDir, 'keytone.ini'), '[midi]\nport=loopMIDI Port 1\nchannel=1\n');
+-createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'win32' }).start();
+-ok(/port=AUTO MENU AI/.test(fs.readFileSync(path.join(workDir, 'keytone.ini'), 'utf8')), 'ini cũ (loopMIDI Port 1) tự chuyển sang AUTO MENU AI');
+-fs.writeFileSync(path.join(workDir, 'keytone.ini'), '[midi]\nport=USER\n');
+-createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'win32' }).start();
+-ok(/port=USER/.test(fs.readFileSync(path.join(workDir, 'keytone.ini'), 'utf8')), 'cổng người dùng tự đặt được giữ nguyên');
+-console.log('Lỗi / nền tảng');
+-ok(createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'linux' }).start().ok === false, 'không phải Windows -> báo lỗi, không chạy');
+-ok(createBridge({ srcDir: path.join(tmp, 'none'), workDir: path.join(tmp, 'w2'), spawn: fakeSpawn, platform: 'win32' }).start().ok === false, 'thiếu file exe -> trả lỗi, không ném ngoại lệ');
+-const bx = createBridge({ srcDir, workDir, spawn: fakeSpawn, platform: 'win32' }); bx.start();
+-spawned[spawned.length - 1].c.exitCode = 1; spawned[spawned.length - 1].c.emit('exit', 1);
+-ok(!bx.isRunning(), 'exe tự thoát (đóng cửa sổ) -> trạng thái về tắt');
+-
+-console.log('Nối dây');
+-const rd = read('ui/js/renderer.js'), mn = read('app/main.js'), pl = read('app/preload.js'), pk = JSON.parse(read('package.json'));
+-ok(/id="tuneNewChk"[\s\S]{0,120}<span>Tune New<\/span>/.test(rd), 'menu chuột phải TUNE có ô "Tune New"');
+-ok(/tuneNewSet\?\.\(on\)/.test(rd) && /setSetting\("tuneNew"/.test(rd), 'renderer gọi tuneNewSet + lưu cài đặt tuneNew');
+-ok(/ipcMain\.handle\("tune-new-set"/.test(mn) && /ipcMain\.handle\("tune-new-status"/.test(mn) && /before-quit", \(\) => \{ try \{ if \(__tuneNewBridge\)/.test(mn), 'main có 2 IPC + tắt khi thoát Menu');
+-ok(/tuneNewSet:[\s\S]*"tune-new-set"/.test(pl), 'preload mở tuneNewSet');
+-ok(pk.build.asarUnpack.includes('keytone/**/*') && pk.build.files.includes('keytone/KeyToneBridge.exe'), 'package.json đóng gói + giải nén keytone/');
+-ok(/tuneBypassLockChk/.test(rd) && /TUNE OFF \(bypass hoàn toàn\)/.test(rd), 'ô TUNE OFF cũ vẫn còn nguyên');
+-
+-fs.rmSync(tmp, { recursive: true, force: true });
+-console.log(`\n${pass} pass, ${fail} fail`);
+-process.exit(fail ? 1 : 0);
+diff --git a/tests/unit/TuneNew02.verify.js b/tests/unit/TuneNew02.verify.js
+new file mode 100644
+index 0000000..e44deff
+--- /dev/null
++++ b/tests/unit/TuneNew02.verify.js
+@@ -0,0 +1,99 @@
++/**
++ * TuneNew02.verify.js — TUNE-NEW-02 (chế độ "Tune New" trong chuột phải nút TỰ DÒ)
++ * Test THẬT: engine ui/js/engines/tuneNewEngine.js, máy chủ core/integration/YoutubeExtensionSession.js (http thật, cổng ngẫu nhiên),
++ * + kiểm tra nối dây/ nguyên vẹn thuật toán trong extension trên source thật.
++ * Chạy: node tests/unit/TuneNew02.verify.js
++ */
++'use strict';
++const fs = require('fs'), path = require('path'), http = require('http');
++const ROOT = path.join(__dirname, '..', '..');
++const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
++let pass = 0, fail = 0;
++const ok = (c, l) => { if (c) { pass++; console.log('  OK  ', l); } else { fail++; console.error('  FAIL ', l); } };
++
++(async () => {
++    console.log('Engine TuneNew');
++    let handler = null;
++    globalThis.electronAPI = { onTuneNewTone: (cb) => { handler = cb; } };
++    const TN = require('../../ui/js/engines/tuneNewEngine.js');
++    const P = TN.parseTone;
++    ok(P('Am').key === 'A Minor' && P('C#').key === 'C# Major' && P('F#m:2').key === 'F# Minor' && P('A#m:t').key === 'A# Minor' && P('G').key === 'G Major', 'đổi tone KeyTone -> tên Key của Menu');
++    ok(P('H') === null && P('') === null && P('Bb') === null && P('dang-nghe-3') === null && P('Am:9') === null, 'tone sai định dạng -> bỏ');
++    ok(P('Am').confidence === 0.70 && P('Am:2').confidence === 0.85 && P('Am:t').confidence === 0.95, 'độ tin cậy theo giai đoạn');
++    let got = []; const listen = () => TN.detectOnce((r) => { got.push(r); listen(); });
++    TN.setEnabled(false); TN.init(); listen();
++    ok(handler === null, 'chưa bật -> chưa đăng ký kênh');
++    TN.setEnabled(true);
++    ok(typeof handler === 'function' && TN.isReady(), 'bật -> đăng ký kênh Key, sẵn sàng');
++    const st = []; TN.onStatus((s) => st.push(s));
++    handler({ videoId: 'abcdefghijk', tone: '', status: 'dang-nghe-7' });
++    ok(got.length === 0 && st.length === 1 && st[0].key === null && /ĐANG NGHE \(7s\)/.test(st[0].text), 'đang nghe -> chưa báo Key, có chữ trạng thái');
++    handler({ videoId: 'abcdefghijk', tone: 'Am', status: '' });
++    ok(got.length === 1 && got[0].key === 'A Minor' && got[0].engine === 'tune-new' && got[0].confidence === 0.70, 'lần 1 -> báo A Minor, tag tune-new');
++    ok(st[st.length - 1].key === 'A Minor' && /ĐÃ CHỐT \(lần 1\)/.test(st[st.length - 1].text), 'trạng thái "ĐÃ CHỐT (lần 1)"');
++    handler({ videoId: 'abcdefghijk', tone: 'Am', status: '' }); handler({ videoId: 'abcdefghijk', tone: 'Am', status: '' });
++    ok(got.length === 1, 'nhịp tin lặp lại không báo trùng');
++    handler({ videoId: 'abcdefghijk', tone: 'Am:2', status: '' });
++    ok(got.length === 2 && got[1].confidence === 0.85, 'lần 2 (30 s) -> báo lại với tin cậy cao hơn');
++    handler({ videoId: 'abcdefghijk', tone: 'C#m', status: '' });
++    ok(got.length === 3 && got[2].key === 'C# Minor', 'KeyTone đổi tone -> Menu nhận Key mới');
++    TN.init(); // bấm TỰ DÒ / bind lại: Key hiện tại được báo lại ở nhịp kế
++    handler({ videoId: 'abcdefghijk', tone: 'C#m', status: '' });
++    ok(got.length === 3 || (got.length === 4 && got[3].key === 'C# Minor'), 'init() xoá trạng thái đã báo');
++    listen();
++    const n = got.length;
++    handler({ videoId: 'zzzzzzzzzzz', tone: '', status: 'dang-nghe-1' });
++    handler({ videoId: 'zzzzzzzzzzz', tone: 'D', status: '' });
++    ok(got.length === n + 1 && got[n].key === 'D Major', 'bài mới (video khác) -> làm lại từ đầu');
++    handler({ videoId: 'zzzzzzzzzzz', tone: 'H', status: '' }); handler(null); handler({ tone: 'Am' }); handler('x');
++    ok(got.length === n + 1, 'bản tin hỏng/thiếu video -> bỏ, không lỗi');
++    TN.setEnabled(false); handler({ videoId: 'yyyyyyyyyyy', tone: 'E', status: '' });
++    ok(got.length === n + 1, 'tắt chế độ -> bỏ qua mọi Key');
++    ok(TN.getState().enabled === false, 'getState() đúng giao diện engine');
++
++    console.log('Máy chủ /tune-key');
++    const Session = require('../../core/integration/YoutubeExtensionSession.js');
++    const s = new Session({ port: 0 });
++    const events = [], changes = [];
++    s.on('tune-key', (e) => events.push(e)); s.on('change', (c) => changes.push(c)); s.on('error', () => {});
++    await new Promise((res) => { s.on('ready', res); s.start(); });
++    const port = s.getPort();
++    const post = (p, body, origin) => new Promise((res) => {
++        const data = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
++        const h = { 'Content-Type': 'application/json', 'Content-Length': data.length }; if (origin) h.Origin = origin;
++        const r = http.request({ host: '127.0.0.1', port, path: p, method: 'POST', headers: h }, (resp) => { resp.resume(); resp.on('end', () => res(resp.statusCode)); });
++        r.on('error', () => res(0)); r.end(data);
++    });
++    const EXT = 'chrome-extension://abcdefghijklmnop';
++    ok(await post('/tune-key', { video_id: 'abcdefghijk', tone: 'Am', status: '' }, EXT) === 204 && events.length === 1 && events[0].tone === 'Am' && events[0].videoId === 'abcdefghijk', 'POST /tune-key hợp lệ -> phát sự kiện tune-key');
++    ok(await post('/tune-key', { video_id: 'abcdefghijk', tone: '', status: 'dang-nghe-3' }, EXT) === 204 && events[1].status === 'dang-nghe-3' && events[1].tone === '', 'trạng thái "đang nghe" cũng được chuyển');
++    const before = events.length;
++    await post('/tune-key', { video_id: 'abcdefghijk', tone: 'Zz', status: '' }, EXT);
++    await post('/tune-key', { video_id: 'bad', tone: 'Am' }, EXT);
++    await post('/tune-key', 'không phải json', EXT);
++    ok(events.length === before, 'tone sai / video_id sai / không phải JSON -> bỏ');
++    ok(await post('/tune-key', { video_id: 'abcdefghijk', tone: 'Am' }, 'https://evil.example') === 403 && events.length === before, 'trang web thường (Origin lạ) bị chặn 403');
++    ok(await post('/khac', { video_id: 'abcdefghijk', tone: 'Am' }, EXT) === 404, 'đường dẫn lạ -> 404 như cũ');
++    ok(changes.length === 0 && s.getLatestSnapshot() === null, '/tune-key KHÔNG đụng trạng thái Now Playing');
++    ok(await post('/youtube', { video_id: 'abcdefghijk', title: 'Bai hat', is_playing: true, current_time: 3, duration: 200, is_ad: false }, EXT) === 204 && changes.length === 1 && changes[0].title === 'Bai hat', '/youtube (Now Playing) vẫn chạy y như cũ');
++    s.stop();
++
++    console.log('Nối dây + nguyên vẹn thuật toán');
++    const rd = read('ui/js/renderer.js'), mn = read('app/main.js'), pl = read('app/preload.js');
++    ok(/id", ?"keyModeTuneNewChk"|addRow\("keyModeTuneNewChk", "Tune New"/.test(rd), 'chuột phải nút TỰ DÒ có ô "Tune New"');
++    ok(/tuneNewChk\.addEventListener\("change", \(\) => choose\("tune-new"\)\)/.test(rd) && /m === "tune-new"\) \? m : "ai"/.test(rd), 'chọn "tune-new" được lưu/đọc như các chế độ khác');
++    ok(/tuneNewEngine\.js/.test(rd) && /TuneNew\.setEnabled\(true\)/.test(rd), 'renderer nạp + bật engine');
++    ok(/result\.engine === "tune-new"/.test(rd), 'Key Tune New không ghi Key Server / không thay Key Database');
++    ok(/youtubeSession\.on\("tune-key"[\s\S]{0,120}tune-new-tone/.test(mn) && /onTuneNewTone/.test(pl), 'main chuyển Key sang renderer, preload mở kênh');
++    ok(!/tuneNewSet|tune-new-set|keyToneBridge/.test(rd + mn + pl), 'không còn bật/tắt file exe');
++    const cs = read('keytone/extension/content.js'), cs0 = cs;
++    ok(/const MAJOR = \[5\.0,2\.0,3\.5,2\.0,4\.5,4\.0,2\.0,4\.5,2\.0,3\.5,1\.5,4\.0\]/.test(cs) && /const MINOR = \[5\.0,2\.0,3\.5,4\.5,2\.0,4\.0,2\.0,4\.5,3\.5,2\.0,1\.5,4\.0\]/.test(cs), 'hồ sơ MAJOR/MINOR giữ nguyên');
++    ok(/FIRST_SEC = 15/.test(cs) && /SECOND_SEC = 15/.test(cs) && /fftSize = 32768/.test(cs) && /fine\[k\] \*= 0\.9995/.test(cs) && /Math\.pow\(10, \(b - maxDb\) \/ 40\)/.test(cs), 'thông số dò (15 s + 15 s, FFT 32768, làm mờ, trọng số) giữ nguyên');
++    ok(/titleKeyOf/.test(cs) && /phase = 2/.test(cs), 'đọc Key từ tên bài giữ nguyên');
++    ok(!/document\.title\s*=[^=]/.test(cs), 'extension không còn ghi vào tiêu đề tab');
++    const mf = JSON.parse(read('keytone/extension/manifest.json'));
++    ok(mf.manifest_version === 3 && mf.background.service_worker === 'service_worker.js' && mf.host_permissions.includes('http://127.0.0.1:8765/*'), 'manifest hợp lệ, chỉ xin quyền cổng localhost 8765');
++    ok(/127\.0\.0\.1:8765\/tune-key/.test(read('keytone/extension/service_worker.js')), 'service worker gửi về /tune-key');
++    console.log(`\n${pass} pass, ${fail} fail`);
++    process.exit(fail ? 1 : 0);
++})();
+diff --git a/ui/js/engines/tuneNewEngine.js b/ui/js/engines/tuneNewEngine.js
+new file mode 100644
+index 0000000..6649a64
+--- /dev/null
++++ b/ui/js/engines/tuneNewEngine.js
+@@ -0,0 +1,96 @@
++/* ==========================================================
++   TUNE NEW ENGINE — chế độ "Tune New" (menu chuột phải nút TỰ DÒ)   [task TUNE-NEW-02]
++   ----------------------------------------------------------
++   Key do tiện ích KeyTone (keytone/extension, THUẬT TOÁN DÒ GỐC giữ nguyên 100%, chạy trong trình duyệt vì cần âm thanh video)
++   báo về Menu qua cổng localhost 8765 (đường /tune-key) -> main -> kênh "tune-new-tone" -> file này.
++   Engine KHÔNG tự dò: chỉ nhận Key của KeyTone và đưa vào đúng đường dò Key có sẵn của Menu (giống RsTune: setEnabled/init/detectOnce/
++   onStatus/isReady/getState). Mọi MIDI xuống Auto-Tune vẫn do Menu gửi (applyActiveKeyToPlugin) — không còn chương trình gửi MIDI riêng.
++   Tag kết quả "tune-new": Key KHÔNG ghi lên Key Server, KHÔNG thay Key Database (như chế độ thử khác); Manual/Database vẫn ưu tiên như cũ.
++   Độ tin cậy KeyTone không có số đo thật -> gán theo giai đoạn: lần 1 (15 s) 0.70, lần 2 (30 s) 0.85, đọc từ tên bài 0.95.
++   ========================================================== */
++(function (root) {
++    "use strict";
++    const ENGINE_TAG = "tune-new";
++    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
++    const TONE_RE = /^([A-G])(#?)(m?)(?::(2|t))?$/;
++    const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
++    const CONF = { "": 0.70, "2": 0.85, "t": 0.95 };
++    const STAGE_TEXT = { "": "lần 1", "2": "lần 2", "t": "theo tên bài" };
++
++    let enabled = false, listener = null, pending = null, statusListener = null;
++    let curVideo = "", deliveredSig = "", lastText = "", lastSig = "", lockedKey = null, lastPercent = 0, subscribed = false;
++
++    // "Am" -> { key:"A Minor", ... } ; "C#:2" -> "C# Major" ; sai định dạng -> null
++    function parseTone(tone) {
++        const m = TONE_RE.exec(String(tone || ""));
++        if (!m) return null;
++        const rootIndex = (BASE[m[1]] + (m[2] ? 1 : 0)) % 12;
++        const minor = m[3] === "m";
++        const stage = m[4] || "";
++        return { key: NOTE_NAMES[rootIndex] + (minor ? " Minor" : " Major"), rootIndex, mode: minor ? "Minor" : "Major", stage, confidence: CONF[stage] };
++    }
++    function statusText(st) {
++        const m = /^dang-nghe-(\d+)$/.exec(st || "");
++        if (m) return "ĐANG NGHE (" + m[1] + "s)";
++        if (st === "khong-co-tieng") return "CHƯA CÓ TIẾNG";
++        if (st === "cho-bam-trang") return "CLICK VÀO TRANG YOUTUBE 1 LẦN";
++        return st ? "CHỜ (" + st + ")" : "ĐANG NGHE";
++    }
++    function deliver(result) {
++        if (!listener) { pending = result; return; }
++        const cb = listener; listener = null;
++        try { cb(result); } catch (e) { console.error("[TuneNew] callback lỗi:", e); }
++    }
++    function pushStatus(key, confidence, text) {
++        const pct = Math.round((confidence || 0) * 100);
++        const sig = (key || "-") + "|" + text;
++        if (sig === lastSig) return;
++        lastSig = sig; lastText = text; lastPercent = key ? pct : 0;
++        if (typeof statusListener === "function") {
++            try { statusListener({ key, confidence: confidence || 0, percent: pct, kind: key ? "done" : "quick", text }); } catch (e) { /* chỉ hiển thị */ }
++        }
++    }
++    function onTone(t) {
++        if (!enabled || !t || typeof t !== "object") return;
++        const vid = typeof t.videoId === "string" ? t.videoId : "";
++        if (!vid) return;
++        if (vid !== curVideo) { curVideo = vid; deliveredSig = ""; lockedKey = null; pending = null; lastSig = ""; } // bài mới: làm lại từ đầu
++        const p = parseTone(t.tone);
++        if (!p) { if (!lockedKey) pushStatus(null, 0, statusText(t.status)); return; }
++        if (p.key === lockedKey && t.tone === deliveredSig) return; // đã báo đúng Key này rồi
++        deliveredSig = t.tone; lockedKey = p.key;
++        pushStatus(p.key, p.confidence, "ĐÃ CHỐT (" + STAGE_TEXT[p.stage] + ")");
++        deliver({ key: p.key, rootIndex: p.rootIndex, mode: p.mode, confidence: p.confidence, margin: null, top2: null, bassAgreement: null, engine: ENGINE_TAG, reason: "tune-new-" + (p.stage || "1") });
++    }
++    function subscribe() {
++        if (subscribed) return;
++        try {
++            if (root.electronAPI && typeof root.electronAPI.onTuneNewTone === "function") { root.electronAPI.onTuneNewTone(onTone); subscribed = true; }
++        } catch (e) { console.error("[TuneNew] không đăng ký được kênh Key:", e); }
++    }
++
++    const TuneNew = {
++        ENGINE_TAG, NOTE_NAMES, parseTone,
++        setEnabled(on) { enabled = !!on; if (enabled) subscribe(); else { listener = null; pending = null; } },
++        isEnabled() { return enabled; },
++        // Chu trình MỚI (đổi bài / bind lại nguồn / bấm TỰ DÒ): quên Key đã báo để Key hiện tại được báo lại ở nhịp tin kế tiếp (~1 s).
++        init() { deliveredSig = ""; lockedKey = null; pending = null; listener = null; lastSig = ""; lastText = ""; lastPercent = 0; },
++        detectOnce(cb) {
++            listener = cb;
++            if (pending) { const r = pending; pending = null; setTimeout(() => { if (listener === cb) deliver(r); else pending = r; }, 0); }
++            return function stopWatcher() { if (listener === cb) listener = null; };
++        },
++        stop() { listener = null; pending = null; },
++        onStatus(cb) { statusListener = typeof cb === "function" ? cb : null; },
++        isReady() { return enabled; },
++        // Test: đưa 1 bản tin như main gửi sang.
++        _feed(t) { onTone(t); },
++        getState() {
++            return { enabled, capturing: false, status: lastText, lockedKey, percent: lastPercent,
++                statusKind: lockedKey ? "done" : "quick", bestConfidence: lastPercent / 100, chunks: 0, last: null };
++        }
++    };
++
++    root.TuneNew = TuneNew;
++    if (typeof module !== "undefined" && module.exports) module.exports = TuneNew;
++})(typeof window !== "undefined" ? window : globalThis);
+diff --git a/ui/js/renderer.js b/ui/js/renderer.js
+index 31fff46..7209353 100644
+--- a/ui/js/renderer.js
++++ b/ui/js/renderer.js
+@@ -1079,27 +1079,9 @@ function initTuneBypassLockMenu() {
+     card.id = "tuneBypassLockCard";
+     card.style.cssText = "position:fixed;display:none;z-index:3000;background:#081523;border:1px solid #1f3a57;border-radius:8px;padding:8px 12px;color:#cfe3f7;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5);";
+     card.innerHTML = '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">'
+-        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>'
+-        + '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;margin-top:6px;">'
+-        + '<input type="checkbox" id="tuneNewChk" style="cursor:pointer;"><span>Tune New</span></label>'
+-        + '<div id="tuneNewMsg" style="display:none;margin-top:4px;font-size:11px;color:#ff8a8a;"></div>';
++        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>';
+     document.body.appendChild(card);
+     const chk = card.querySelector("#tuneBypassLockChk");
+-    // TUNE-NEW-01 — "Tune New": bật/tắt KeyToneBridge (đọc Key tab YouTube -> MIDI xuống Auto-Tune). Nhớ lựa chọn, mở lại Menu tự bật lại.
+-    const newChk = card.querySelector("#tuneNewChk");
+-    const newMsg = card.querySelector("#tuneNewMsg");
+-    const applyTuneNew = (on) => {
+-        newMsg.style.display = "none";
+-        let p = null;
+-        try { p = window.electronAPI?.tuneNewSet?.(on); } catch (e) { p = null; }
+-        if (!p || typeof p.then !== "function") return;
+-        p.then((r) => {
+-            if (on && r && r.ok === false) { newChk.checked = false; setSetting("tuneNew", false); newMsg.textContent = r.message || "Không bật được Tune New"; newMsg.style.display = "block"; }
+-        }).catch(() => { /* bỏ qua */ });
+-    };
+-    newChk.checked = getSetting("tuneNew", false) === true;
+-    newChk.addEventListener("change", () => { const on = !!newChk.checked; setSetting("tuneNew", on); applyTuneNew(on); });
+-    if (newChk.checked) applyTuneNew(true); // khôi phục sau khi mở lại Menu
+     const baseTitle = btn.title || "";
+     const syncTitle = (locked) => { btn.title = locked ? "TUNE đang KHOÁ ở OFF (bypass hoàn toàn) — chuột phải, bỏ tick để mở" : baseTitle; };
+     chk.checked = __tuneBypassLocked();
+@@ -1119,7 +1101,6 @@ function initTuneBypassLockMenu() {
+         e.preventDefault();
+         if (card.style.display !== "none") { hide(); return; }
+         chk.checked = __tuneBypassLocked(); // đọc trạng thái hiện tại mỗi lần mở
+-        newChk.checked = getSetting("tuneNew", false) === true;
+         card.style.display = "block";
+         const r = btn.getBoundingClientRect();
+         const w = card.offsetWidth, h = card.offsetHeight;
+@@ -2776,7 +2757,7 @@ function startAiRealtimeLoop() {
+         // Mỗi Key AI CHỐT (đã qua cổng của KeyEngine) được so với Key Database bằng đúng luật __aiBeatsDatabase (khác Key,
+         // tin cậy >= 0.85, không phải cặp láng giềng cách 5). Đạt -> AI thay Database cho bài này; không đạt -> giữ Database.
+         // Manual vẫn cao nhất (không bị đụng). Không ghi gì lên Server.
+-        if (keySource.songDb.active && !__dbBypass.active && !(result && result.engine === "autokey-live") && !(keySource.manual && (keySource.manual.active || keySource.manual.sending))
++        if (keySource.songDb.active && !__dbBypass.active && !(result && result.engine === "autokey-live") && !(result && result.engine === "tune-new") && !(keySource.manual && (keySource.manual.active || keySource.manual.sending))
+             && !(result && result.engine === "rs-tune") // RSTUNE-02: Key RS Tune được gửi lên Key Server nhưng KHÔNG tự thay Key Database
+             && (__aiBeatsDatabase(result.key, result.confidence, keySource.songDb.value).ok || (typeof __aiConsistentWins !== "undefined" && __aiConsistentWins))) {
+             __dbBypass.active = true;
+@@ -2792,7 +2773,7 @@ function startAiRealtimeLoop() {
+         // Điều kiện nằm TRONG try: chỉ gửi khi chắc chắn songDb tồn tại và chưa có bài; mọi lỗi đều bị nuốt.
+         if (typeof __comboNoteAi === "function") __comboNoteAi(result); // COMBO-01: ghi nhận Key AI để so với RS Tune
+         try {
+-            if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
++            if (result && (result.engine === "autokey-live" || result.engine === "tune-new")) { /* AUTOKEY-TEMP-01 / TUNE-NEW-02: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
+                 window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01 / AI-SERVER-A: ghi nhận MỌI Key để cuối bài chốt Key đứng lâu nhất
+                 if (result.confidence >= 0.75) { // AI-SERVER-A: lúc đang hát CHỈ gửi khi RẤT chắc (>=75%); chưa đủ chắc -> chờ chốt cuối bài
+                     window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence, song: lastNowPlayingKey })?.catch?.(() => {});
+@@ -2807,6 +2788,7 @@ function startAiRealtimeLoop() {
+ 
+             if (keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = `Auto Detect (${Math.round(result.confidence * 100)}% tin cậy)`; // AUTO-KEY-DETAIL-03: Dò tay đang chạy -> không đè dòng trạng thái Auto-Key
+             if (result.engine === "autokey-live" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // AUTOKEY-TEMP-01: "Auto Key tạm: BẮT NHANH LIVE (xx%)" / "DÒ XONG (xx%)"
++            if (result.engine === "tune-new" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // TUNE-NEW-02: "Tune New: ĐÃ CHỐT (lần 1)"
+             if (result.engine === "rs-tune" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // RSTUNE-02: "RS Tune: ĐÃ CHỐT (xx%)"
+             applyActiveKeyToPlugin("AI Detect");
+             startModulationWatcher();
+@@ -4753,16 +4735,19 @@ var __AK_TEMP_SETTING = "keyDetectMode";
+ // "Chế độ thử" (__akTempOn) = autokey-temp HOẶC rs-tune: mọi chốt chặn sẵn có (không ghi Key Server, không thay Key Database...) áp dụng cho cả hai.
+ // COMBO-01: chế độ thứ 4 "combo" (Kết hợp) = AI chạy ĐÚNG như chế độ "ai" (KeyEngine, gửi Server như cũ) + RS Tune chạy SONG SONG làm "tai nhanh"
+ // (hiện Key nhanh khi AI chưa chốt; khi RS Tune và AI cùng ra 1 Key thì gửi Server ngay). __akTempOn() KHÔNG bật cho combo (vì combo vẫn là AI).
+-function __akMode() { try { const m = getSetting(__AK_TEMP_SETTING, "ai"); return (m === "autokey-temp" || m === "rs-tune" || m === "combo") ? m : "ai"; } catch (e) { return "ai"; } }
+-function __akTempOn() { const m = __akMode(); return m === "autokey-temp" || m === "rs-tune"; }
++function __akMode() { try { const m = getSetting(__AK_TEMP_SETTING, "ai"); return (m === "autokey-temp" || m === "rs-tune" || m === "combo" || m === "tune-new") ? m : "ai"; } catch (e) { return "ai"; } }
++function __akTempOn() { const m = __akMode(); return m === "autokey-temp" || m === "rs-tune" || m === "tune-new"; }
++// TUNE-NEW-02: chế độ "Tune New" = Key do tiện ích KeyTone (thuật toán gốc) báo về; engine ui/js/engines/tuneNewEngine.js; MIDI vẫn do Menu gửi.
++function __tuneNewOn() { return __akMode() === "tune-new"; }
+ function __rsTuneOn() { return __akMode() === "rs-tune"; }
+ function __comboOn() { return __akMode() === "combo"; }
+ function __rsSideOn() { return __rsTuneOn() || __comboOn(); } // cần nạp/chạy engine RS Tune
+ function __akEng() { // engine của chế độ đang chọn (null nếu chưa nạp)
++    if (__tuneNewOn()) return (typeof TuneNew !== "undefined" && TuneNew) ? TuneNew : null;
+     if (__rsSideOn()) return (typeof RsTune !== "undefined" && RsTune) ? RsTune : null;
+     return (typeof AutoKeyLive !== "undefined" && AutoKeyLive) ? AutoKeyLive : null;
+ }
+-function __akLabel() { return __rsTuneOn() ? "Khói Tune" : "Auto Key tạm"; }
++function __akLabel() { return __tuneNewOn() ? "Tune New" : (__rsTuneOn() ? "Khói Tune" : "Auto Key tạm"); }
+ function __akEngineLoaded() { const e = __akEng(); return !!e && typeof e.init === "function"; }
+ var __akLoadPromises = {};
+ function __akLoadScript(src) { // nạp 1 file JS bằng script động (không sửa index.html)
+@@ -4778,9 +4763,9 @@ function __akLoadScript(src) { // nạp 1 file JS bằng script động (không
+ }
+ function __akLoadEngine() { // nạp engine của chế độ đang chọn: autoKeyLiveEngine.js, hoặc rsKeyLite.js rồi rsTuneEngine.js
+     if (__akEngineLoaded()) return Promise.resolve(true);
+-    const rs = __rsSideOn(), k = rs ? "rs" : "ak";
++    const rs = __rsSideOn(), tn = __tuneNewOn(), k = tn ? "tn" : (rs ? "rs" : "ak");
+     if (__akLoadPromises[k]) return __akLoadPromises[k];
+-    const chain = rs ? __akLoadScript("js/engines/rsKeyLite.js").then((ok) => (ok ? __akLoadScript("js/engines/rsTuneEngine.js") : false)) : __akLoadScript("js/engines/autoKeyLiveEngine.js");
++    const chain = tn ? __akLoadScript("js/engines/tuneNewEngine.js") : rs ? __akLoadScript("js/engines/rsKeyLite.js").then((ok) => (ok ? __akLoadScript("js/engines/rsTuneEngine.js") : false)) : __akLoadScript("js/engines/autoKeyLiveEngine.js");
+     __akLoadPromises[k] = chain.then((ok) => { const loaded = !!ok && __akEngineLoaded(); if (!loaded) delete __akLoadPromises[k]; return loaded; });
+     return __akLoadPromises[k];
+ }
+@@ -4803,11 +4788,13 @@ function __akShowStatus(s) { // gọi mỗi khi mức tin cậy đã chốt đ
+ function __akDisableInactive() { // RSTUNE-01: tắt hẳn (không tốn CPU) engine KHÔNG thuộc chế độ đang chọn
+     try { if (typeof AutoKeyLive !== "undefined" && AutoKeyLive && __akMode() !== "autokey-temp") AutoKeyLive.setEnabled(false); } catch (e) { /* bỏ qua */ }
+     try { if (typeof RsTune !== "undefined" && RsTune && !__rsSideOn()) RsTune.setEnabled(false); } catch (e) { /* bỏ qua */ }
++    try { if (typeof TuneNew !== "undefined" && TuneNew && !__tuneNewOn()) TuneNew.setEnabled(false); } catch (e) { /* bỏ qua */ } // TUNE-NEW-02
+ }
+ function __akApplyBind() {
+     try {
+         __akDisableInactive(); // RSTUNE-01: chỉ engine của chế độ đang chọn được bắt âm thanh
+-        if (!__rsSideOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
++        if (__tuneNewOn()) { TuneNew.setEnabled(true); TuneNew.onStatus(__akShowStatus); if (__akLastBind) TuneNew.init(__akLastBind.audioContext, __akLastBind.source); } // TUNE-NEW-02: không cần bắt âm thanh, chỉ nhận Key của KeyTone
++        else if (!__rsSideOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
+         else { RsTune.setEnabled(true); RsTune.onStatus(__comboOn() ? __comboOnRsStatus : __akShowStatus); if (__akLastBind) RsTune.init(__akLastBind.audioContext, __akLastBind.source); }
+     }
+     catch (e) { console.error("AUTOKEY-TEMP-01: bind lỗi (bỏ qua, dùng AI như cũ):", e); }
+@@ -4884,6 +4871,7 @@ function initAutoKeyTempCard() {
+     const akChk = addRow("keyModeAutoKeyChk", "Auto Key tạm thời", false);
+     const rsChk = addRow("keyModeRsTuneChk", "Khói Tune", false); // RSTUNE-01: thuật toán RS Key Pro (thử nghiệm)
+     const comboChk = addRow("keyModeComboChk", "Kết hợp Khói Tune + AI", false); // COMBO-01: RS Tune nhanh + AI xác nhận
++    const tuneNewChk = addRow("keyModeTuneNewChk", "Tune New", false); // TUNE-NEW-02: Key do tiện ích KeyTone dò (thuật toán gốc), Menu gửi MIDI
+     // KEY-SEND-OFF-01: ô tích ĐỘC LẬP với 2 ô trên (không thuộc nhóm chọn-một). TÍCH = Menu chỉ dò, KHÔNG gửi Key sang Auto Tune; BỎ TÍCH = Menu hoạt động bình thường.
+     const sendOffChk = addRow("keySendOffChk", "Tắt gửi sang Auto Tune", false);
+     sendOffChk.checked = typeof __keySendOff === "function" && __keySendOff();
+@@ -4897,8 +4885,8 @@ function initAutoKeyTempCard() {
+     const auto = createPopupAutoHide(card, () => { card.style.display = "none"; }); // tự ẩn sau 5 giây (A97)
+     const hide = () => { card.style.display = "none"; auto.disarm(); };
+     const show = (mode) => { // mode: "ai" | "autokey-temp" | "rs-tune" (chọn đúng 1)
+-        akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; comboChk.checked = mode === "combo"; aiChk.checked = mode === "ai";
+-        btn.title = mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "Khói Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp Khói Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
++        akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; comboChk.checked = mode === "combo"; tuneNewChk.checked = mode === "tune-new"; aiChk.checked = mode === "ai";
++        btn.title = mode === "tune-new" ? "Tune New đang BẬT (Key từ KeyTone) — chuột phải để đổi" : mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "Khói Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp Khói Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
+     };
+     const choose = (mode) => {
+         const was = __akMode();
+@@ -4920,6 +4908,7 @@ function initAutoKeyTempCard() {
+     akChk.addEventListener("change", () => choose("autokey-temp"));
+     rsChk.addEventListener("change", () => choose("rs-tune"));
+     comboChk.addEventListener("change", () => choose("combo"));
++    tuneNewChk.addEventListener("change", () => choose("tune-new")); // TUNE-NEW-02
+     aiChk.addEventListener("change", () => choose("ai"));
+     btn.addEventListener("contextmenu", (e) => {
+         e.preventDefault();

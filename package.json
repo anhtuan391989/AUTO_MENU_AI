@@ -88,7 +88,7 @@
     "asar": true,
     "asarUnpack": [
       "ahk/**/*",
-      "keytone/**/*",
+      "keytone/extension/**/*",
       "core/key_detector.py",
       "core/fast_key_detector.py",
       "core/integration/smtc-daemon.ps1"
@@ -111,9 +111,6 @@
       "core/**/*",
       "ui/**/*",
       "ahk/**/*",
-      "keytone/KeyToneBridge.exe",
-      "keytone/keytone.ini",
-      "keytone/keymidi.xml",
       "keytone/extension/**/*",
       "docs/d1/midi-mapping.xml",
       "docs/d1/midi-mapping.xsd",

@@ -101,12 +101,12 @@ console.log('C. Nối dây + không sửa HTML/KeyEngine');
 ok((r.match(/if \(typeof RsTune !== "undefined"\) RsTune\.stop\(\); \/\/ RSTUNE-01/g) || []).length === 2, 'mất thiết bị (2 chỗ) -> RsTune dừng bắt âm thanh');
 ok(/__akLoadScript\("js\/engines\/rsKeyLite\.js"\)\.then\(\(ok\) => \(ok \? __akLoadScript\("js\/engines\/rsTuneEngine\.js"\)/.test(r), 'nạp rsKeyLite.js rồi rsTuneEngine.js bằng script động (đúng thứ tự)');
 // RSTUNE-02: gửi Key Server
-ok(/if \(result && result\.engine === "autokey-live"\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r) && !/"rs-tune"\) \{ \/\* AUTOKEY/.test(r), 'nhánh gửi Key Server chỉ chặn "autokey-live": Key "rs-tune" đi tiếp vào submitDetectedKey (khi Database/Server chưa có bài)');
+ok(/if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\) \{[^\n]*\} else if \(keySource\.songDb && !keySource\.songDb\.active\) \{\s*\n\s*(?:window\.__keyServerFinal[^\n]*\n\s*if \(result\.confidence >= 0\.75\) \{[^\n]*\n\s*)?window\.electronAPI\?\.submitDetectedKey/.test(r) && !/"rs-tune"\) \{ \/\* AUTOKEY/.test(r), 'nhánh gửi Key Server chỉ chặn "autokey-live": Key "rs-tune" đi tiếp vào submitDetectedKey (khi Database/Server chưa có bài)');
 ok(/&& !\(result && result\.engine === "rs-tune"\)[^\n]*\n\s*&& \(__aiBeatsDatabase/.test(r), 'Key RS Tune KHÔNG tự thay Key Database (DB_BYPASS_AUTO bị chặn riêng cho "rs-tune")');
 ok(/result\.engine === "rs-tune" && keyInfoEl && !__autoKeyRun\.busy\) keyInfoEl\.textContent = __akStatusLine\(result\)/.test(r), 'dòng KEY hiện "RS Tune: ĐÃ CHỐT (xx%)" khi RS Tune chốt');
 // Chạy THẬT đoạn mã gửi Key Server trích từ renderer.js với từng loại engine
 {
-    const m = /try \{\n\s*if \(result && result\.engine === "autokey-live"\)[\s\S]*?\n        \} catch \(e\) \{\}/.exec(r);
+    const m = /try \{\n\s*if \(result && \(result\.engine === "autokey-live" \|\| result\.engine === "tune-new"\)\)[\s\S]*?\n        \} catch \(e\) \{\}/.exec(r);
     ok(!!m, 'tìm thấy đoạn mã gửi Key Server trong renderer.js');
     const run = (engine, songDbActive) => { const sent = [], notes = [];
         const sbx = { result: { key: 'C Major', confidence: 0.9, engine }, keySource: { songDb: { active: songDbActive } },

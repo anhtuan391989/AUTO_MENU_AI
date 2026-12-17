@@ -1079,27 +1079,9 @@ function initTuneBypassLockMenu() {
     card.id = "tuneBypassLockCard";
     card.style.cssText = "position:fixed;display:none;z-index:3000;background:#081523;border:1px solid #1f3a57;border-radius:8px;padding:8px 12px;color:#cfe3f7;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5);";
     card.innerHTML = '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">'
-        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>'
-        + '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;margin-top:6px;">'
-        + '<input type="checkbox" id="tuneNewChk" style="cursor:pointer;"><span>Tune New</span></label>'
-        + '<div id="tuneNewMsg" style="display:none;margin-top:4px;font-size:11px;color:#ff8a8a;"></div>';
+        + '<input type="checkbox" id="tuneBypassLockChk" style="cursor:pointer;"><span>TUNE OFF (bypass hoàn toàn)</span></label>';
     document.body.appendChild(card);
     const chk = card.querySelector("#tuneBypassLockChk");
-    // TUNE-NEW-01 — "Tune New": bật/tắt KeyToneBridge (đọc Key tab YouTube -> MIDI xuống Auto-Tune). Nhớ lựa chọn, mở lại Menu tự bật lại.
-    const newChk = card.querySelector("#tuneNewChk");
-    const newMsg = card.querySelector("#tuneNewMsg");
-    const applyTuneNew = (on) => {
-        newMsg.style.display = "none";
-        let p = null;
-        try { p = window.electronAPI?.tuneNewSet?.(on); } catch (e) { p = null; }
-        if (!p || typeof p.then !== "function") return;
-        p.then((r) => {
-            if (on && r && r.ok === false) { newChk.checked = false; setSetting("tuneNew", false); newMsg.textContent = r.message || "Không bật được Tune New"; newMsg.style.display = "block"; }
-        }).catch(() => { /* bỏ qua */ });
-    };
-    newChk.checked = getSetting("tuneNew", false) === true;
-    newChk.addEventListener("change", () => { const on = !!newChk.checked; setSetting("tuneNew", on); applyTuneNew(on); });
-    if (newChk.checked) applyTuneNew(true); // khôi phục sau khi mở lại Menu
     const baseTitle = btn.title || "";
     const syncTitle = (locked) => { btn.title = locked ? "TUNE đang KHOÁ ở OFF (bypass hoàn toàn) — chuột phải, bỏ tick để mở" : baseTitle; };
     chk.checked = __tuneBypassLocked();
@@ -1119,7 +1101,6 @@ function initTuneBypassLockMenu() {
         e.preventDefault();
         if (card.style.display !== "none") { hide(); return; }
         chk.checked = __tuneBypassLocked(); // đọc trạng thái hiện tại mỗi lần mở
-        newChk.checked = getSetting("tuneNew", false) === true;
         card.style.display = "block";
         const r = btn.getBoundingClientRect();
         const w = card.offsetWidth, h = card.offsetHeight;
@@ -2776,7 +2757,7 @@ function startAiRealtimeLoop() {
         // Mỗi Key AI CHỐT (đã qua cổng của KeyEngine) được so với Key Database bằng đúng luật __aiBeatsDatabase (khác Key,
         // tin cậy >= 0.85, không phải cặp láng giềng cách 5). Đạt -> AI thay Database cho bài này; không đạt -> giữ Database.
         // Manual vẫn cao nhất (không bị đụng). Không ghi gì lên Server.
-        if (keySource.songDb.active && !__dbBypass.active && !(result && result.engine === "autokey-live") && !(keySource.manual && (keySource.manual.active || keySource.manual.sending))
+        if (keySource.songDb.active && !__dbBypass.active && !(result && result.engine === "autokey-live") && !(result && result.engine === "tune-new") && !(keySource.manual && (keySource.manual.active || keySource.manual.sending))
             && !(result && result.engine === "rs-tune") // RSTUNE-02: Key RS Tune được gửi lên Key Server nhưng KHÔNG tự thay Key Database
             && (__aiBeatsDatabase(result.key, result.confidence, keySource.songDb.value).ok || (typeof __aiConsistentWins !== "undefined" && __aiConsistentWins))) {
             __dbBypass.active = true;
@@ -2792,7 +2773,7 @@ function startAiRealtimeLoop() {
         // Điều kiện nằm TRONG try: chỉ gửi khi chắc chắn songDb tồn tại và chưa có bài; mọi lỗi đều bị nuốt.
         if (typeof __comboNoteAi === "function") __comboNoteAi(result); // COMBO-01: ghi nhận Key AI để so với RS Tune
         try {
-            if (result && result.engine === "autokey-live") { /* AUTOKEY-TEMP-01: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
+            if (result && (result.engine === "autokey-live" || result.engine === "tune-new")) { /* AUTOKEY-TEMP-01 / TUNE-NEW-02: Key của chế độ thử nghiệm KHÔNG được ghi lên Key Server */ } else if (keySource.songDb && !keySource.songDb.active) {
                 window.__keyServerFinal?.noteBest?.(result.key, result.confidence); // KEY-SERVER-FINAL-01 / AI-SERVER-A: ghi nhận MỌI Key để cuối bài chốt Key đứng lâu nhất
                 if (result.confidence >= 0.75) { // AI-SERVER-A: lúc đang hát CHỈ gửi khi RẤT chắc (>=75%); chưa đủ chắc -> chờ chốt cuối bài
                     window.electronAPI?.submitDetectedKey?.({ key: result.key, confidence: result.confidence, song: lastNowPlayingKey })?.catch?.(() => {});
@@ -2807,6 +2788,7 @@ function startAiRealtimeLoop() {
 
             if (keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = `Auto Detect (${Math.round(result.confidence * 100)}% tin cậy)`; // AUTO-KEY-DETAIL-03: Dò tay đang chạy -> không đè dòng trạng thái Auto-Key
             if (result.engine === "autokey-live" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // AUTOKEY-TEMP-01: "Auto Key tạm: BẮT NHANH LIVE (xx%)" / "DÒ XONG (xx%)"
+            if (result.engine === "tune-new" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // TUNE-NEW-02: "Tune New: ĐÃ CHỐT (lần 1)"
             if (result.engine === "rs-tune" && keyInfoEl && !__autoKeyRun.busy) keyInfoEl.textContent = __akStatusLine(result); // RSTUNE-02: "RS Tune: ĐÃ CHỐT (xx%)"
             applyActiveKeyToPlugin("AI Detect");
             startModulationWatcher();
@@ -4753,16 +4735,19 @@ var __AK_TEMP_SETTING = "keyDetectMode";
 // "Chế độ thử" (__akTempOn) = autokey-temp HOẶC rs-tune: mọi chốt chặn sẵn có (không ghi Key Server, không thay Key Database...) áp dụng cho cả hai.
 // COMBO-01: chế độ thứ 4 "combo" (Kết hợp) = AI chạy ĐÚNG như chế độ "ai" (KeyEngine, gửi Server như cũ) + RS Tune chạy SONG SONG làm "tai nhanh"
 // (hiện Key nhanh khi AI chưa chốt; khi RS Tune và AI cùng ra 1 Key thì gửi Server ngay). __akTempOn() KHÔNG bật cho combo (vì combo vẫn là AI).
-function __akMode() { try { const m = getSetting(__AK_TEMP_SETTING, "ai"); return (m === "autokey-temp" || m === "rs-tune" || m === "combo") ? m : "ai"; } catch (e) { return "ai"; } }
-function __akTempOn() { const m = __akMode(); return m === "autokey-temp" || m === "rs-tune"; }
+function __akMode() { try { const m = getSetting(__AK_TEMP_SETTING, "ai"); return (m === "autokey-temp" || m === "rs-tune" || m === "combo" || m === "tune-new") ? m : "ai"; } catch (e) { return "ai"; } }
+function __akTempOn() { const m = __akMode(); return m === "autokey-temp" || m === "rs-tune" || m === "tune-new"; }
+// TUNE-NEW-02: chế độ "Tune New" = Key do tiện ích KeyTone (thuật toán gốc) báo về; engine ui/js/engines/tuneNewEngine.js; MIDI vẫn do Menu gửi.
+function __tuneNewOn() { return __akMode() === "tune-new"; }
 function __rsTuneOn() { return __akMode() === "rs-tune"; }
 function __comboOn() { return __akMode() === "combo"; }
 function __rsSideOn() { return __rsTuneOn() || __comboOn(); } // cần nạp/chạy engine RS Tune
 function __akEng() { // engine của chế độ đang chọn (null nếu chưa nạp)
+    if (__tuneNewOn()) return (typeof TuneNew !== "undefined" && TuneNew) ? TuneNew : null;
     if (__rsSideOn()) return (typeof RsTune !== "undefined" && RsTune) ? RsTune : null;
     return (typeof AutoKeyLive !== "undefined" && AutoKeyLive) ? AutoKeyLive : null;
 }
-function __akLabel() { return __rsTuneOn() ? "Khói Tune" : "Auto Key tạm"; }
+function __akLabel() { return __tuneNewOn() ? "Tune New" : (__rsTuneOn() ? "Khói Tune" : "Auto Key tạm"); }
 function __akEngineLoaded() { const e = __akEng(); return !!e && typeof e.init === "function"; }
 var __akLoadPromises = {};
 function __akLoadScript(src) { // nạp 1 file JS bằng script động (không sửa index.html)
@@ -4778,10 +4763,17 @@ function __akLoadScript(src) { // nạp 1 file JS bằng script động (không 
 }
 function __akLoadEngine() { // nạp engine của chế độ đang chọn: autoKeyLiveEngine.js, hoặc rsKeyLite.js rồi rsTuneEngine.js
     if (__akEngineLoaded()) return Promise.resolve(true);
-    const rs = __rsSideOn(), k = rs ? "rs" : "ak";
+    const rs = __rsSideOn(), tn = __tuneNewOn(), k = tn ? "tn" : (rs ? "rs" : "ak");
     if (__akLoadPromises[k]) return __akLoadPromises[k];
-    const chain = rs ? __akLoadScript("js/engines/rsKeyLite.js").then((ok) => (ok ? __akLoadScript("js/engines/rsTuneEngine.js") : false)) : __akLoadScript("js/engines/autoKeyLiveEngine.js");
-    __akLoadPromises[k] = chain.then((ok) => { const loaded = !!ok && __akEngineLoaded(); if (!loaded) delete __akLoadPromises[k]; return loaded; });
+    const chain = tn ? __akLoadScript("js/engines/tuneNewEngine.js") : rs ? __akLoadScript("js/engines/rsKeyLite.js").then((ok) => (ok ? __akLoadScript("js/engines/rsTuneEngine.js") : false)) : __akLoadScript("js/engines/autoKeyLiveEngine.js");
+    __akLoadPromises[k] = chain.then((ok) => {
+        const loaded = !!ok && __akEngineLoaded();
+        if (!loaded) {
+            delete __akLoadPromises[k];
+            if (tn) { try { if (keyInfoEl) keyInfoEl.textContent = "Tune New: KHÔNG NẠP ĐƯỢC ui\\js\\engines\\tuneNewEngine.js — chép đủ file TUNE-NEW rồi mở lại Menu"; } catch (e) { /* chỉ hiển thị */ } } // TUNE-NEW-03
+        }
+        return loaded;
+    });
     return __akLoadPromises[k];
 }
 var __akLastBind = null; // { audioContext, source } của lần bind gần nhất
@@ -4794,7 +4786,7 @@ function __akStatusLine(result) {
 }
 function __akShowStatus(s) { // gọi mỗi khi mức tin cậy đã chốt đổi (kể cả khi Key không đổi) -> cập nhật % ngay
     try {
-        if (!s || !s.key || !__akTempOn()) return;
+        if (!s || (!s.key && !(__tuneNewOn() && s.text)) || !__akTempOn()) return; // TUNE-NEW-03: Tune New còn hiện cả trạng thái chưa có Key ("ĐANG NGHE (7s)", "CHƯA NHẬN ĐƯỢC TIN…")
         if (typeof getActiveSourceName === "function" && getActiveSourceName() !== "ai") return; // Manual / Song Database đang điều khiển: không đè dòng của họ
         if (typeof keyInfoEl === "undefined" || !keyInfoEl || (typeof __autoKeyRun !== "undefined" && __autoKeyRun.busy)) return;
         keyInfoEl.textContent = __akLabel() + ": " + s.text;
@@ -4803,11 +4795,13 @@ function __akShowStatus(s) { // gọi mỗi khi mức tin cậy đã chốt đ�
 function __akDisableInactive() { // RSTUNE-01: tắt hẳn (không tốn CPU) engine KHÔNG thuộc chế độ đang chọn
     try { if (typeof AutoKeyLive !== "undefined" && AutoKeyLive && __akMode() !== "autokey-temp") AutoKeyLive.setEnabled(false); } catch (e) { /* bỏ qua */ }
     try { if (typeof RsTune !== "undefined" && RsTune && !__rsSideOn()) RsTune.setEnabled(false); } catch (e) { /* bỏ qua */ }
+    try { if (typeof TuneNew !== "undefined" && TuneNew && !__tuneNewOn()) TuneNew.setEnabled(false); } catch (e) { /* bỏ qua */ } // TUNE-NEW-02
 }
 function __akApplyBind() {
     try {
         __akDisableInactive(); // RSTUNE-01: chỉ engine của chế độ đang chọn được bắt âm thanh
-        if (!__rsSideOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
+        if (__tuneNewOn()) { TuneNew.setEnabled(true); TuneNew.onStatus(__akShowStatus); if (__akLastBind) TuneNew.init(__akLastBind.audioContext, __akLastBind.source); } // TUNE-NEW-02: không cần bắt âm thanh, chỉ nhận Key của KeyTone
+        else if (!__rsSideOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
         else { RsTune.setEnabled(true); RsTune.onStatus(__comboOn() ? __comboOnRsStatus : __akShowStatus); if (__akLastBind) RsTune.init(__akLastBind.audioContext, __akLastBind.source); }
     }
     catch (e) { console.error("AUTOKEY-TEMP-01: bind lỗi (bỏ qua, dùng AI như cũ):", e); }
@@ -4884,6 +4878,7 @@ function initAutoKeyTempCard() {
     const akChk = addRow("keyModeAutoKeyChk", "Auto Key tạm thời", false);
     const rsChk = addRow("keyModeRsTuneChk", "Khói Tune", false); // RSTUNE-01: thuật toán RS Key Pro (thử nghiệm)
     const comboChk = addRow("keyModeComboChk", "Kết hợp Khói Tune + AI", false); // COMBO-01: RS Tune nhanh + AI xác nhận
+    const tuneNewChk = addRow("keyModeTuneNewChk", "Tune New", false); // TUNE-NEW-02: Key do tiện ích KeyTone dò (thuật toán gốc), Menu gửi MIDI
     // KEY-SEND-OFF-01: ô tích ĐỘC LẬP với 2 ô trên (không thuộc nhóm chọn-một). TÍCH = Menu chỉ dò, KHÔNG gửi Key sang Auto Tune; BỎ TÍCH = Menu hoạt động bình thường.
     const sendOffChk = addRow("keySendOffChk", "Tắt gửi sang Auto Tune", false);
     sendOffChk.checked = typeof __keySendOff === "function" && __keySendOff();
@@ -4897,8 +4892,8 @@ function initAutoKeyTempCard() {
     const auto = createPopupAutoHide(card, () => { card.style.display = "none"; }); // tự ẩn sau 5 giây (A97)
     const hide = () => { card.style.display = "none"; auto.disarm(); };
     const show = (mode) => { // mode: "ai" | "autokey-temp" | "rs-tune" (chọn đúng 1)
-        akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; comboChk.checked = mode === "combo"; aiChk.checked = mode === "ai";
-        btn.title = mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "Khói Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp Khói Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
+        akChk.checked = mode === "autokey-temp"; rsChk.checked = mode === "rs-tune"; comboChk.checked = mode === "combo"; tuneNewChk.checked = mode === "tune-new"; aiChk.checked = mode === "ai";
+        btn.title = mode === "tune-new" ? "Tune New đang BẬT (Key từ KeyTone) — chuột phải để đổi" : mode === "autokey-temp" ? "Auto Key tạm thời đang BẬT — chuột phải để đổi" : (mode === "rs-tune" ? "Khói Tune đang BẬT — chuột phải để đổi" : (mode === "combo" ? "Kết hợp Khói Tune + AI đang BẬT — chuột phải để đổi" : baseTitle));
     };
     const choose = (mode) => {
         const was = __akMode();
@@ -4920,6 +4915,7 @@ function initAutoKeyTempCard() {
     akChk.addEventListener("change", () => choose("autokey-temp"));
     rsChk.addEventListener("change", () => choose("rs-tune"));
     comboChk.addEventListener("change", () => choose("combo"));
+    tuneNewChk.addEventListener("change", () => choose("tune-new")); // TUNE-NEW-02
     aiChk.addEventListener("change", () => choose("ai"));
     btn.addEventListener("contextmenu", (e) => {
         e.preventDefault();

@@ -71,7 +71,7 @@ console.log('\n== G. Không ở chế độ combo -> mọi hàm im lặng; đổ
 
 console.log('\n== H. Nối trong renderer.js ==');
 ok(/const comboChk = addRow\("keyModeComboChk", "Kết hợp Khói Tune \+ AI"/.test(src) && /comboChk\.addEventListener\("change", \(\) => choose\("combo"\)\)/.test(src), 'thẻ chuột phải có ô "Kết hợp RS Tune + AI"');
-ok(/function __akTempOn\(\) \{ const m = __akMode\(\); return m === "autokey-temp" \|\| m === "rs-tune"; \}/.test(src), 'combo KHÔNG bật __akTempOn (vẫn là AI: KeyEngine + gửi Server như cũ)');
+ok(/function __akTempOn\(\) \{ const m = __akMode\(\); return m === "autokey-temp" \|\| m === "rs-tune" \|\| m === "tune-new"; \}/.test(src), 'combo KHÔNG bật __akTempOn (vẫn là AI: KeyEngine + gửi Server như cũ)');
 ok(/RsTune\.onStatus\(__comboOn\(\) \? __comboOnRsStatus : __akShowStatus\)/.test(src), 'RS Tune nối vào __comboOnRsStatus khi ở combo');
 ok(/__comboNoteAi\(result\); \/\/ COMBO-01/.test(src) && /__comboAgreeCheck\(\); \/\/ COMBO-01/.test(src), 'handler Key AI gọi __comboNoteAi + __comboAgreeCheck');
 ok(!/combo/i.test(fs.readFileSync(path.join(__dirname, '../../ui/index.html'), 'utf8')), 'index.html KHÔNG bị sửa');

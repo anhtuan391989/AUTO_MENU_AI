@@ -16,7 +16,7 @@ const files = b.files;
 // 1) asar bật + danh sách giải nén
 ok(b.asar === true, 'build.asar = true (code không còn là file rời đọc được)');
 const unpack = b.asarUnpack || [];
-['ahk/**/*', 'keytone/**/*', 'core/key_detector.py', 'core/fast_key_detector.py', 'core/integration/smtc-daemon.ps1'] // TUNE-NEW-01: thêm keytone/ (KeyToneBridge.exe)
+['ahk/**/*', 'keytone/extension/**/*', 'core/key_detector.py', 'core/fast_key_detector.py', 'core/integration/smtc-daemon.ps1'] // TUNE-NEW-02: thêm keytone/extension (tiện ích KeyTone)
     .forEach((u) => ok(unpack.includes(u), 'asarUnpack có ' + u));
 ok(unpack.length === 5, 'asarUnpack chỉ gồm đúng 5 mục cần cho chương trình ngoài (không giải nén thừa)');
 
