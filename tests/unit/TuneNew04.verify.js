@@ -36,5 +36,12 @@ const msg = (videoId) => handler({ videoId, tone: 'Am', status: '' });
 msg('aaaaaaaaaaa'); snap = { isPlaying: true, videoId: 'bbbbbbbbbbb' }; msg('aaaaaaaaaaa'); msg('bbbbbbbbbbb');
 snap = { isPlaying: false, videoId: 'bbbbbbbbbbb' }; msg('ccccccccccc');
 ok(got.join() === 'aaaaaaaaaaa,bbbbbbbbbbb,ccccccccccc', 'đang phát video B -> bỏ Key của tab khác; không biết/đang dừng -> nhận như cũ');
+// TUNE-NEW-05: tin rỗng (video đang dừng / quảng cáo) không bị vứt
+const Sess = require('../../core/integration/YoutubeExtensionSession.js');
+const ses = new Sess({ port: 0 }); const ev = []; ses.on('tune-key', (t) => ev.push(t.status));
+ses.ingestTuneKey({ video_id: 'abcdefghijk', tone: '', status: '' });
+ses.ingestTuneKey({ video_id: 'abcdefghijk', tone: 'Zz', status: '' });
+ok(ev.join() === 'cho-phat-nhac', 'tin rỗng -> "đã kết nối"; tone sai vẫn bị bỏ');
+ok(/"cho-phat-nhac"\) return "ĐÃ KẾT NỐI/.test(read('ui/js/engines/tuneNewEngine.js')), 'ô Key có câu cho trạng thái này');
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

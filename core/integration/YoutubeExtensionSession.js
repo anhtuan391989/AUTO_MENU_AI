@@ -258,7 +258,9 @@ class YoutubeExtensionSession extends EventEmitter {
             const id = typeof info.video_id === "string" ? info.video_id : "";
             if (!VIDEO_ID_RE.test(id)) return false;
             const tone = typeof info.tone === "string" && TONE_RE.test(info.tone) ? info.tone : "";
-            const status = typeof info.status === "string" ? info.status.replace(/[^A-Za-z0-9_\-]/g, "").slice(0, 40) : "";
+            let status = typeof info.status === "string" ? info.status.replace(/[^A-Za-z0-9_\-]/g, "").slice(0, 40) : "";
+            // TUNE-NEW-05: video đang dừng / quảng cáo thì tiện ích gửi tin rỗng -> vẫn báo "đã kết nối", không vứt đi.
+            if (info.tone === "" && info.status === "") status = "cho-phat-nhac";
             if (!tone && !status) return false;
             try { this.emit("tune-key", { videoId: id, tone, status, at: this._now() }); } catch { /* listener lỗi không được lan ra */ }
             return true;

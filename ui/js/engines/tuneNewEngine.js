@@ -34,6 +34,7 @@
         const m = /^dang-nghe-(\d+)$/.exec(st || "");
         if (m) return "ĐANG NGHE (" + m[1] + "s)";
         if (st === "khong-co-tieng") return "CHƯA CÓ TIẾNG";
+        if (st === "cho-phat-nhac") return "ĐÃ KẾT NỐI — PHÁT NHẠC ĐỂ DÒ";
         if (st === "cho-bam-trang") return "CLICK VÀO TRANG YOUTUBE 1 LẦN";
         return st ? "CHỜ (" + st + ")" : "ĐANG NGHE";
     }
