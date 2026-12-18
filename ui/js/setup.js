@@ -1567,7 +1567,7 @@ function initProjectLockSection() {
     if (!cb) return;
 
     const MSG = {
-        noProject: 'Chưa chọn Project. Hãy chọn ở mục AI → "Mở kèm Project / Youtube" rồi bật lại.',
+        noProject: 'Chưa chọn Project. Hãy chọn ở mục DAW → "Mở kèm Project / Youtube" rồi bật lại.',
         noApi: "Chức năng khóa Project chưa khả dụng (chạy ngoài Menu).",
         missing: "File Project không còn tồn tại nên không khóa được.",
         notFile: "Đường dẫn Project không phải là file (có thể là thư mục) nên không khóa được.",

@@ -26,11 +26,15 @@ const html = fs.readFileSync(setupHtmlPath, 'utf8');
 // tính trong phạm vi panel-ai, không tính nhầm nội dung panel khác.
 const panelStart = html.indexOf('id="panel-ai"');
 const panelAiSection = html.slice(panelStart, html.indexOf('<section', panelStart + 10));
+// C61: thẻ Hidden DAW đã chuyển sang tab DAW (ngay trên Khóa Project) — cắt riêng panel-daw để kiểm tra.
+const dawStart = html.indexOf('id="panel-daw"');
+const panelDawSection = html.slice(dawStart, html.indexOf('<section', dawStart + 10));
+const hiddenDawCard = panelDawSection.slice(panelDawSection.indexOf('🎛 Hidden DAW'), panelDawSection.indexOf('panel-card-title">🚀 Mở kèm'));
 
 console.log('== PHẦN 1: UI Structure — có panel-ai, có đủ 3 nhóm ==');
 {
     assert(panelStart !== -1, 'ui/setup.html có section id="panel-ai"');
-    assert(/🎛 Hidden DAW/.test(panelAiSection), 'panel-ai có nhóm "Hidden DAW"');
+    assert(/🎛 Hidden DAW/.test(panelDawSection) && !/🎛 Hidden DAW/.test(panelAiSection), 'C61: nhóm "Hidden DAW" nằm ở panel-daw (đã chuyển khỏi panel-ai)');
     assert(!/Startup &amp; Paths|Startup & Paths/.test(panelAiSection.replace(/<!--[\s\S]*?-->/g, '')), 'A107: thẻ "Startup & Paths" (A55, trùng với "Đường dẫn & khởi động" + "Mở kèm Project") đã bỏ');
     assert(/AI Configuration \/ Readiness/.test(panelAiSection), 'panel-ai có nhóm "AI Configuration / Readiness"');
 }
@@ -44,7 +48,7 @@ console.log('\n== PHẦN 2: Mỗi field có label + id ổn định, không trù
     ];
     requiredIds.forEach((id) => {
         const re = new RegExp(`id="${id}"`);
-        assert(re.test(panelAiSection), `Field/status id="${id}" tồn tại trong panel-ai`);
+        assert(re.test(id.startsWith('hiddenDaw') ? panelDawSection : panelAiSection), `Field/status id="${id}" tồn tại trong ${id.startsWith('hiddenDaw') ? 'panel-daw (C61)' : 'panel-ai'}`);
     });
 
     // Không có id nào trong panel-ai bị lặp lại (kể cả với nội dung AI Core cũ)
@@ -68,7 +72,7 @@ console.log('\n== PHẦN 3: Hidden DAW / AI Readiness vẫn "chưa có backend" 
 {
     // Cắt riêng từng card để không lẫn giữa "vẫn pending" (Hidden DAW, AI Readiness) và
     // "đã có backend thật" (Startup & Paths, TASK A55).
-    const hiddenDawSection = panelAiSection.slice(panelAiSection.indexOf('🎛 Hidden DAW'), panelAiSection.indexOf('🧠 AI Configuration'));
+    const hiddenDawSection = hiddenDawCard;
     const aiReadySection = panelAiSection.slice(panelAiSection.indexOf('🧠 AI Configuration'));
 
     assert(!/>Show DAW</.test(hiddenDawSection) && !/>Hide DAW</.test(hiddenDawSection),
@@ -109,7 +113,7 @@ console.log('\n== PHẦN 4: Key/BPM/Mod ghi đúng nguồn System Audio/WASAPI, 
 
 console.log('\n== PHẦN 5: (A106) ô Lifecycle Policy đã bỏ — không còn lựa chọn nào có thể kill DAW ==');
 {
-    assert(!/hiddenDawLifecyclePolicy/.test(panelAiSection) && !/kill/i.test(panelAiSection.slice(panelAiSection.indexOf('🎛 Hidden DAW'), panelAiSection.indexOf('🧠 AI Configuration'))), 'Hidden DAW: không còn ô Lifecycle và không có lựa chọn kill DAW');
+    assert(!/hiddenDawLifecyclePolicy/.test(panelAiSection) && !/kill/i.test(hiddenDawCard), 'Hidden DAW: không còn ô Lifecycle và không có lựa chọn kill DAW');
 }
 
 console.log('\n== PHẦN 6: Config safety — không password, không localStorage/sessionStorage, không hard-code path máy Claude ==');

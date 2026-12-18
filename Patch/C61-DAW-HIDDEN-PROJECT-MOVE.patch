@@ -1,0 +1,353 @@
+diff --git a/tests/unit/AiManagementRelocationC60.verify.js b/tests/unit/AiManagementRelocationC60.verify.js
+index 42ec6f9..5f79140 100644
+--- a/tests/unit/AiManagementRelocationC60.verify.js
++++ b/tests/unit/AiManagementRelocationC60.verify.js
+@@ -45,28 +45,30 @@ function extractPanel(id) {
+ const panelDashboard = extractPanel('panel-dashboard');
+ const panelAi = extractPanel('panel-ai');
+ const panelDaw = extractPanel('panel-daw');
++// C61: thẻ "Mở kèm Project / Youtube" (gồm Đường dẫn DAW) đã chuyển từ panel-ai sang panel-daw, ngay trên Khóa Project.
++const panelMoved = panelDaw;
+ 
+-console.log('== PHẦN 1: Project / YouTube — đã có mặt trong panel-ai ==');
++console.log('== PHẦN 1: Project / YouTube — đã có mặt trong panel-daw (C61) ==');
+ {
+-    assert(panelAi !== null, 'ui/setup.html có section id="panel-ai"');
+-    assert(/panel-card-title">🚀 Mở kèm Project \/ Youtube</.test(panelAi), 'A108: panel-ai có 1 CARD gộp "Mở kèm Project / Youtube" (tên giữ nguyên để bản dịch i18n vẫn khớp)');
++    assert(panelMoved !== null, 'ui/setup.html có section id="panel-daw (C61)"');
++    assert(/panel-card-title">🚀 Mở kèm Project \/ Youtube</.test(panelMoved), 'A108: panel-daw (C61) có 1 CARD gộp "Mở kèm Project / Youtube" (tên giữ nguyên để bản dịch i18n vẫn khớp)');
+     const projectIds = ['checkOpenPj', 'checkCopyPj', 'checkOpenYt', 'pjPathDisplay', 'btnSelectPj', 'btnSaveCurrentPj', 'btnOpenProjectBundle', 'btnClosePj'];
+     for (const id of projectIds) {
+-        assert(new RegExp(`id="${id}"`).test(panelAi), `panel-ai có control id="${id}" (Project/Youtube)`);
++        assert(new RegExp(`id="${id}"`).test(panelMoved), `panel-daw (C61) có control id="${id}" (Project/Youtube)`);
+     }
+ }
+ 
+-console.log('\n== PHẦN 2: DAW Path/Startup — đã có mặt trong panel-ai ==');
++console.log('\n== PHẦN 2: DAW Path/Startup — đã có mặt trong panel-daw (C61) ==');
+ {
+-    { const ids = ['currentDawPath','browseDawBtn','launchDawOnStartup','checkOpenPj','checkCopyPj','checkOpenYt','pjPathDisplay','btnSelectPj','btnSaveCurrentPj','btnOpenProjectBundle','btnClosePj']; const start = panelAi.indexOf('panel-card-title">🚀 Mở kèm Project / Youtube<'); const end = panelAi.indexOf('<div class="panel-card">', start + 10); const body = panelAi.slice(start, end > 0 ? end : undefined); assert(ids.every((id) => body.includes('id="' + id + '"')), 'A108: CARD gộp chứa ĐỦ 11 thành phần của 2 thẻ cũ (không bỏ cái nào)'); assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelAi), 'A108: thẻ "Đường dẫn & khởi động" riêng đã gộp vào thẻ trên'); }
++    { const ids = ['currentDawPath','browseDawBtn','launchDawOnStartup','checkOpenPj','checkCopyPj','checkOpenYt','pjPathDisplay','btnSelectPj','btnSaveCurrentPj','btnOpenProjectBundle','btnClosePj']; const start = panelMoved.indexOf('panel-card-title">🚀 Mở kèm Project / Youtube<'); const end = panelMoved.indexOf('<div class="panel-card">', start + 10); const body = panelMoved.slice(start, end > 0 ? end : undefined); assert(ids.every((id) => body.includes('id="' + id + '"')), 'A108: CARD gộp chứa ĐỦ 11 thành phần của 2 thẻ cũ (không bỏ cái nào)'); assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelMoved), 'A108: thẻ "Đường dẫn & khởi động" riêng đã gộp vào thẻ trên'); }
+     const dawIds = ['currentDawPath', 'browseDawBtn', 'launchDawOnStartup'];
+     for (const id of dawIds) {
+-        assert(new RegExp(`id="${id}"`).test(panelAi), `panel-ai có control id="${id}" (DAW Path/Startup)`);
++        assert(new RegExp(`id="${id}"`).test(panelMoved), `panel-daw (C61) có control id="${id}" (DAW Path/Startup)`);
+     }
+-    // A55 Startup & Paths (spDawExePath/spDawProjectPath/spAutoStart) đã có sẵn trong panel-ai
++    // A55 Startup & Paths (spDawExePath/spDawProjectPath/spAutoStart) đã có sẵn trong panel-daw (C61)
+     // TRƯỚC C60 — C60 không đụng, chỉ xác nhận vẫn còn nguyên (không bị move nhầm/xoá nhầm).
+-    assert(!/id="spDawExePath"/.test(panelAi), 'panel-ai: spDawExePath đã bỏ ở A107 (thẻ Startup & Paths trùng chức năng)');
+-    assert(!/id="spAutoStart"/.test(panelAi), 'panel-ai: spAutoStart đã bỏ ở A107');
++    assert(!/id="spDawExePath"/.test(panelMoved), 'panel-daw (C61): spDawExePath đã bỏ ở A107 (thẻ Startup & Paths trùng chức năng)');
++    assert(!/id="spAutoStart"/.test(panelMoved), 'panel-daw (C61): spAutoStart đã bỏ ở A107');
+ }
+ 
+ console.log('\n== PHẦN 3: Setup (panel cũ) KHÔNG còn bản duplicate ==');
+@@ -82,9 +84,9 @@ console.log('\n== PHẦN 3: Setup (panel cũ) KHÔNG còn bản duplicate ==');
+ 
+     assert(panelDaw !== null, 'ui/setup.html có section id="panel-daw"');
+     assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelDaw), 'panel-daw KHÔNG còn CARD "Đường dẫn & khởi động" (chỉ còn comment ghi chú đã move)');
+-    assert(!/id="browseDawBtn"/.test(panelDaw), 'panel-daw KHÔNG còn id="browseDawBtn"');
+-    assert(!/id="currentDawPath"/.test(panelDaw), 'panel-daw KHÔNG còn id="currentDawPath"');
+-    assert(!/id="launchDawOnStartup"/.test(panelDaw), 'panel-daw KHÔNG còn id="launchDawOnStartup"');
++    assert(/id="browseDawBtn"/.test(panelDaw) && !/id="browseDawBtn"/.test(panelAi), 'C61: id="browseDawBtn" nằm ở panel-daw, không còn ở panel-ai');
++    assert(/id="currentDawPath"/.test(panelDaw) && !/id="currentDawPath"/.test(panelAi), 'C61: id="currentDawPath" nằm ở panel-daw, không còn ở panel-ai');
++    assert(/id="launchDawOnStartup"/.test(panelDaw) && !/id="launchDawOnStartup"/.test(panelAi), 'C61: id="launchDawOnStartup" nằm ở panel-daw, không còn ở panel-ai');
+     // panel-daw vẫn phải còn nguyên các phần KHÔNG thuộc phạm vi di chuyển (chọn DAW cho toạ độ
+     // click, Auto-Key, Bridging...) — C60 chỉ bỏ đúng 1 card, không được xoá nhầm phần khác.
+     assert(/id="saveDawBtn"/.test(panelDaw), 'panel-daw vẫn còn "DAW đang dùng" (saveDawBtn) — không bị xoá nhầm');
+@@ -135,13 +137,13 @@ console.log('\n== PHẦN 6: Không có disabled/readonly MỚI trên các contro
+     const movedControlPattern = /<[^>]*id="(checkOpenPj|checkCopyPj|checkOpenYt|pjPathDisplay|btnSelectPj|btnSaveCurrentPj|btnOpenProjectBundle|currentDawPath|browseDawBtn|launchDawOnStartup)"[^>]*>/g;
+     let m;
+     let anyDisabled = false;
+-    while ((m = movedControlPattern.exec(panelAi))) {
++    while ((m = movedControlPattern.exec(panelMoved))) {
+         if (/\bdisabled\b/.test(m[0])) { anyDisabled = true; console.error('    tag có disabled:', m[0]); }
+     }
+     assert(!anyDisabled, 'không control nào trong nhóm vừa move bị thêm "disabled" so với bản gốc');
+     // pjPathDisplay giữ nguyên "readonly" — thuộc tính này đã có SẴN từ trước khi move (đây là ô
+     // hiển thị đường dẫn, không phải input cho gõ tay), không phải khoá mới do C60 thêm vào.
+-    assert(/id="pjPathDisplay"[^>]*readonly/.test(panelAi), 'pjPathDisplay vẫn readonly như bản gốc (thuộc tính có sẵn từ trước C60, không phải khoá mới)');
++    assert(/id="pjPathDisplay"[^>]*readonly/.test(panelMoved), 'pjPathDisplay vẫn readonly như bản gốc (thuộc tính có sẵn từ trước C60, không phải khoá mới)');
+ }
+ 
+ console.log('\n== PHẦN 7: Ghi nhận (không phải lỗi) — panel-ai vẫn bị khoá bằng admin password (TASK A53), kế thừa từ trước C60 ==');
+diff --git a/tests/unit/HideDaw01.verify.js b/tests/unit/HideDaw01.verify.js
+index 752b2c4..4a93f45 100644
+--- a/tests/unit/HideDaw01.verify.js
++++ b/tests/unit/HideDaw01.verify.js
+@@ -65,8 +65,8 @@ const sync = (fn) => new Promise((r) => fn(r));
+   ok(/dawTrayMgr\.restoreOnQuit\(\)/.test(main) && /Tray, Menu, nativeImage/.test(main), 'main.js: khôi phục DAW khi thoát; import Tray/Menu/nativeImage');
+   // A105: tab "Công cụ & Sửa lỗi" đã bỏ; Ẩn/Hiện DAW nằm trong thẻ Hidden DAW của tab AI.
+   ok(!/panel-tools/.test(html) && /js\/setupTools\.js/.test(html), 'setup.html: tab/panel Công cụ đã bỏ (A105); script setupTools.js vẫn nạp');
+-  const card = html.slice(html.indexOf('🎛 Hidden DAW'), html.indexOf('🧠 AI Configuration'));
+-  ok(/id="hiddenDawEnable"/.test(card) && /id="hiddenDawStartHidden"/.test(card) && /id="toolsDawBadge"/.test(card) && /id="toolsDawMessage"/.test(card) && /id="toolsDawPath"/.test(card) && !/Ẩn Plugin/i.test(card), 'thẻ Hidden DAW (AI): có ô tick Enable (Ẩn/Hiện) + Start Hidden + badge + đường dẫn + thông báo; KHÔNG có Ẩn Plugin');
++  const card = html.slice(html.indexOf('🎛 Hidden DAW'), html.indexOf('panel-card-title">🚀 Mở kèm'));
++  ok(/id="hiddenDawEnable"/.test(card) && /id="hiddenDawStartHidden"/.test(card) && /id="toolsDawBadge"/.test(card) && /id="toolsDawMessage"/.test(card) && /id="toolsDawPath"/.test(card) && !/Ẩn Plugin/i.test(card), 'thẻ Hidden DAW (C61: nay nằm ở tab DAW): có ô tick Enable (Ẩn/Hiện) + Start Hidden + badge + đường dẫn + thông báo; KHÔNG có Ẩn Plugin');
+   ok(/hiddenDawEnable/.test(tools) && /toolsDawHide/.test(tools) && /toolsDawShow/.test(tools), 'setupTools.js: ô tick Enable gọi đúng IPC Ẩn/Hiện');
+   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((x) => x[1]); ok(new Set(ids).size === ids.length, 'setup.html: không trùng id', ids.filter((x, i) => ids.indexOf(x) !== i));
+   console.log(`\n${pass} PASS / ${fail} FAIL`); process.exit(fail ? 1 : 0);
+diff --git a/tests/unit/MergeHideDawA105.verify.js b/tests/unit/MergeHideDawA105.verify.js
+index 76ded35..7e95fdf 100644
+--- a/tests/unit/MergeHideDawA105.verify.js
++++ b/tests/unit/MergeHideDawA105.verify.js
+@@ -5,7 +5,7 @@ const html = fs.readFileSync(path.join(root, 'ui/setup.html'), 'utf8');
+ const js = fs.readFileSync(path.join(root, 'ui/js/setupTools.js'), 'utf8');
+ let p = 0, f = 0; const ok = (c, m) => { c ? p++ : f++; console.log((c ? '  OK   ' : '  FAIL ') + m); };
+ const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+-const card = html.slice(html.indexOf('🎛 Hidden DAW'), html.indexOf('🧠 AI Configuration'));
++const card = html.slice(html.indexOf('🎛 Hidden DAW'), html.indexOf('panel-card-title">🚀 Mở kèm'));
+ ok(!/panel-tools/.test(html) && !/<span>Công cụ/.test(html), 'tab + panel "Công cụ & Sửa lỗi" đã bỏ hẳn');
+ ['toolsDawBadge', 'toolsDawPath', 'toolsDawMessage', 'hiddenDawEnable', 'hiddenDawStartHidden'].forEach((i) => ok(ids.filter((x) => x === i).length === 1 && card.includes('id="' + i + '"'), i + ': đúng 1 lần, nằm trong thẻ Hidden DAW'));
+ ok(ids.length === new Set(ids).size, 'không trùng id nào trong setup.html');
+diff --git a/tests/unit/SetupAiPanelStructureA54.verify.js b/tests/unit/SetupAiPanelStructureA54.verify.js
+index 7ec1022..2832667 100644
+--- a/tests/unit/SetupAiPanelStructureA54.verify.js
++++ b/tests/unit/SetupAiPanelStructureA54.verify.js
+@@ -26,11 +26,15 @@ const html = fs.readFileSync(setupHtmlPath, 'utf8');
+ // tính trong phạm vi panel-ai, không tính nhầm nội dung panel khác.
+ const panelStart = html.indexOf('id="panel-ai"');
+ const panelAiSection = html.slice(panelStart, html.indexOf('<section', panelStart + 10));
++// C61: thẻ Hidden DAW đã chuyển sang tab DAW (ngay trên Khóa Project) — cắt riêng panel-daw để kiểm tra.
++const dawStart = html.indexOf('id="panel-daw"');
++const panelDawSection = html.slice(dawStart, html.indexOf('<section', dawStart + 10));
++const hiddenDawCard = panelDawSection.slice(panelDawSection.indexOf('🎛 Hidden DAW'), panelDawSection.indexOf('panel-card-title">🚀 Mở kèm'));
+ 
+ console.log('== PHẦN 1: UI Structure — có panel-ai, có đủ 3 nhóm ==');
+ {
+     assert(panelStart !== -1, 'ui/setup.html có section id="panel-ai"');
+-    assert(/🎛 Hidden DAW/.test(panelAiSection), 'panel-ai có nhóm "Hidden DAW"');
++    assert(/🎛 Hidden DAW/.test(panelDawSection) && !/🎛 Hidden DAW/.test(panelAiSection), 'C61: nhóm "Hidden DAW" nằm ở panel-daw (đã chuyển khỏi panel-ai)');
+     assert(!/Startup &amp; Paths|Startup & Paths/.test(panelAiSection.replace(/<!--[\s\S]*?-->/g, '')), 'A107: thẻ "Startup & Paths" (A55, trùng với "Đường dẫn & khởi động" + "Mở kèm Project") đã bỏ');
+     assert(/AI Configuration \/ Readiness/.test(panelAiSection), 'panel-ai có nhóm "AI Configuration / Readiness"');
+ }
+@@ -44,7 +48,7 @@ console.log('\n== PHẦN 2: Mỗi field có label + id ổn định, không trù
+     ];
+     requiredIds.forEach((id) => {
+         const re = new RegExp(`id="${id}"`);
+-        assert(re.test(panelAiSection), `Field/status id="${id}" tồn tại trong panel-ai`);
++        assert(re.test(id.startsWith('hiddenDaw') ? panelDawSection : panelAiSection), `Field/status id="${id}" tồn tại trong ${id.startsWith('hiddenDaw') ? 'panel-daw (C61)' : 'panel-ai'}`);
+     });
+ 
+     // Không có id nào trong panel-ai bị lặp lại (kể cả với nội dung AI Core cũ)
+@@ -68,7 +72,7 @@ console.log('\n== PHẦN 3: Hidden DAW / AI Readiness vẫn "chưa có backend"
+ {
+     // Cắt riêng từng card để không lẫn giữa "vẫn pending" (Hidden DAW, AI Readiness) và
+     // "đã có backend thật" (Startup & Paths, TASK A55).
+-    const hiddenDawSection = panelAiSection.slice(panelAiSection.indexOf('🎛 Hidden DAW'), panelAiSection.indexOf('🧠 AI Configuration'));
++    const hiddenDawSection = hiddenDawCard;
+     const aiReadySection = panelAiSection.slice(panelAiSection.indexOf('🧠 AI Configuration'));
+ 
+     assert(!/>Show DAW</.test(hiddenDawSection) && !/>Hide DAW</.test(hiddenDawSection),
+@@ -109,7 +113,7 @@ console.log('\n== PHẦN 4: Key/BPM/Mod ghi đúng nguồn System Audio/WASAPI,
+ 
+ console.log('\n== PHẦN 5: (A106) ô Lifecycle Policy đã bỏ — không còn lựa chọn nào có thể kill DAW ==');
+ {
+-    assert(!/hiddenDawLifecyclePolicy/.test(panelAiSection) && !/kill/i.test(panelAiSection.slice(panelAiSection.indexOf('🎛 Hidden DAW'), panelAiSection.indexOf('🧠 AI Configuration'))), 'Hidden DAW: không còn ô Lifecycle và không có lựa chọn kill DAW');
++    assert(!/hiddenDawLifecyclePolicy/.test(panelAiSection) && !/kill/i.test(hiddenDawCard), 'Hidden DAW: không còn ô Lifecycle và không có lựa chọn kill DAW');
+ }
+ 
+ console.log('\n== PHẦN 6: Config safety — không password, không localStorage/sessionStorage, không hard-code path máy Claude ==');
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index f3fcc11..b8de147 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -467,7 +467,8 @@
+     ["Triết lý hệ thống: mọi lệnh MIDI gửi thẳng ra Output ngay khi bấm, không xếp hàng, không đệm — đúng cách", "System philosophy: every MIDI command is sent straight to Output the moment it is pressed, with no queue and no buffer — exactly how"],
+     ["đang hoạt động (thông tin mô tả, không phải công tắc bật/tắt).", "are working (descriptive information, not an on/off switch)."],
+     ["🎹 Điều khiển DAW theo thời gian thực (Transport/Mixer/Automation...) nên cấu hình ở mục", "🎹 Real-time DAW control (Transport/Mixer/Automation...) should be configured in the"],
+-    [". Các mục dưới đây chỉ là lựa chọn DAW đang dùng. (Đường dẫn DAW & khởi động cùng Menu đã chuyển sang mục", ". The sections below only select the DAW in use. (The DAW path & start-with-Menu have moved to the"],
++    [". Các mục dưới đây chỉ là lựa chọn DAW đang dùng. (Đường dẫn DAW & khởi động cùng Menu nằm trong thẻ", ". The sections below only select the DAW in use. (The DAW path & start-with-Menu are in the"],
++    ["bên dưới — TASK C61.)", "below — TASK C61.)"],
+     ["Đã nối Transport — chưa test phần cứng/DAW thật", "Transport wired — not yet tested on real hardware/DAW"],
+     ["không viết lại", "not rewritten"],
+     [", chỉ wire) nay đã được khởi tạo thật trong", ", only wired) is now actually initialized in"],
+@@ -998,14 +999,14 @@
+     ["Cần kiểm tra", "Needs checking"],
+     ["Bật = KHÓA CỨNG file Project (không ai sửa/lưu đè được) · Tắt = cho phép sửa", "On = HARD-LOCK the Project file (nobody can edit/overwrite it) · Off = editing allowed"],
+     ["Project: chưa chọn", "Project: not selected"],
+-    ["Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở mục", "The lock is applied directly to the Project file on disk, so it stays even when the Menu/DAW is off. To edit the Project: turn this switch off, edit, then turn it back on. The Project is chosen in the"],
++    ["Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở thẻ ngay phía trên:", "The lock is applied directly to the Project file on disk, so it stays even when the Menu/DAW is off. To edit the Project: turn this switch off, edit, then turn it back on. The Project is chosen in the card above:"],
+     ["→ \"Mở kèm Project / Youtube\".", "→ \"Open with Project / Youtube\"."],
+     ["Trạng thái file: chưa khóa (ai cũng sửa được)", "File status: not locked (anyone can edit)"],
+     ["Trạng thái file: ĐÃ KHÓA CỨNG (Chỉ đọc + cấm ghi NTFS)", "File status: HARD-LOCKED (Read-only + NTFS write deny)"],
+     ["Trạng thái file: ĐÃ KHÓA mức Chỉ đọc (chưa đặt được quyền NTFS)", "File status: LOCKED at Read-only level (NTFS permission could not be set)"],
+     ["Trạng thái file: không tìm thấy file Project", "File status: Project file not found"],
+     ["Trạng thái file: không đọc được", "File status: cannot be read"],
+-    ["Chưa chọn Project. Hãy chọn ở mục AI → \"Mở kèm Project / Youtube\" rồi bật lại.", "No Project selected. Choose one in AI → \"Open with Project / Youtube\", then turn this on again."],
++    ["Chưa chọn Project. Hãy chọn ở mục DAW → \"Mở kèm Project / Youtube\" rồi bật lại.", "No Project selected. Choose one in DAW → \"Open with Project / Youtube\", then turn this on again."],
+     ["Chức năng khóa Project chưa khả dụng (chạy ngoài Menu).", "Project lock is not available (running outside the Menu)."],
+     ["File Project không còn tồn tại nên không khóa được.", "The Project file no longer exists, so it cannot be locked."],
+     ["Đường dẫn Project không phải là file (có thể là thư mục) nên không khóa được.", "The Project path is not a file (it may be a folder), so it cannot be locked."],
+diff --git a/ui/js/setup.js b/ui/js/setup.js
+index 6617f1f..5e83f2d 100644
+--- a/ui/js/setup.js
++++ b/ui/js/setup.js
+@@ -1567,7 +1567,7 @@ function initProjectLockSection() {
+     if (!cb) return;
+ 
+     const MSG = {
+-        noProject: 'Chưa chọn Project. Hãy chọn ở mục AI → "Mở kèm Project / Youtube" rồi bật lại.',
++        noProject: 'Chưa chọn Project. Hãy chọn ở mục DAW → "Mở kèm Project / Youtube" rồi bật lại.',
+         noApi: "Chức năng khóa Project chưa khả dụng (chạy ngoài Menu).",
+         missing: "File Project không còn tồn tại nên không khóa được.",
+         notFile: "Đường dẫn Project không phải là file (có thể là thư mục) nên không khóa được.",
+diff --git a/ui/setup.html b/ui/setup.html
+index 5f62eed..2f110f9 100644
+--- a/ui/setup.html
++++ b/ui/setup.html
+@@ -97,29 +97,6 @@
+                      chưa có implementation tương ứng). Khi backend thật được nối (task sau), chỉ
+                      cần bỏ "disabled" + gắn IPC, không cần sửa lại UI này. -->
+ 
+-                <div class="panel-card">
+-                    <div class="panel-card-title">🎛 Hidden DAW
+-                        <span class="badge badge-unwired" id="toolsDawBadge">—</span>
+-                    </div>
+-                    <p class="hint-text">Hidden <strong>không đồng nghĩa</strong> với minimize xuống Taskbar. DAW vẫn là process thật,
+-                        tiếp tục mở đúng project/session, nhận MIDI và xử lý audio/plugin khi đang ẩn. Khi ẩn, biểu tượng chấm tròn
+-                        xanh hiện cạnh đồng hồ Windows: bấm đúp hoặc chuột phải &gt; "Hiện DAW" để hiện lại. Thoát Menu khi DAW đang ẩn
+-                        thì DAW tự hiện lại. DAW lấy từ file đã chọn ở <em>Đường dẫn &amp; khởi động</em>.</p>
+-                    <div class="status-text" id="toolsDawPath" style="margin-bottom:8px;">—</div>
+-                    <div class="placeholder-grid">
+-                        <label class="ph-field">Enable Hidden DAW
+-                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawEnable"> Bật = ẨN DAW ngay · Tắt = HIỆN DAW</label>
+-                        </label>
+-                        <label class="ph-field">Start Hidden
+-                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawStartHidden"> Bật</label>
+-                        </label>
+-                    </div>
+-                    <div class="status-text" id="toolsDawMessage" style="margin:8px 0 8px;"></div>
+-                    <p class="hint-text"><strong>Start Hidden</strong>: khi bật, Menu tự ẨN DAW <em>sau khi DAW mở xong</em> — tức là đã nạp xong VST
+-                        và đã mở xong project (tiêu đề cửa sổ có tên project đã chọn ở <em>Mở kèm Project</em>, DAW phản hồi, tải CPU đã ổn định ~10 giây). Chưa chắc DAW xong
+-                        thì KHÔNG ẩn; quá 5 phút chưa xong thì bỏ cuộc và để DAW hiện bình thường.</p>
+-                </div>
+-
+                 <div class="panel-card">
+                     <div class="panel-card-title">🧠 AI Configuration / Readiness
+                         <span class="badge badge-unwired" id="aiReadyStatusBadge">Pending backend verification</span>
+@@ -161,40 +138,6 @@
+                     </div>
+                 </div>
+ 
+-                <!-- TASK C60 — CHUYỂN nguyên khối từ panel-dashboard (Setup > Dashboard) sang đây.
+-                     Cùng id, cùng handler thật (initProjectSection() trong setup.js, dùng
+-                     getSetting/saveSetting + window.electronAPI.selectFile/openProjectBundle) — KHÔNG
+-                     đổi backend/IPC/persistence, chỉ đổi vị trí DOM. Đây là MOVE, không phải LOCK: các
+-                     control bên dưới KHÔNG bị thêm disabled/readonly nào so với trước. -->
+-                <!-- A108 — GỘP 2 thẻ "🚀 Mở kèm Project / Youtube" + "📁 Đường dẫn & khởi động" thành 1 thẻ. KHÔNG bỏ thành phần nào:
+-                     giữ nguyên toàn bộ id/handler (currentDawPath, browseDawBtn, launchDawOnStartup, checkOpenPj, checkCopyPj, checkOpenYt,
+-                     pjPathDisplay, btnSelectPj, btnSaveCurrentPj, btnOpenProjectBundle, btnClosePj) — chỉ đổi vị trí DOM. -->
+-                <div class="panel-card">
+-                    <div class="panel-card-title">🚀 Mở kèm Project / Youtube</div>
+-                    <div class="setting-row">
+-                        <label>📁 Đường dẫn DAW</label>
+-                        <div id="currentDawPath" class="status-text">❌ Chưa thiết lập</div>
+-                        <button id="browseDawBtn" class="setup-btn">📂 Chọn đường dẫn DAW</button>
+-                    </div>
+-                    <label class="setup-checkbox" style="margin-bottom:12px;">
+-                        <input type="checkbox" id="launchDawOnStartup">
+-                        🚀 Mở DAW cùng Menu
+-                    </label>
+-                    <div class="row-buttons" style="margin-bottom:10px;">
+-                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenPj"> Mở Project</label>
+-                        <label class="setup-checkbox"><input type="checkbox" id="checkCopyPj"> Tạo bản COPY</label>
+-                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenYt"> Mở Youtube</label>
+-                    </div>
+-                    <textarea id="pjPathDisplay" readonly class="ph-textarea">Chưa chọn project</textarea>
+-                    <div class="row-buttons" style="margin-top:8px;">
+-                        <button id="btnSelectPj" class="setup-btn">Chọn PJ</button>
+-                        <button id="btnSaveCurrentPj" class="setup-btn">Lưu PJ đang mở</button>
+-                        <button id="btnOpenProjectBundle" class="setup-btn">🚀 Mở kèm ngay</button>
+-                    </div>
+-                    <!-- nút ẩn giữ để không phá initModal(..., "btnClosePj") của setup.js -->
+-                    <button id="btnClosePj" style="display:none;"></button>
+-                </div>
+-
+                 <!-- Trình duyệt (chuyển từ System sang đây, xếp dưới cùng) — giữ nguyên id/handler -->
+                 <div class="panel-card">
+                     <div class="panel-card-title">🌐 Browser <span class="badge badge-live">Đã hỗ trợ</span></div>
+@@ -580,7 +523,7 @@
+                 <div class="panel-banner">
+                     🎹 Điều khiển DAW theo thời gian thực (Transport/Mixer/Automation...) nên cấu hình ở mục
+                     <b>MIDI → Mapping</b>. Các mục dưới đây chỉ là lựa chọn DAW đang dùng. (Đường dẫn DAW &amp;
+-                    khởi động cùng Menu đã chuyển sang mục <b>AI</b> — TASK C60.)
++                    khởi động cùng Menu nằm trong thẻ <b>Mở kèm Project / Youtube</b> bên dưới — TASK C61.)
+                 </div>
+ 
+                 <div class="panel-card">
+@@ -632,12 +575,73 @@
+                     <button id="closeDawBtn" style="display:none;"></button>
+                 </div>
+ 
++                <!-- TASK C61 — CHUYỂN từ tab AI sang đây (ngay trên "Khóa Project (Pj)"): thẻ "Hidden DAW" và thẻ
++                     "Mở kèm Project / Youtube". Cùng id, cùng handler (setupTools.js / initProjectSection() trong setup.js)
++                     — chỉ đổi vị trí DOM, không đổi chức năng. -->
++
++                <div class="panel-card">
++                    <div class="panel-card-title">🎛 Hidden DAW
++                        <span class="badge badge-unwired" id="toolsDawBadge">—</span>
++                    </div>
++                    <p class="hint-text">Hidden <strong>không đồng nghĩa</strong> với minimize xuống Taskbar. DAW vẫn là process thật,
++                        tiếp tục mở đúng project/session, nhận MIDI và xử lý audio/plugin khi đang ẩn. Khi ẩn, biểu tượng chấm tròn
++                        xanh hiện cạnh đồng hồ Windows: bấm đúp hoặc chuột phải &gt; "Hiện DAW" để hiện lại. Thoát Menu khi DAW đang ẩn
++                        thì DAW tự hiện lại. DAW lấy từ file đã chọn ở <em>Đường dẫn &amp; khởi động</em>.</p>
++                    <div class="status-text" id="toolsDawPath" style="margin-bottom:8px;">—</div>
++                    <div class="placeholder-grid">
++                        <label class="ph-field">Enable Hidden DAW
++                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawEnable"> Bật = ẨN DAW ngay · Tắt = HIỆN DAW</label>
++                        </label>
++                        <label class="ph-field">Start Hidden
++                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawStartHidden"> Bật</label>
++                        </label>
++                    </div>
++                    <div class="status-text" id="toolsDawMessage" style="margin:8px 0 8px;"></div>
++                    <p class="hint-text"><strong>Start Hidden</strong>: khi bật, Menu tự ẨN DAW <em>sau khi DAW mở xong</em> — tức là đã nạp xong VST
++                        và đã mở xong project (tiêu đề cửa sổ có tên project đã chọn ở <em>Mở kèm Project</em>, DAW phản hồi, tải CPU đã ổn định ~10 giây). Chưa chắc DAW xong
++                        thì KHÔNG ẩn; quá 5 phút chưa xong thì bỏ cuộc và để DAW hiện bình thường.</p>
++                </div>
++
++                <!-- TASK C60 — CHUYỂN nguyên khối từ panel-dashboard (Setup > Dashboard) sang đây.
++                     Cùng id, cùng handler thật (initProjectSection() trong setup.js, dùng
++                     getSetting/saveSetting + window.electronAPI.selectFile/openProjectBundle) — KHÔNG
++                     đổi backend/IPC/persistence, chỉ đổi vị trí DOM. Đây là MOVE, không phải LOCK: các
++                     control bên dưới KHÔNG bị thêm disabled/readonly nào so với trước. -->
++                <!-- A108 — GỘP 2 thẻ "🚀 Mở kèm Project / Youtube" + "📁 Đường dẫn & khởi động" thành 1 thẻ. KHÔNG bỏ thành phần nào:
++                     giữ nguyên toàn bộ id/handler (currentDawPath, browseDawBtn, launchDawOnStartup, checkOpenPj, checkCopyPj, checkOpenYt,
++                     pjPathDisplay, btnSelectPj, btnSaveCurrentPj, btnOpenProjectBundle, btnClosePj) — chỉ đổi vị trí DOM. -->
++                <div class="panel-card">
++                    <div class="panel-card-title">🚀 Mở kèm Project / Youtube</div>
++                    <div class="setting-row">
++                        <label>📁 Đường dẫn DAW</label>
++                        <div id="currentDawPath" class="status-text">❌ Chưa thiết lập</div>
++                        <button id="browseDawBtn" class="setup-btn">📂 Chọn đường dẫn DAW</button>
++                    </div>
++                    <label class="setup-checkbox" style="margin-bottom:12px;">
++                        <input type="checkbox" id="launchDawOnStartup">
++                        🚀 Mở DAW cùng Menu
++                    </label>
++                    <div class="row-buttons" style="margin-bottom:10px;">
++                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenPj"> Mở Project</label>
++                        <label class="setup-checkbox"><input type="checkbox" id="checkCopyPj"> Tạo bản COPY</label>
++                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenYt"> Mở Youtube</label>
++                    </div>
++                    <textarea id="pjPathDisplay" readonly class="ph-textarea">Chưa chọn project</textarea>
++                    <div class="row-buttons" style="margin-top:8px;">
++                        <button id="btnSelectPj" class="setup-btn">Chọn PJ</button>
++                        <button id="btnSaveCurrentPj" class="setup-btn">Lưu PJ đang mở</button>
++                        <button id="btnOpenProjectBundle" class="setup-btn">🚀 Mở kèm ngay</button>
++                    </div>
++                    <!-- nút ẩn giữ để không phá initModal(..., "btnClosePj") của setup.js -->
++                    <button id="btnClosePj" style="display:none;"></button>
++                </div>
++
+                 <!-- PROJECT-LOCK-01: công tắc KHÓA CỨNG file Project (Pj). Logic ở setup.js (initProjectLockSection) + core/integration/ProjectLock.js -->
+                 <div class="panel-card" id="projectLockCard">
+                     <div class="panel-card-title">🔒 Khóa Project (Pj) <span class="badge badge-soon" id="projectLockBadge">Đang tắt</span></div>
+                     <label class="setup-checkbox"><input type="checkbox" id="projectLockEnable"> Bật = KHÓA CỨNG file Project (không ai sửa/lưu đè được) · Tắt = cho phép sửa</label>
+                     <div class="status-text" id="projectLockStatus" style="margin-top:8px;">Project: chưa chọn</div>
+-                    <p class="hint-text">Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở mục <b>AI</b> → "Mở kèm Project / Youtube".</p>
++                    <p class="hint-text">Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở thẻ ngay phía trên: <b>DAW</b> → "Mở kèm Project / Youtube".</p>
+                 </div>
+ 
+                 <!-- TASK C60: "📁 Đường dẫn & khởi động" (currentDawPath / browseDawBtn / launchDawOnStartup)

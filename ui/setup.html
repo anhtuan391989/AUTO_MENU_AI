@@ -98,29 +98,6 @@
                      cần bỏ "disabled" + gắn IPC, không cần sửa lại UI này. -->
 
                 <div class="panel-card">
-                    <div class="panel-card-title">🎛 Hidden DAW
-                        <span class="badge badge-unwired" id="toolsDawBadge">—</span>
-                    </div>
-                    <p class="hint-text">Hidden <strong>không đồng nghĩa</strong> với minimize xuống Taskbar. DAW vẫn là process thật,
-                        tiếp tục mở đúng project/session, nhận MIDI và xử lý audio/plugin khi đang ẩn. Khi ẩn, biểu tượng chấm tròn
-                        xanh hiện cạnh đồng hồ Windows: bấm đúp hoặc chuột phải &gt; "Hiện DAW" để hiện lại. Thoát Menu khi DAW đang ẩn
-                        thì DAW tự hiện lại. DAW lấy từ file đã chọn ở <em>Đường dẫn &amp; khởi động</em>.</p>
-                    <div class="status-text" id="toolsDawPath" style="margin-bottom:8px;">—</div>
-                    <div class="placeholder-grid">
-                        <label class="ph-field">Enable Hidden DAW
-                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawEnable"> Bật = ẨN DAW ngay · Tắt = HIỆN DAW</label>
-                        </label>
-                        <label class="ph-field">Start Hidden
-                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawStartHidden"> Bật</label>
-                        </label>
-                    </div>
-                    <div class="status-text" id="toolsDawMessage" style="margin:8px 0 8px;"></div>
-                    <p class="hint-text"><strong>Start Hidden</strong>: khi bật, Menu tự ẨN DAW <em>sau khi DAW mở xong</em> — tức là đã nạp xong VST
-                        và đã mở xong project (tiêu đề cửa sổ có tên project đã chọn ở <em>Mở kèm Project</em>, DAW phản hồi, tải CPU đã ổn định ~10 giây). Chưa chắc DAW xong
-                        thì KHÔNG ẩn; quá 5 phút chưa xong thì bỏ cuộc và để DAW hiện bình thường.</p>
-                </div>
-
-                <div class="panel-card">
                     <div class="panel-card-title">🧠 AI Configuration / Readiness
                         <span class="badge badge-unwired" id="aiReadyStatusBadge">Pending backend verification</span>
                     </div>
@@ -159,40 +136,6 @@
                     <div class="placeholder-grid">
                         <label class="ph-field">Auto Tune on Key Lock<label class="setup-checkbox"><input type="checkbox" disabled> Bật</label></label>
                     </div>
-                </div>
-
-                <!-- TASK C60 — CHUYỂN nguyên khối từ panel-dashboard (Setup > Dashboard) sang đây.
-                     Cùng id, cùng handler thật (initProjectSection() trong setup.js, dùng
-                     getSetting/saveSetting + window.electronAPI.selectFile/openProjectBundle) — KHÔNG
-                     đổi backend/IPC/persistence, chỉ đổi vị trí DOM. Đây là MOVE, không phải LOCK: các
-                     control bên dưới KHÔNG bị thêm disabled/readonly nào so với trước. -->
-                <!-- A108 — GỘP 2 thẻ "🚀 Mở kèm Project / Youtube" + "📁 Đường dẫn & khởi động" thành 1 thẻ. KHÔNG bỏ thành phần nào:
-                     giữ nguyên toàn bộ id/handler (currentDawPath, browseDawBtn, launchDawOnStartup, checkOpenPj, checkCopyPj, checkOpenYt,
-                     pjPathDisplay, btnSelectPj, btnSaveCurrentPj, btnOpenProjectBundle, btnClosePj) — chỉ đổi vị trí DOM. -->
-                <div class="panel-card">
-                    <div class="panel-card-title">🚀 Mở kèm Project / Youtube</div>
-                    <div class="setting-row">
-                        <label>📁 Đường dẫn DAW</label>
-                        <div id="currentDawPath" class="status-text">❌ Chưa thiết lập</div>
-                        <button id="browseDawBtn" class="setup-btn">📂 Chọn đường dẫn DAW</button>
-                    </div>
-                    <label class="setup-checkbox" style="margin-bottom:12px;">
-                        <input type="checkbox" id="launchDawOnStartup">
-                        🚀 Mở DAW cùng Menu
-                    </label>
-                    <div class="row-buttons" style="margin-bottom:10px;">
-                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenPj"> Mở Project</label>
-                        <label class="setup-checkbox"><input type="checkbox" id="checkCopyPj"> Tạo bản COPY</label>
-                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenYt"> Mở Youtube</label>
-                    </div>
-                    <textarea id="pjPathDisplay" readonly class="ph-textarea">Chưa chọn project</textarea>
-                    <div class="row-buttons" style="margin-top:8px;">
-                        <button id="btnSelectPj" class="setup-btn">Chọn PJ</button>
-                        <button id="btnSaveCurrentPj" class="setup-btn">Lưu PJ đang mở</button>
-                        <button id="btnOpenProjectBundle" class="setup-btn">🚀 Mở kèm ngay</button>
-                    </div>
-                    <!-- nút ẩn giữ để không phá initModal(..., "btnClosePj") của setup.js -->
-                    <button id="btnClosePj" style="display:none;"></button>
                 </div>
 
                 <!-- Trình duyệt (chuyển từ System sang đây, xếp dưới cùng) — giữ nguyên id/handler -->
@@ -580,7 +523,7 @@
                 <div class="panel-banner">
                     🎹 Điều khiển DAW theo thời gian thực (Transport/Mixer/Automation...) nên cấu hình ở mục
                     <b>MIDI → Mapping</b>. Các mục dưới đây chỉ là lựa chọn DAW đang dùng. (Đường dẫn DAW &amp;
-                    khởi động cùng Menu đã chuyển sang mục <b>AI</b> — TASK C60.)
+                    khởi động cùng Menu nằm trong thẻ <b>Mở kèm Project / Youtube</b> bên dưới — TASK C61.)
                 </div>
 
                 <div class="panel-card">
@@ -632,12 +575,73 @@
                     <button id="closeDawBtn" style="display:none;"></button>
                 </div>
 
+                <!-- TASK C61 — CHUYỂN từ tab AI sang đây (ngay trên "Khóa Project (Pj)"): thẻ "Hidden DAW" và thẻ
+                     "Mở kèm Project / Youtube". Cùng id, cùng handler (setupTools.js / initProjectSection() trong setup.js)
+                     — chỉ đổi vị trí DOM, không đổi chức năng. -->
+
+                <div class="panel-card">
+                    <div class="panel-card-title">🎛 Hidden DAW
+                        <span class="badge badge-unwired" id="toolsDawBadge">—</span>
+                    </div>
+                    <p class="hint-text">Hidden <strong>không đồng nghĩa</strong> với minimize xuống Taskbar. DAW vẫn là process thật,
+                        tiếp tục mở đúng project/session, nhận MIDI và xử lý audio/plugin khi đang ẩn. Khi ẩn, biểu tượng chấm tròn
+                        xanh hiện cạnh đồng hồ Windows: bấm đúp hoặc chuột phải &gt; "Hiện DAW" để hiện lại. Thoát Menu khi DAW đang ẩn
+                        thì DAW tự hiện lại. DAW lấy từ file đã chọn ở <em>Đường dẫn &amp; khởi động</em>.</p>
+                    <div class="status-text" id="toolsDawPath" style="margin-bottom:8px;">—</div>
+                    <div class="placeholder-grid">
+                        <label class="ph-field">Enable Hidden DAW
+                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawEnable"> Bật = ẨN DAW ngay · Tắt = HIỆN DAW</label>
+                        </label>
+                        <label class="ph-field">Start Hidden
+                            <label class="setup-checkbox"><input type="checkbox" id="hiddenDawStartHidden"> Bật</label>
+                        </label>
+                    </div>
+                    <div class="status-text" id="toolsDawMessage" style="margin:8px 0 8px;"></div>
+                    <p class="hint-text"><strong>Start Hidden</strong>: khi bật, Menu tự ẨN DAW <em>sau khi DAW mở xong</em> — tức là đã nạp xong VST
+                        và đã mở xong project (tiêu đề cửa sổ có tên project đã chọn ở <em>Mở kèm Project</em>, DAW phản hồi, tải CPU đã ổn định ~10 giây). Chưa chắc DAW xong
+                        thì KHÔNG ẩn; quá 5 phút chưa xong thì bỏ cuộc và để DAW hiện bình thường.</p>
+                </div>
+
+                <!-- TASK C60 — CHUYỂN nguyên khối từ panel-dashboard (Setup > Dashboard) sang đây.
+                     Cùng id, cùng handler thật (initProjectSection() trong setup.js, dùng
+                     getSetting/saveSetting + window.electronAPI.selectFile/openProjectBundle) — KHÔNG
+                     đổi backend/IPC/persistence, chỉ đổi vị trí DOM. Đây là MOVE, không phải LOCK: các
+                     control bên dưới KHÔNG bị thêm disabled/readonly nào so với trước. -->
+                <!-- A108 — GỘP 2 thẻ "🚀 Mở kèm Project / Youtube" + "📁 Đường dẫn & khởi động" thành 1 thẻ. KHÔNG bỏ thành phần nào:
+                     giữ nguyên toàn bộ id/handler (currentDawPath, browseDawBtn, launchDawOnStartup, checkOpenPj, checkCopyPj, checkOpenYt,
+                     pjPathDisplay, btnSelectPj, btnSaveCurrentPj, btnOpenProjectBundle, btnClosePj) — chỉ đổi vị trí DOM. -->
+                <div class="panel-card">
+                    <div class="panel-card-title">🚀 Mở kèm Project / Youtube</div>
+                    <div class="setting-row">
+                        <label>📁 Đường dẫn DAW</label>
+                        <div id="currentDawPath" class="status-text">❌ Chưa thiết lập</div>
+                        <button id="browseDawBtn" class="setup-btn">📂 Chọn đường dẫn DAW</button>
+                    </div>
+                    <label class="setup-checkbox" style="margin-bottom:12px;">
+                        <input type="checkbox" id="launchDawOnStartup">
+                        🚀 Mở DAW cùng Menu
+                    </label>
+                    <div class="row-buttons" style="margin-bottom:10px;">
+                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenPj"> Mở Project</label>
+                        <label class="setup-checkbox"><input type="checkbox" id="checkCopyPj"> Tạo bản COPY</label>
+                        <label class="setup-checkbox"><input type="checkbox" id="checkOpenYt"> Mở Youtube</label>
+                    </div>
+                    <textarea id="pjPathDisplay" readonly class="ph-textarea">Chưa chọn project</textarea>
+                    <div class="row-buttons" style="margin-top:8px;">
+                        <button id="btnSelectPj" class="setup-btn">Chọn PJ</button>
+                        <button id="btnSaveCurrentPj" class="setup-btn">Lưu PJ đang mở</button>
+                        <button id="btnOpenProjectBundle" class="setup-btn">🚀 Mở kèm ngay</button>
+                    </div>
+                    <!-- nút ẩn giữ để không phá initModal(..., "btnClosePj") của setup.js -->
+                    <button id="btnClosePj" style="display:none;"></button>
+                </div>
+
                 <!-- PROJECT-LOCK-01: công tắc KHÓA CỨNG file Project (Pj). Logic ở setup.js (initProjectLockSection) + core/integration/ProjectLock.js -->
                 <div class="panel-card" id="projectLockCard">
                     <div class="panel-card-title">🔒 Khóa Project (Pj) <span class="badge badge-soon" id="projectLockBadge">Đang tắt</span></div>
                     <label class="setup-checkbox"><input type="checkbox" id="projectLockEnable"> Bật = KHÓA CỨNG file Project (không ai sửa/lưu đè được) · Tắt = cho phép sửa</label>
                     <div class="status-text" id="projectLockStatus" style="margin-top:8px;">Project: chưa chọn</div>
-                    <p class="hint-text">Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở mục <b>AI</b> → "Mở kèm Project / Youtube".</p>
+                    <p class="hint-text">Khóa nằm ngay trên file Project ở ổ đĩa nên vẫn giữ khi Menu/DAW tắt. Muốn sửa Project: tắt công tắc này, sửa xong bật lại. Project được chọn ở thẻ ngay phía trên: <b>DAW</b> → "Mở kèm Project / Youtube".</p>
                 </div>
 
                 <!-- TASK C60: "📁 Đường dẫn & khởi động" (currentDawPath / browseDawBtn / launchDawOnStartup)

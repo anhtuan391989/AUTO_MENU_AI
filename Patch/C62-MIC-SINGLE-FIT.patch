@@ -1,0 +1,18 @@
+diff --git a/ui/js/renderer.js b/ui/js/renderer.js
+index 38450a3..58c8ccb 100644
+--- a/ui/js/renderer.js
++++ b/ui/js/renderer.js
+@@ -1624,9 +1624,11 @@ window.electronAPI?.onEffectsLibStop?.(() => SoundEffectEngine.stopAll());
+ 
+     // VERTICAL-EXPAND-FIT-01: bấm 📐 đổi dọc/ngang => đo lại để cửa sổ khớp chiều cao mới (trước đây chế độ dọc cao cứng 920px nên không cần).
+     if (typeof MutationObserver === "function") {
+-        let lastVertical = document.body.classList.contains("vertical-mode");
++        // MIC-SINGLE-FIT-01: bật/tắt "Dùng mic 2" (micMode.js đổi class mic-single, ẩn/hiện nút MIC 2) cũng làm đổi chiều cao nội dung => đo lại để cửa sổ co/giãn khít, hết khoảng trống thừa ở đáy.
++        const layoutKey = () => (document.body.classList.contains("vertical-mode") ? "v" : "h") + (document.body.classList.contains("mic-single") ? "1" : "2");
++        let lastVertical = layoutKey();
+         new MutationObserver(() => {
+-            const now = document.body.classList.contains("vertical-mode");
++            const now = layoutKey();
+             if (now === lastVertical) return;
+             lastVertical = now;
+             requestAnimationFrame(syncWindowHeight);

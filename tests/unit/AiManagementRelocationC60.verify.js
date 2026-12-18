@@ -45,28 +45,30 @@ function extractPanel(id) {
 const panelDashboard = extractPanel('panel-dashboard');
 const panelAi = extractPanel('panel-ai');
 const panelDaw = extractPanel('panel-daw');
+// C61: thẻ "Mở kèm Project / Youtube" (gồm Đường dẫn DAW) đã chuyển từ panel-ai sang panel-daw, ngay trên Khóa Project.
+const panelMoved = panelDaw;
 
-console.log('== PHẦN 1: Project / YouTube — đã có mặt trong panel-ai ==');
+console.log('== PHẦN 1: Project / YouTube — đã có mặt trong panel-daw (C61) ==');
 {
-    assert(panelAi !== null, 'ui/setup.html có section id="panel-ai"');
-    assert(/panel-card-title">🚀 Mở kèm Project \/ Youtube</.test(panelAi), 'A108: panel-ai có 1 CARD gộp "Mở kèm Project / Youtube" (tên giữ nguyên để bản dịch i18n vẫn khớp)');
+    assert(panelMoved !== null, 'ui/setup.html có section id="panel-daw (C61)"');
+    assert(/panel-card-title">🚀 Mở kèm Project \/ Youtube</.test(panelMoved), 'A108: panel-daw (C61) có 1 CARD gộp "Mở kèm Project / Youtube" (tên giữ nguyên để bản dịch i18n vẫn khớp)');
     const projectIds = ['checkOpenPj', 'checkCopyPj', 'checkOpenYt', 'pjPathDisplay', 'btnSelectPj', 'btnSaveCurrentPj', 'btnOpenProjectBundle', 'btnClosePj'];
     for (const id of projectIds) {
-        assert(new RegExp(`id="${id}"`).test(panelAi), `panel-ai có control id="${id}" (Project/Youtube)`);
+        assert(new RegExp(`id="${id}"`).test(panelMoved), `panel-daw (C61) có control id="${id}" (Project/Youtube)`);
     }
 }
 
-console.log('\n== PHẦN 2: DAW Path/Startup — đã có mặt trong panel-ai ==');
+console.log('\n== PHẦN 2: DAW Path/Startup — đã có mặt trong panel-daw (C61) ==');
 {
-    { const ids = ['currentDawPath','browseDawBtn','launchDawOnStartup','checkOpenPj','checkCopyPj','checkOpenYt','pjPathDisplay','btnSelectPj','btnSaveCurrentPj','btnOpenProjectBundle','btnClosePj']; const start = panelAi.indexOf('panel-card-title">🚀 Mở kèm Project / Youtube<'); const end = panelAi.indexOf('<div class="panel-card">', start + 10); const body = panelAi.slice(start, end > 0 ? end : undefined); assert(ids.every((id) => body.includes('id="' + id + '"')), 'A108: CARD gộp chứa ĐỦ 11 thành phần của 2 thẻ cũ (không bỏ cái nào)'); assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelAi), 'A108: thẻ "Đường dẫn & khởi động" riêng đã gộp vào thẻ trên'); }
+    { const ids = ['currentDawPath','browseDawBtn','launchDawOnStartup','checkOpenPj','checkCopyPj','checkOpenYt','pjPathDisplay','btnSelectPj','btnSaveCurrentPj','btnOpenProjectBundle','btnClosePj']; const start = panelMoved.indexOf('panel-card-title">🚀 Mở kèm Project / Youtube<'); const end = panelMoved.indexOf('<div class="panel-card">', start + 10); const body = panelMoved.slice(start, end > 0 ? end : undefined); assert(ids.every((id) => body.includes('id="' + id + '"')), 'A108: CARD gộp chứa ĐỦ 11 thành phần của 2 thẻ cũ (không bỏ cái nào)'); assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelMoved), 'A108: thẻ "Đường dẫn & khởi động" riêng đã gộp vào thẻ trên'); }
     const dawIds = ['currentDawPath', 'browseDawBtn', 'launchDawOnStartup'];
     for (const id of dawIds) {
-        assert(new RegExp(`id="${id}"`).test(panelAi), `panel-ai có control id="${id}" (DAW Path/Startup)`);
+        assert(new RegExp(`id="${id}"`).test(panelMoved), `panel-daw (C61) có control id="${id}" (DAW Path/Startup)`);
     }
-    // A55 Startup & Paths (spDawExePath/spDawProjectPath/spAutoStart) đã có sẵn trong panel-ai
+    // A55 Startup & Paths (spDawExePath/spDawProjectPath/spAutoStart) đã có sẵn trong panel-daw (C61)
     // TRƯỚC C60 — C60 không đụng, chỉ xác nhận vẫn còn nguyên (không bị move nhầm/xoá nhầm).
-    assert(!/id="spDawExePath"/.test(panelAi), 'panel-ai: spDawExePath đã bỏ ở A107 (thẻ Startup & Paths trùng chức năng)');
-    assert(!/id="spAutoStart"/.test(panelAi), 'panel-ai: spAutoStart đã bỏ ở A107');
+    assert(!/id="spDawExePath"/.test(panelMoved), 'panel-daw (C61): spDawExePath đã bỏ ở A107 (thẻ Startup & Paths trùng chức năng)');
+    assert(!/id="spAutoStart"/.test(panelMoved), 'panel-daw (C61): spAutoStart đã bỏ ở A107');
 }
 
 console.log('\n== PHẦN 3: Setup (panel cũ) KHÔNG còn bản duplicate ==');
@@ -82,9 +84,9 @@ console.log('\n== PHẦN 3: Setup (panel cũ) KHÔNG còn bản duplicate ==');
 
     assert(panelDaw !== null, 'ui/setup.html có section id="panel-daw"');
     assert(!/panel-card-title">📁 Đường dẫn &amp; khởi động/.test(panelDaw), 'panel-daw KHÔNG còn CARD "Đường dẫn & khởi động" (chỉ còn comment ghi chú đã move)');
-    assert(!/id="browseDawBtn"/.test(panelDaw), 'panel-daw KHÔNG còn id="browseDawBtn"');
-    assert(!/id="currentDawPath"/.test(panelDaw), 'panel-daw KHÔNG còn id="currentDawPath"');
-    assert(!/id="launchDawOnStartup"/.test(panelDaw), 'panel-daw KHÔNG còn id="launchDawOnStartup"');
+    assert(/id="browseDawBtn"/.test(panelDaw) && !/id="browseDawBtn"/.test(panelAi), 'C61: id="browseDawBtn" nằm ở panel-daw, không còn ở panel-ai');
+    assert(/id="currentDawPath"/.test(panelDaw) && !/id="currentDawPath"/.test(panelAi), 'C61: id="currentDawPath" nằm ở panel-daw, không còn ở panel-ai');
+    assert(/id="launchDawOnStartup"/.test(panelDaw) && !/id="launchDawOnStartup"/.test(panelAi), 'C61: id="launchDawOnStartup" nằm ở panel-daw, không còn ở panel-ai');
     // panel-daw vẫn phải còn nguyên các phần KHÔNG thuộc phạm vi di chuyển (chọn DAW cho toạ độ
     // click, Auto-Key, Bridging...) — C60 chỉ bỏ đúng 1 card, không được xoá nhầm phần khác.
     assert(/id="saveDawBtn"/.test(panelDaw), 'panel-daw vẫn còn "DAW đang dùng" (saveDawBtn) — không bị xoá nhầm');
@@ -135,13 +137,13 @@ console.log('\n== PHẦN 6: Không có disabled/readonly MỚI trên các contro
     const movedControlPattern = /<[^>]*id="(checkOpenPj|checkCopyPj|checkOpenYt|pjPathDisplay|btnSelectPj|btnSaveCurrentPj|btnOpenProjectBundle|currentDawPath|browseDawBtn|launchDawOnStartup)"[^>]*>/g;
     let m;
     let anyDisabled = false;
-    while ((m = movedControlPattern.exec(panelAi))) {
+    while ((m = movedControlPattern.exec(panelMoved))) {
         if (/\bdisabled\b/.test(m[0])) { anyDisabled = true; console.error('    tag có disabled:', m[0]); }
     }
     assert(!anyDisabled, 'không control nào trong nhóm vừa move bị thêm "disabled" so với bản gốc');
     // pjPathDisplay giữ nguyên "readonly" — thuộc tính này đã có SẴN từ trước khi move (đây là ô
     // hiển thị đường dẫn, không phải input cho gõ tay), không phải khoá mới do C60 thêm vào.
-    assert(/id="pjPathDisplay"[^>]*readonly/.test(panelAi), 'pjPathDisplay vẫn readonly như bản gốc (thuộc tính có sẵn từ trước C60, không phải khoá mới)');
+    assert(/id="pjPathDisplay"[^>]*readonly/.test(panelMoved), 'pjPathDisplay vẫn readonly như bản gốc (thuộc tính có sẵn từ trước C60, không phải khoá mới)');
 }
 
 console.log('\n== PHẦN 7: Ghi nhận (không phải lỗi) — panel-ai vẫn bị khoá bằng admin password (TASK A53), kế thừa từ trước C60 ==');
