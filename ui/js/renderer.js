@@ -4033,6 +4033,7 @@ async function startAudioMonitor() {
         if (typeof ModEngine !== "undefined") ModEngine.stop();
         resetAiDisplaysToListening();
         if (typeof RsTune !== "undefined") RsTune.stop(); // RSTUNE-01
+        if (typeof RsBpm !== "undefined") RsBpm.stop(); // COMBO-BPM-01
         // TASK C62 — KHÔNG đặt lại audioMonitorStarted=false ở đây nữa: startAudioMonitor() chỉ
         // được gọi ĐÚNG 1 LẦN (click đầu tiên, xem listener {once:true} bên dưới file), nên đặt
         // lại cờ này không còn tạo ra đường "gọi lại" nào — audioSource.js (autoReconnect:true)
@@ -4079,6 +4080,7 @@ async function startAudioMonitor() {
             if (typeof ModEngine !== "undefined") ModEngine.stop();
             resetAiDisplaysToListening();
         if (typeof RsTune !== "undefined") RsTune.stop(); // RSTUNE-01
+        if (typeof RsBpm !== "undefined") RsBpm.stop(); // COMBO-BPM-01
         }
     });
 
@@ -4826,13 +4828,14 @@ function __akDisableInactive() { // RSTUNE-01: tắt hẳn (không tốn CPU) en
     try { if (typeof AutoKeyLive !== "undefined" && AutoKeyLive && __akMode() !== "autokey-temp") AutoKeyLive.setEnabled(false); } catch (e) { /* bỏ qua */ }
     try { if (typeof RsTune !== "undefined" && RsTune && !__rsSideOn()) RsTune.setEnabled(false); } catch (e) { /* bỏ qua */ }
     try { if (typeof TuneNew !== "undefined" && TuneNew && !__tuneNewOn()) TuneNew.setEnabled(false); } catch (e) { /* bỏ qua */ } // TUNE-NEW-02
+    try { if (typeof RsBpm !== "undefined" && RsBpm && !__comboOn()) RsBpm.setEnabled(false); } catch (e) { /* bỏ qua */ } // COMBO-BPM-01
 }
 function __akApplyBind() {
     try {
         __akDisableInactive(); // RSTUNE-01: chỉ engine của chế độ đang chọn được bắt âm thanh
         if (__tuneNewOn()) { TuneNew.setEnabled(true); TuneNew.onStatus(__akShowStatus); if (__akLastBind) TuneNew.init(__akLastBind.audioContext, __akLastBind.source); } // TUNE-NEW-02: không cần bắt âm thanh, chỉ nhận Key của KeyTone
         else if (!__rsSideOn()) { AutoKeyLive.setEnabled(__akTempOn()); if (typeof AutoKeyLive.onStatus === "function") AutoKeyLive.onStatus(__akShowStatus); if (__akLastBind) AutoKeyLive.init(__akLastBind.audioContext, __akLastBind.source); }
-        else { RsTune.setEnabled(true); RsTune.onStatus(__comboOn() ? __comboOnRsStatus : __akShowStatus); if (__akLastBind) RsTune.init(__akLastBind.audioContext, __akLastBind.source); }
+        else { RsTune.setEnabled(true); RsTune.onStatus(__comboOn() ? __comboOnRsStatus : __akShowStatus); if (__akLastBind) RsTune.init(__akLastBind.audioContext, __akLastBind.source); if (__comboOn()) __comboBpmBind(); /* COMBO-BPM-01 */ }
     }
     catch (e) { console.error("AUTOKEY-TEMP-01: bind lỗi (bỏ qua, dùng AI như cũ):", e); }
 }
@@ -4840,6 +4843,52 @@ function __akBind(audioContext, source) { // gọi mỗi lần bindAiEnginesToSy
     __akLastBind = { audioContext, source };
     if (__akEngineLoaded()) { __akApplyBind(); return; }
     if (__akTempOn() || __comboOn()) __akLoadEngine().then((ok) => { if (ok && __akLastBind) __akApplyBind(); });
+}
+// ---- COMBO-BPM-01: BPM NHANH kiểu RS Karaoke chạy SONG SONG trong chế độ "Kết hợp" (ui/js/engines/rsBpmLite.js) ----
+// Chỉ chạy khi chọn "Kết hợp Khói Tune + AI". Hiện "~N BPM" (dấu ~ = tạm) ở #bpmValue cho đến khi BPMEngine chốt BPM thật
+// (BPMEngine chốt xong thì tự ghi đè như cũ). KHÔNG sửa #currentBpm (sentinel "LISTENING" của Auto-Tune), KHÔNG gọi reportAiResult,
+// KHÔNG đổi BPMEngine. Hai BPM lệch gấp đôi/một nửa chỉ GHI NHẬT KÝ (COMBO_BPM_COMPARE) để đo trước khi cho phép phân xử.
+var COMBO_BPM_MIN_CONF = 0.30;
+var __rsBpmLoadP = null;
+var __comboBpmSt = { gen: -1, lastShown: 0, lastLogAt: 0 };
+function __rsBpmLoadEngine() {
+    if (typeof RsBpm !== "undefined" && RsBpm) return Promise.resolve(true);
+    if (!__rsBpmLoadP) __rsBpmLoadP = __akLoadScript("js/engines/rsBpmLite.js").then((ok) => { const l = !!ok && typeof RsBpm !== "undefined" && !!RsBpm; if (!l) __rsBpmLoadP = null; return l; });
+    return __rsBpmLoadP;
+}
+function __comboBpmOnResult(r) {
+    try {
+        if (!__comboOn() || !r || !(r.bpm > 0)) return;
+        if (__comboBpmSt.gen !== __aiCycleGen) __comboBpmSt = { gen: __aiCycleGen, lastShown: 0, lastLogAt: 0 };
+        const st = __comboBpmSt, shown = Math.round(r.bpm);
+        const confirmed = (typeof BPMEngine !== "undefined" && BPMEngine && typeof BPMEngine.getCurrentBpm === "function") ? BPMEngine.getCurrentBpm() : null;
+        if (confirmed) { // BPMEngine đã chốt: chỉ so sánh để ghi nhật ký (tối đa 1 lần / 5 giây)
+            const now = Date.now();
+            if (now - st.lastLogAt >= 5000 && typeof aiDiag === "function") {
+                st.lastLogAt = now;
+                const ratio = confirmed > 0 ? r.bpm / confirmed : 0;
+                const octave = Math.abs(ratio - 2) < 0.08 ? "RS=2x" : (Math.abs(ratio - 0.5) < 0.04 ? "RS=0.5x" : (Math.abs(ratio - 1) < 0.04 ? "same" : "other"));
+                aiDiag("COMBO_BPM_COMPARE", { rs: Math.round(r.bpm * 10) / 10, engine: confirmed, rel: octave, conf: Math.round((r.confidence || 0) * 100) / 100 });
+            }
+            return;
+        }
+        if ((r.confidence || 0) < COMBO_BPM_MIN_CONF) return;
+        const el = document.getElementById("bpmValue");
+        if (el && st.lastShown !== shown) {
+            st.lastShown = shown;
+            el.textContent = "~" + shown + " BPM";
+            if (typeof aiDiag === "function") aiDiag("COMBO_BPM_FAST", { bpm: shown, conf: Math.round((r.confidence || 0) * 100) / 100 });
+        }
+    } catch (e) { /* chỉ hiển thị, không được làm hỏng luồng BPM/Key */ }
+}
+function __comboBpmBind() { // gọi mỗi chu trình bind khi chế độ Kết hợp BẬT
+    try {
+        __rsBpmLoadEngine().then((ok) => {
+            if (!ok || !__comboOn()) return;
+            RsBpm.setEnabled(true); RsBpm.onResult(__comboBpmOnResult);
+            if (__akLastBind) RsBpm.init(__akLastBind.audioContext, __akLastBind.source);
+        });
+    } catch (e) { /* bỏ qua */ }
 }
 // ---- COMBO-01: logic chế độ "Kết hợp" (RS Tune nhanh + AI chuẩn) ----
 // Trạng thái gắn với từng bài qua __aiCycleGen (đổi bài => tự làm mới, không cần hook thêm).
