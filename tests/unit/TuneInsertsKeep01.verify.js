@@ -86,8 +86,8 @@ function feedbackRuntime(env) {
     vm.runInContext(src.slice(a, b) + '\nwindow.__applyDawFeedback = applyDawFeedback;', sb);
     return { apply: win.__applyDawFeedback, tune, lofi };
 }
-const tuneOff = { type: 'cc', channel: 15, number: 113, value: 0 };   // DAW báo bypass BẬT => Tune TẮT
-const tuneOn = { type: 'cc', channel: 15, number: 113, value: 127 };
+const tuneOff = { type: 'cc', channel: 15, number: 113, value: 127 }; // TUNE-FB-POLARITY-01: DAW báo bypass BẬT (127) => Tune TẮT
+const tuneOn = { type: 'cc', channel: 15, number: 113, value: 0 };    // bypass TẮT (0) => Tune BẬT (plugin đang chạy)
 console.log('== B. Tin phản hồi DAW không được đổi TUNE khi khoá Inserts / vừa mở Menu ==');
 {
     const env = { now: 10000, locked: false, settling: false };

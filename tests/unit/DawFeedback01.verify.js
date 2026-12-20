@@ -273,10 +273,10 @@ function makeRenderer(mappings, sent, opts) {
             r.apply({ type: 'cc', channel: 16, number: 108, value: 0 });
             check('FX =0 -> tắt, markSent FX_BUS false', !r.els.fxBtn.set.has('active') && JSON.stringify(r.marks[1]) === '["FX_BUS",false]', r.marks);
 
-            r.apply({ type: 'cc', channel: 15, number: 113, value: 0 });
-            check('TUNE (bật=127): CC113 ch15 =0 -> TUNE OFF (mất active, chữ "TUNE OFF")', !r.els.tune.set.has('active') && r.els.tune.text === 'TUNE OFF');
             r.apply({ type: 'cc', channel: 15, number: 113, value: 127 });
-            check('TUNE =127 -> TUNE ON (active, chữ "TUNE ON")', r.els.tune.set.has('active') && r.els.tune.text === 'TUNE ON');
+            check('TUNE (CC là bypass, TUNE-FB-POLARITY-01): CC113 ch15 =127 (bypass BẬT) -> TUNE OFF (mất active, chữ "TUNE OFF")', !r.els.tune.set.has('active') && r.els.tune.text === 'TUNE OFF');
+            r.apply({ type: 'cc', channel: 15, number: 113, value: 0 });
+            check('TUNE =0 (bypass TẮT, plugin chạy) -> TUNE ON (active, chữ "TUNE ON")', r.els.tune.set.has('active') && r.els.tune.text === 'TUNE ON');
 
             r.apply({ type: 'cc', channel: 16, number: 118, value: 0 });
             check('LOFI (bật=0): =0 -> LOFI sáng', r.els.lofi.set.has('active'));

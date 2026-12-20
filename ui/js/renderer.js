@@ -846,7 +846,11 @@ function applyDawFeedback(msg) {
             const btn = dawFbButton(control);
             if (!btn) return;
             if (control === "TUNE" && __tuneFeedbackHeld()) return; // TUNE-INSERTS-KEEP-01: đang khoá Inserts / vừa mở Menu -> giữ nguyên nút TUNE
-            const on = dawFbEvalOn(src, msg.value);
+            let on = dawFbEvalOn(src, msg.value);
+            // TUNE-FB-POLARITY-01 — CC của TUNE là BYPASS (lệnh gửi: 127 = Bypass BẬT = Tune TẮT). dawFbEvalOn trả "on" theo giá trị 127 = Bypass BẬT,
+            // còn dawFbSetOn/renderTuneBtn nhận "Tune BẬT" => phải ĐẢO. Trước đây không đảo: DAW mở PJ, plugin chạy (bypass = 0) báo CC 0 -> nút bị đổi sang "TẮT TUNE".
+            // Nguồn đã "học" (learnedOff) giữ nguyên vì hướng do người dùng tự xác nhận.
+            if (control === "TUNE" && !Number.isFinite(src.learnedOff)) on = !on;
             window.__dawFeedbackLast = window.__dawFeedbackLast || {};
             window.__dawFeedbackLast[control] = { on, at: Date.now() };
             if (dawFbIsOn(control, btn) === on) return; // đã khớp DAW — không đổi gì
