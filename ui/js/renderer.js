@@ -1615,6 +1615,13 @@ window.electronAPI?.onEffectsLibStop?.(() => SoundEffectEngine.stopAll());
         }
     });
 
+    // AI-VOICE-01: chuột phải vào EXPAND = mở/đóng Bảng AI Giọng (cửa sổ riêng). Bấm trái vẫn mở rộng/thu gọn như cũ.
+    expandBtn.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        try { window.electronAPI?.toggleAiVoiceWindow?.(); } catch (err) { console.error("toggleAiVoiceWindow lỗi:", err); }
+    });
+    try { expandBtn.title = (typeof getSetting === "function" && getSetting("language", "vi") === "en") ? "Right-click: AI Voice panel" : "Chuột phải: Bảng AI Giọng"; } catch { /* bỏ qua */ }
+
     // Bất kỳ thao tác nào trong Control (bấm, kéo knob, đổi select...) reset lại giờ tự Collapse
     ["mousedown", "click", "input", "change"].forEach(evt => {
         panel.addEventListener(evt, () => {

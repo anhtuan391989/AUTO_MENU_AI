@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng AI Giọng</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" href="data:,">
+    <style>
+        /* AI-VOICE-01 — cửa sổ riêng của Bảng AI Giọng: cùng tông navy + viền cyan với menu chính và Bảng Hiệu Ứng */
+        html, body { width: 100%; height: 100%; margin: 0; background: #010813; }
+        body { display: flex; user-select: none; }
+        .av-box { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 12px; border: 1px solid rgba(0,180,255,.45); background: linear-gradient(180deg,#03111f,#010813); overflow-y: auto; }
+        .av-titlebar { display: flex; justify-content: space-between; align-items: center; height: 44px; flex: none; font-size: 15px; font-weight: bold; color: var(--cyan); -webkit-app-region: drag; cursor: move; }
+        .av-titlebar button { -webkit-app-region: no-drag; padding: 2px 8px; cursor: pointer; }
+        .av-status { display: flex; align-items: center; gap: 10px; flex: none; padding: 8px 10px; border: 1px solid rgba(0,180,255,.45); border-radius: 6px; background: rgba(0,180,255,.06); }
+        .av-led { width: 12px; height: 12px; border-radius: 50%; background: #55606b; box-shadow: 0 0 0 1px rgba(255,255,255,.15) inset; flex: none; }
+        .av-led.wait { background: #e0a800; box-shadow: 0 0 8px #e0a800; }
+        .av-led.run { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+        .av-led.err { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
+        .av-status-text { flex: 1; min-width: 0; font-size: 12px; color: #cfe3f7; line-height: 1.3; }
+        .av-status button { padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; flex: none; }
+        .av-label { font-size: 11px; color: #8fa5b8; margin-bottom: 4px; flex: none; }
+        .av-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; flex: none; }
+        .av-modes button { padding: 14px 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .av-modes button.active, .av-speeds button.active { box-shadow: 0 0 0 1px var(--cyan) inset; color: #00131f; text-shadow: none; }
+        .av-tune { display: flex; align-items: center; justify-content: center; gap: 14px; flex: none; }
+        .av-tune button { width: 44px; padding: 8px 0; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .av-tune-val { min-width: 86px; text-align: center; font-size: 18px; font-weight: bold; color: var(--cyan); }
+        .av-tune-note { font-size: 10px; color: #8fa5b8; text-align: center; min-height: 12px; flex: none; }
+        .av-speeds { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; flex: none; }
+        .av-speeds button { height: auto; min-height: 46px; padding: 6px 2px; font-size: 11px; font-weight: bold; cursor: pointer; line-height: 1.3; }
+        .av-setup { flex: none; border: 1px solid rgba(0,180,255,.45); border-radius: 6px; background: rgba(0,180,255,.06); padding: 6px 10px; }
+        .av-setup summary { cursor: pointer; font-size: 12px; color: var(--cyan); font-weight: bold; }
+        .av-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #cfe3f7; }
+        .av-row > span:first-child { flex: none; width: 74px; }
+        .av-row select { flex: 1; min-width: 0; background: #0b1d30; border: 1px solid #1f3a57; border-radius: 4px; color: #cfe3f7; padding: 4px; }
+        .av-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #8fa5b8; }
+        .av-row button, .av-btn { padding: 5px 8px; font-size: 11px; cursor: pointer; flex: none; }
+        .av-msg { font-size: 11px; color: #ff6b6b; min-height: 14px; line-height: 1.35; flex: none; user-select: text; }
+        .av-msg.ok { color: #7fe0a8; }
+        button:disabled { opacity: .35; cursor: not-allowed; }
+    </style>
+</head>
+
+<body>
+    <div class="av-box">
+        <div class="av-titlebar">
+            <span>🎤 Bảng AI Giọng</span>
+            <button class="preset-btn" id="avCloseBtn" title="Đóng (Esc)">✕</button>
+        </div>
+
+        <div class="av-status">
+            <div class="av-led" id="avLed"></div>
+            <div class="av-status-text" id="avStatusText">Đang kiểm tra...</div>
+            <button class="preset-btn" id="avConnectBtn">KẾT NỐI</button>
+        </div>
+
+        <div>
+            <div class="av-label">Chọn giọng</div>
+            <div class="av-modes">
+                <button class="preset-btn" id="avModeMale" data-mode="male">Tone Nam AI</button>
+                <button class="preset-btn" id="avModeFemale" data-mode="female">Tone Nữ AI</button>
+                <button class="preset-btn" id="avModeReal" data-mode="real">Giọng thật</button>
+            </div>
+        </div>
+
+        <div>
+            <div class="av-label">Cao độ giọng AI (nửa cung)</div>
+            <div class="av-tune">
+                <button class="preset-btn" id="avTuneMinus" title="Hạ 1 nửa cung">−</button>
+                <div class="av-tune-val" id="avTuneVal">0</div>
+                <button class="preset-btn" id="avTunePlus" title="Nâng 1 nửa cung">+</button>
+            </div>
+            <div class="av-tune-note" id="avTuneNote"></div>
+        </div>
+
+        <div>
+            <div class="av-label">Tốc độ AI (nhanh = ít trễ hơn, đẹp = giọng mượt hơn)</div>
+            <div class="av-speeds">
+                <button class="preset-btn" id="avSpeedFast" data-speed="fast">Nhanh<br>128 ms</button>
+                <button class="preset-btn" id="avSpeedBalanced" data-speed="balanced">Cân bằng<br>256 ms</button>
+                <button class="preset-btn" id="avSpeedQuality" data-speed="quality">Đẹp<br>512 ms</button>
+            </div>
+        </div>
+
+        <details class="av-setup" id="avSetup">
+            <summary>Cài đặt</summary>
+            <div class="av-row"><span>Nam AI =</span><select id="avSlotMale"></select></div>
+            <div class="av-row"><span>Nữ AI =</span><select id="avSlotFemale"></select></div>
+            <div class="av-row"><span>Bộ đổi giọng</span><span class="av-path" id="avExePath">(chưa chọn)</span><button class="preset-btn" id="avPickExe">Chọn...</button></div>
+            <div class="av-row"><button class="preset-btn av-btn" id="avOpenWeb" title="Mở trang cài đặt của bộ đổi giọng: chọn mic, đầu ra, nạp file giọng">Cài đặt thiết bị / nạp giọng</button></div>
+        </details>
+
+        <div class="av-msg" id="avMsg"></div>
+    </div>
+
+    <script src="js/aiVoicePanel.js"></script>
+</body>
+
+</html>

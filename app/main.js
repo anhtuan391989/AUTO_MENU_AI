@@ -1672,6 +1672,134 @@ ipcMain.handle("effects-set-aot", (event, enabled) => {
 });
 
 // ================================
+// AI-VOICE-01 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
+// (w-okada/Deiteris, chạy máy chủ nội bộ 127.0.0.1:18888). Logic ở core/integration/VoiceChangerClient.js + app/AiVoiceWindow.js.
+// Cấu hình lưu ở app-settings.json > aiVoice (chỉ đổi đúng key này, giữ nguyên mọi key khác). Mỗi kênh chỉ nhận lệnh từ đúng cửa sổ:
+// toggle <- Menu chính; mọi kênh còn lại <- chính Bảng AI. Lỗi ở đây không bao giờ làm Menu dừng.
+// ================================
+const AiVoice = require("../core/integration/VoiceChangerClient");
+const { createAiVoiceWindowManager } = require("./AiVoiceWindow");
+const aiVoiceController = AiVoice.createController({ log: (m) => console.error(m) });
+const aiVoiceWindow = createAiVoiceWindowManager({
+    BrowserWindow,
+    screen,
+    getMainWin: () => mainWin,
+    preloadPath: path.join(__dirname, "preload.js"),
+    htmlPath: path.join(__dirname, "..", "ui", "ai-voice.html"),
+    onStateChange: () => {},
+    loadPosition: () => { const s = readSettingsFile(); return (s && s.aiVoice && s.aiVoice.position) || null; },
+    savePosition: (pos) => {
+        if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return false;
+        const s = readSettingsFile() || {};
+        const cur = s.aiVoice && typeof s.aiVoice === "object" && !Array.isArray(s.aiVoice) ? s.aiVoice : {};
+        if (cur.position && cur.position.x === pos.x && cur.position.y === pos.y) return true;
+        return writeSettingsFile({ ...s, aiVoice: { ...cur, position: { x: pos.x, y: pos.y } } });
+    }
+});
+
+function aiVoiceLoadConfig() {
+    const s = readSettingsFile();
+    return AiVoice.sanitizeConfig(s && s.aiVoice);
+}
+function aiVoiceSaveConfig(patch) {
+    const s = readSettingsFile() || {};
+    const cur = s.aiVoice && typeof s.aiVoice === "object" && !Array.isArray(s.aiVoice) ? s.aiVoice : {};
+    const next = AiVoice.mergeConfig(cur, patch);
+    const ok = writeSettingsFile({ ...s, aiVoice: { ...cur, ...next } }); // giữ nguyên position và các key khác
+    return { ok, config: next };
+}
+function aiVoiceGuard(event) { return aiVoiceWindow.isFromAi(event.sender); }
+const AI_VOICE_DENIED = { ok: false, error: "Không được phép" };
+
+ipcMain.on("ai-voice-toggle", (event) => {
+    try {
+        if (!aiVoiceWindow.isFromMain(event.sender)) return;
+        aiVoiceWindow.toggle();
+    } catch (err) { console.error("ai-voice-toggle lỗi:", err); }
+});
+ipcMain.on("ai-voice-close", (event) => {
+    try {
+        if (!aiVoiceGuard(event)) return;
+        aiVoiceWindow.close();
+    } catch (err) { console.error("ai-voice-close lỗi:", err); }
+});
+ipcMain.handle("ai-voice-get-config", (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    return { ok: true, config: aiVoiceLoadConfig() };
+});
+ipcMain.handle("ai-voice-save-config", (event, patch) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { const r = aiVoiceSaveConfig(patch); return { ok: r.ok, config: r.config, error: r.ok ? undefined : "Không lưu được cài đặt." }; }
+    catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-status", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { return await aiVoiceController.status(); } catch (err) { return { ok: true, up: false }; }
+});
+ipcMain.handle("ai-voice-connect", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { return await aiVoiceController.connect(aiVoiceLoadConfig()); } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-disconnect", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { return await aiVoiceController.disconnect(); } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-set-mode", async (event, mode) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (AiVoice.MODES.indexOf(mode) < 0) return { ok: false, error: "Chế độ không hợp lệ." };
+        const saved = aiVoiceSaveConfig({ mode });
+        const st = await aiVoiceController.status();
+        if (!st.up || !st.audioRunning) return { ok: true, applied: false, config: saved.config };
+        const r = await aiVoiceController.applyMode(mode, saved.config);
+        return { ...r, applied: true, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-set-tune", async (event, mode, tune) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (mode !== "male" && mode !== "female") return { ok: false, error: "Chỉ chỉnh cao độ cho giọng AI." };
+        const saved = aiVoiceSaveConfig(mode === "male" ? { tuneMale: tune } : { tuneFemale: tune });
+        const st = await aiVoiceController.status();
+        // chỉ gửi sang bộ đổi giọng khi chế độ đó đang được dùng thật; chế độ khác thì chỉ lưu, lần chọn sau mới áp dụng
+        if (!st.up || !st.audioRunning || saved.config.mode !== mode || st.passThrough) return { ok: true, applied: false, config: saved.config };
+        const r = await aiVoiceController.setTune(mode === "male" ? saved.config.tuneMale : saved.config.tuneFemale);
+        return { ...r, applied: true, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-set-speed", async (event, speed) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (!Object.prototype.hasOwnProperty.call(AiVoice.SPEED_PRESETS, speed)) return { ok: false, error: "Tốc độ không hợp lệ." };
+        const saved = aiVoiceSaveConfig({ speed });
+        const st = await aiVoiceController.status();
+        if (!st.up) return { ok: true, applied: false, config: saved.config };
+        const r = await aiVoiceController.setSpeed(speed);
+        return { ...r, applied: true, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-pick-exe", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        const win = aiVoiceWindow.getWindow();
+        const result = await dialog.showOpenDialog(win || undefined, { properties: ["openFile"], filters: [{ name: "Bộ đổi giọng (MMVCServerSIO.exe)", extensions: ["exe"] }] });
+        if (result.canceled || !result.filePaths.length) return { ok: true, canceled: true };
+        const v = AI_VOICE_VALID_EXE(result.filePaths[0]);
+        if (!v.ok) return { ok: false, error: v.reason };
+        const saved = aiVoiceSaveConfig({ exePath: v.path });
+        return { ok: saved.ok, config: saved.config, error: saved.ok ? undefined : "Không lưu được đường dẫn." };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+function AI_VOICE_VALID_EXE(p) { return AiVoice.isValidExePath(p, fs); }
+ipcMain.handle("ai-voice-open-web", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { await shell.openExternal("http://" + AiVoice.HOST + ":" + AiVoice.PORT + "/"); return { ok: true }; } // địa chỉ cố định, không nhận từ cửa sổ
+    catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+// Thoát Menu: chỉ tắt đúng bộ đổi giọng do CHÍNH Menu đã mở (máy chủ người dùng tự mở thì để yên).
+app.on("before-quit", () => { try { aiVoiceController.shutdown(); } catch (err) { console.error("ai-voice shutdown lỗi:", err); } });
+
+// ================================
 // THƯ VIỆN HIỆU ỨNG — danh sách nút của Bảng Hiệu Ứng (HIỆU ỨNG / NHẠC), chỉnh trong Cài đặt.
 // Logic ở app/EffectsLibrary.js. Quyền: đọc danh sách <- menu / bảng hiệu ứng / cài đặt;
 // sửa danh sách <- chỉ cửa sổ Cài đặt; phát/dừng <- chỉ bảng hiệu ứng (chuyển sang menu để phát).

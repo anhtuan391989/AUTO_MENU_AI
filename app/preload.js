@@ -128,6 +128,20 @@ contextBridge.exposeInMainWorld("electronAPI", {
     playEffect: (effectId) => ipcRenderer.send("effects-play", effectId),
     onEffectsPlay: (callback) => ipcRenderer.on("effects-play", (event, effectId) => callback(effectId)),
 
+    // ---- AI-VOICE-01: BẢNG AI GIỌNG (cửa sổ riêng, xem app/AiVoiceWindow.js + core/integration/VoiceChangerClient.js) ----
+    toggleAiVoiceWindow: () => ipcRenderer.send("ai-voice-toggle"),
+    closeAiVoiceWindow: () => ipcRenderer.send("ai-voice-close"),
+    aiVoiceGetConfig: () => ipcRenderer.invoke("ai-voice-get-config"),
+    aiVoiceSaveConfig: (patch) => ipcRenderer.invoke("ai-voice-save-config", patch),
+    aiVoiceStatus: () => ipcRenderer.invoke("ai-voice-status"),
+    aiVoiceConnect: () => ipcRenderer.invoke("ai-voice-connect"),
+    aiVoiceDisconnect: () => ipcRenderer.invoke("ai-voice-disconnect"),
+    aiVoiceSetMode: (mode) => ipcRenderer.invoke("ai-voice-set-mode", mode),
+    aiVoiceSetTune: (mode, tune) => ipcRenderer.invoke("ai-voice-set-tune", mode, tune),
+    aiVoiceSetSpeed: (speed) => ipcRenderer.invoke("ai-voice-set-speed", speed),
+    aiVoicePickExe: () => ipcRenderer.invoke("ai-voice-pick-exe"),
+    aiVoiceOpenWeb: () => ipcRenderer.invoke("ai-voice-open-web"),
+
     // ---- THƯ VIỆN HIỆU ỨNG (bảng nhiều nút + mục "Hiệu Ứng" trong Cài đặt, xem app/EffectsLibrary.js) ----
     getEffectsLibrary: () => ipcRenderer.invoke("effects-lib-get"),
     effectsLibraryOp: (op) => ipcRenderer.invoke("effects-lib-op", op),
