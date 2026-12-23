@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-01 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
+// AI-VOICE-02 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
 // (preload.js, main.js, renderer.js, ai-voice.html, aiVoicePanel.js). Chạy: node tests/unit/AiVoiceWindow.verify.js
 
 const fs = require("fs");
@@ -103,11 +103,12 @@ check(mgrBad.open().ok === true, "đọc vị trí lỗi => vẫn mở được 
 
 // ===== 3. cấu hình ======================================================
 const d = VC.sanitizeConfig(undefined);
-check(d.mode === "real" && d.speed === "balanced" && d.slotMale === null && d.tuneFemale === 12 && d.exePath === "", "cấu hình mặc định an toàn (chế độ Giọng thật)");
-const bad = VC.sanitizeConfig({ exePath: 5, slotMale: "x", slotFemale: -2, tuneMale: 999, tuneFemale: "abc", speed: "turbo", mode: "hacker" });
-check(bad.exePath === "" && bad.slotMale === null && bad.slotFemale === null && bad.tuneMale === 12 && bad.tuneFemale === 0 && bad.speed === "balanced" && bad.mode === "real", "dữ liệu rác bị làm sạch");
-const m1 = VC.mergeConfig({ slotMale: 0, tuneMale: 3 }, { tuneMale: 5, evil: "x", position: { x: 1, y: 1 } });
-check(m1.tuneMale === 5 && m1.slotMale === 0 && m1.evil === undefined && m1.position === undefined, "mergeConfig chỉ nhận khoá đã biết");
+check(d.mode === "real" && d.speed === "balanced" && d.outGain === 100 && d.exePath === "" && d.voices.male.length === 1 && d.voices.female.length === 1 && d.voices.female[0].tune === 12 && d.voices.male[0].slot === null, "cấu hình mặc định an toàn (chế độ Giọng thật, mỗi giới 1 mẫu)");
+const bad = VC.sanitizeConfig({ exePath: 5, speed: "turbo", mode: "hacker", outGain: 999, voices: { male: [{ slot: "x", tune: 999, formant: 9, index: -5, name: 7 }], female: "rac" }, active: { male: 5, female: "x" } });
+check(bad.exePath === "" && bad.speed === "balanced" && bad.mode === "real" && bad.outGain === 200, "dữ liệu rác bị làm sạch (chung)");
+check(bad.voices.male[0].slot === null && bad.voices.male[0].tune === 12 && bad.voices.male[0].formant === 2 && bad.voices.male[0].index === 0 && bad.voices.male[0].name === "Giọng 1" && bad.voices.female.length === 1 && bad.active.male === 0 && bad.active.female === 0, "dữ liệu rác bị làm sạch (mẫu giọng)");
+const m1 = VC.mergeConfig({ voices: { male: [{ slot: 0, tune: 3 }] } }, { outGain: 150, evil: "x", position: { x: 1, y: 1 } });
+check(m1.outGain === 150 && m1.voices.male[0].slot === 0 && m1.evil === undefined && m1.position === undefined, "mergeConfig chỉ nhận khoá đã biết");
 check(VC.mergeConfig(null, null).mode === "real", "mergeConfig(null,null) không ném lỗi");
 
 // ===== 4. nối dây tĩnh ==================================================
@@ -117,14 +118,14 @@ const renderer = read("ui/js/renderer.js");
 const html = read("ui/ai-voice.html");
 const panel = read("ui/js/aiVoicePanel.js");
 
-const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-tune", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-open-web"];
+const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-param", "ai-voice-select-voice", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-open-web"];
 channels.forEach((c) => {
     check(main_js.indexOf('"' + c + '"') >= 0, "main.js có kênh " + c);
     check(preload.indexOf('"' + c + '"') >= 0, "preload.js có kênh " + c);
 });
 // mọi handler của Bảng AI (trừ toggle) phải kiểm tra người gửi
 const handlerBlocks = main_js.split('ipcMain.handle("ai-voice-').slice(1);
-check(handlerBlocks.length === 10 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "10 kênh invoke đều kiểm tra đúng cửa sổ gửi");
+check(handlerBlocks.length === 11 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "11 kênh invoke đều kiểm tra đúng cửa sổ gửi");
 check(/ipcMain\.on\("ai-voice-toggle"[\s\S]{0,200}isFromMain/.test(main_js), "toggle chỉ nhận từ Menu chính");
 check(/ipcMain\.on\("ai-voice-close"[\s\S]{0,200}aiVoiceGuard/.test(main_js), "close chỉ nhận từ Bảng AI");
 check(/openExternal\("http:\/\/" \+ AiVoice\.HOST \+ ":" \+ AiVoice\.PORT \+ "\/"\)/.test(main_js), "mở web chỉ tới địa chỉ cố định 127.0.0.1:18888");
@@ -135,7 +136,7 @@ check(/expandBtn\.addEventListener\("contextmenu"[\s\S]{0,200}preventDefault\(\)
 check(/expandBtn\.addEventListener\("click", \(\) => \{\s*if \(panel\.classList\.contains\("expanded"\)\)/.test(renderer), "renderer: bấm trái EXPAND giữ nguyên");
 
 check(/<script src="js\/aiVoicePanel\.js"><\/script>/.test(html), "HTML nạp aiVoicePanel.js");
-["avLed", "avStatusText", "avConnectBtn", "avModeMale", "avModeFemale", "avModeReal", "avTuneMinus", "avTunePlus", "avTuneVal", "avSpeedFast", "avSpeedBalanced", "avSpeedQuality", "avSlotMale", "avSlotFemale", "avExePath", "avPickExe", "avOpenWeb", "avMsg", "avCloseBtn"].forEach((id) => {
+["avLed", "avStatusText", "avConnectBtn", "avModeMale", "avModeFemale", "avModeReal", "avTune", "avTuneVal", "avFormant", "avFormantVal", "avIndex", "avIndexVal", "avGain", "avGainVal", "avVoices", "avVoicesHint", "avAddMale", "avAddFemale", "avListMale", "avListFemale", "avSpeedFast", "avSpeedBalanced", "avSpeedQuality", "avExePath", "avPickExe", "avOpenWeb", "avMsg", "avCloseBtn"].forEach((id) => {
     check(html.indexOf('id="' + id + '"') >= 0, "HTML có #" + id);
     check(panel.indexOf('"' + id + '"') >= 0, "aiVoicePanel.js dùng #" + id);
 });

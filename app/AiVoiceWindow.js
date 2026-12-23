@@ -11,7 +11,7 @@
    ========================================================== */
 
 const WIDTH = 360;
-const HEIGHT = 560;
+const HEIGHT = 680;
 const GAP = 10;
 const POS_SAVE_DELAY_MS = 400;
 

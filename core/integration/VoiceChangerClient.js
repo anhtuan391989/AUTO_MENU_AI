@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================
-   AI-VOICE-01 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
+   AI-VOICE-02 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
 
    Bộ đổi giọng chạy 1 máy chủ nội bộ tại 127.0.0.1:18888. Module này chỉ gửi lệnh HTTP vào ĐÚNG địa chỉ đó
    (không bao giờ ra Internet), qua 2 đường có sẵn của máy chủ:
@@ -13,6 +13,9 @@
      modelSlotIndex      ô giọng (0,1,2...)      LƯU Ý: đổi ô giọng làm máy chủ TỰ ĐẶT LẠI cao độ (tran) về mặc định của ô đó
      tran                cao độ, nửa cung (-24..24; Menu giới hạn -12..+12)
      serverReadChunkSize cỡ khối âm thanh, 1 đơn vị = 128 mẫu ở 48 kHz  (192 -> 512 ms)
+     formantShift        chất giọng (formant), số thực, Menu giới hạn -2.0..+2.0
+     indexRatio          độ giống giọng gốc của mẫu (0..1), Menu hiển thị 0..100 %
+     serverOutputAudioGain  âm lượng ra (1.0 = 100 %), Menu giới hạn 0..2.0
 
    Nguyên tắc an toàn:
    - MỌI hàm không bao giờ ném lỗi: lỗi mạng/đóng máy chủ => { ok:false, error }.
@@ -31,6 +34,14 @@ const START_POLL_MS = 1000;
 
 const TUNE_MIN = -12;
 const TUNE_MAX = 12;
+const FORMANT_MIN = -2;
+const FORMANT_MAX = 2;
+const INDEX_MIN = 0;
+const INDEX_MAX = 100;
+const GAIN_MIN = 0;
+const GAIN_MAX = 200;
+const MAX_VOICES = 4; // số mẫu giọng tối đa cho mỗi giới
+const NAME_MAX = 16;
 
 // Tốc độ AI -> serverReadChunkSize (x128 mẫu @48 kHz): 48 -> 128 ms, 96 -> 256 ms, 192 -> 512 ms.
 const SPEED_PRESETS = {
@@ -40,6 +51,7 @@ const SPEED_PRESETS = {
 };
 
 const MODES = ["male", "female", "real"];
+const GENDERS = ["male", "female"];
 
 function clampTune(v) {
     const n = Math.round(Number(v));
@@ -47,9 +59,34 @@ function clampTune(v) {
     return Math.max(TUNE_MIN, Math.min(TUNE_MAX, n));
 }
 
+// Chất giọng: làm tròn 1 chữ số thập phân (tránh 0.30000000000000004 gửi sang máy chủ).
+function clampFormant(v) {
+    const n = Math.round(Number(v) * 10) / 10;
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(FORMANT_MIN, Math.min(FORMANT_MAX, n));
+}
+
+function clampIndex(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(INDEX_MIN, Math.min(INDEX_MAX, n));
+}
+
+function clampGain(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return 100;
+    return Math.max(GAIN_MIN, Math.min(GAIN_MAX, n));
+}
+
 function sanitizeSlot(v) {
+    if (v === null || v === undefined || v === "") return null; // Number(null)=0 sẽ thành ô 0 oan
     const n = Number(v);
     return Number.isInteger(n) && n >= 0 && n <= 999 ? n : null;
+}
+
+function sanitizeName(v, fallback) {
+    const s = typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim() : "";
+    return s || fallback;
 }
 
 // Đường dẫn bộ đổi giọng: phải là chuỗi, không rỗng, đuôi .exe (Windows). Không chạy file khác.
@@ -67,30 +104,90 @@ function isValidExePath(p, fs) {
     return { ok: true, path: s };
 }
 
+// Một mẫu giọng: { name, slot, tune, formant, index }. Giọng nữ mặc định nâng +12 nửa cung.
+function defaultVoice(gender, n) {
+    return { name: "Giọng " + n, slot: null, tune: gender === "female" ? 12 : 0, formant: 0, index: 0 };
+}
+
+function sanitizeVoice(raw, gender, n) {
+    const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const d = defaultVoice(gender, n);
+    return {
+        name: sanitizeName(r.name, d.name),
+        slot: sanitizeSlot(r.slot),
+        tune: r.tune === undefined ? d.tune : clampTune(r.tune),
+        formant: r.formant === undefined ? d.formant : clampFormant(r.formant),
+        index: r.index === undefined ? d.index : clampIndex(r.index)
+    };
+}
+
+function sanitizeVoiceList(raw, gender) {
+    const arr = Array.isArray(raw) ? raw.slice(0, MAX_VOICES) : [];
+    const list = arr.map((v, i) => sanitizeVoice(v, gender, i + 1));
+    if (!list.length) list.push(defaultVoice(gender, 1));
+    return list;
+}
+
+function clampActive(v, len) {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 0 && n < len ? n : 0;
+}
+
 // Cấu hình Bảng AI lưu trong app-settings.json > aiVoice. Mọi giá trị đọc từ file/IPC đều được làm sạch ở đây (không tin dữ liệu ngoài).
-const DEFAULT_CONFIG = { exePath: "", slotMale: null, slotFemale: null, tuneMale: 0, tuneFemale: 12, speed: "balanced", mode: "real" };
+const DEFAULT_CONFIG = {
+    exePath: "",
+    speed: "balanced",
+    mode: "real",
+    outGain: 100,
+    voices: { male: [defaultVoice("male", 1)], female: [defaultVoice("female", 1)] },
+    active: { male: 0, female: 0 }
+};
 
 function sanitizeConfig(raw) {
     const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const exe = typeof r.exePath === "string" ? r.exePath.trim().slice(0, 500) : "";
+    const rv = r.voices && typeof r.voices === "object" && !Array.isArray(r.voices) ? r.voices : {};
+    const ra = r.active && typeof r.active === "object" && !Array.isArray(r.active) ? r.active : {};
+    const voices = { male: sanitizeVoiceList(rv.male, "male"), female: sanitizeVoiceList(rv.female, "female") };
     return {
-        exePath: exe,
-        slotMale: sanitizeSlot(r.slotMale),
-        slotFemale: sanitizeSlot(r.slotFemale),
-        tuneMale: r.tuneMale === undefined ? DEFAULT_CONFIG.tuneMale : clampTune(r.tuneMale),
-        tuneFemale: r.tuneFemale === undefined ? DEFAULT_CONFIG.tuneFemale : clampTune(r.tuneFemale),
+        exePath: typeof r.exePath === "string" ? r.exePath.trim().slice(0, 500) : "",
         speed: Object.prototype.hasOwnProperty.call(SPEED_PRESETS, r.speed) ? r.speed : DEFAULT_CONFIG.speed,
-        mode: MODES.indexOf(r.mode) >= 0 ? r.mode : DEFAULT_CONFIG.mode
+        mode: MODES.indexOf(r.mode) >= 0 ? r.mode : DEFAULT_CONFIG.mode,
+        outGain: r.outGain === undefined ? DEFAULT_CONFIG.outGain : clampGain(r.outGain),
+        voices,
+        active: { male: clampActive(ra.male, voices.male.length), female: clampActive(ra.female, voices.female.length) }
     };
 }
 
 // Gộp thay đổi (patch) vào cấu hình hiện có: chỉ nhận đúng các khoá đã biết, rồi làm sạch lại toàn bộ.
+// voices / active: patch có thể chỉ chứa 1 giới (male hoặc female), giới còn lại giữ nguyên.
 function mergeConfig(current, patch) {
     const cur = sanitizeConfig(current);
     const p = patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
-    const next = Object.assign({}, cur);
-    Object.keys(DEFAULT_CONFIG).forEach((k) => { if (Object.prototype.hasOwnProperty.call(p, k)) next[k] = p[k]; });
+    const has = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
+    const next = Object.assign({}, cur, { voices: Object.assign({}, cur.voices), active: Object.assign({}, cur.active) });
+    ["exePath", "speed", "mode", "outGain"].forEach((k) => { if (has(p, k)) next[k] = p[k]; });
+    GENDERS.forEach((g) => {
+        if (has(p.voices, g)) next.voices[g] = p.voices[g];
+        if (has(p.active, g)) next.active[g] = p.active[g];
+    });
     return sanitizeConfig(next);
+}
+
+// Mẫu giọng đang chọn của 1 giới (null nếu không phải male/female).
+function getActiveVoice(cfg, gender) {
+    if (GENDERS.indexOf(gender) < 0) return null;
+    const c = sanitizeConfig(cfg);
+    return c.voices[gender][c.active[gender]];
+}
+
+// Tạo patch để đổi 1 thông số (tune/formant/index) của mẫu đang chọn; trả về { patch, value } hoặc null nếu không hợp lệ.
+const VOICE_PARAMS = { tune: clampTune, formant: clampFormant, index: clampIndex };
+function voiceParamPatch(cfg, gender, name, value) {
+    if (GENDERS.indexOf(gender) < 0 || !Object.prototype.hasOwnProperty.call(VOICE_PARAMS, name)) return null;
+    const c = sanitizeConfig(cfg);
+    const v = VOICE_PARAMS[name](value);
+    const list = c.voices[gender].map((x, i) => (i === c.active[gender] ? Object.assign({}, x, { [name]: v }) : x));
+    return { patch: { voices: { [gender]: list } }, value: v };
 }
 
 function createClient(opts) {
@@ -167,6 +264,9 @@ function summarizeInfo(info) {
         serverAudioMode: i.enableServerAudio === 1 || i.enableServerAudio === true,
         slot: num(i.modelSlotIndex),
         tune: num(i.tran),
+        formant: num(i.formantShift),
+        index: num(i.indexRatio) === null ? null : Math.round(num(i.indexRatio) * 100),
+        outGain: num(i.serverOutputAudioGain) === null ? null : Math.round(num(i.serverOutputAudioGain) * 100),
         chunk,
         chunkMs: chunk === null ? null : Math.round((chunk * 128 / 48000) * 1000),
         slots
@@ -249,6 +349,7 @@ function createController(deps) {
         const put = async (k, v) => { const r = await client.updateSetting(k, v); if (!r.ok) errs.push(k); return r; };
         const speed = SPEED_PRESETS[cfg.speed] || SPEED_PRESETS.balanced;
         await put("serverReadChunkSize", speed.chunk);
+        await put("serverOutputAudioGain", clampGain(cfg.outGain === undefined ? 100 : cfg.outGain) / 100);
         const m = await applyMode(cfg.mode || "real", cfg);
         if (!m.ok) errs.push("mode:" + (m.error || ""));
         if (startAudio) {
@@ -263,28 +364,35 @@ function createController(deps) {
         return { ok: true };
     }
 
-    // Chế độ giọng: male / female (AI) hoặc real (giọng thật, AI tạm nghỉ — âm thanh VẪN chảy qua).
+    // Chế độ giọng: male / female (AI, dùng mẫu giọng đang chọn) hoặc real (giọng thật, AI tạm nghỉ — âm thanh VẪN chảy qua).
     async function applyMode(mode, cfg) {
         if (MODES.indexOf(mode) < 0) return { ok: false, error: "Chế độ không hợp lệ." };
-        const c = cfg || {};
         if (mode === "real") {
             const r = await client.updateSetting("passThrough", 1);
             return r.ok ? { ok: true } : { ok: false, error: r.error };
         }
-        const slot = sanitizeSlot(mode === "male" ? c.slotMale : c.slotFemale);
-        if (slot === null) return { ok: false, error: "Chưa chọn ô giọng cho chế độ này." };
-        const tune = clampTune(mode === "male" ? c.tuneMale : c.tuneFemale);
-        // Thứ tự BẮT BUỘC: đổi ô giọng làm máy chủ tự đặt lại cao độ, nên phải đặt cao độ SAU.
-        let r = await client.updateSetting("modelSlotIndex", slot);
-        if (!r.ok) return { ok: false, error: r.error };
-        r = await client.updateSetting("tran", tune);
-        if (!r.ok) return { ok: false, error: r.error };
-        r = await client.updateSetting("passThrough", 0);
-        return r.ok ? { ok: true } : { ok: false, error: r.error };
+        const v = getActiveVoice(cfg || {}, mode);
+        if (!v || v.slot === null) return { ok: false, error: "Mẫu giọng \"" + (v ? v.name : "") + "\" chưa gán ô giọng. Mở phần Cài đặt để gán." };
+        // Thứ tự BẮT BUỘC: đổi ô giọng làm máy chủ tự đặt lại cao độ, nên cao độ/chất giọng/độ giống đặt SAU.
+        const seq = [["modelSlotIndex", v.slot], ["tran", v.tune], ["formantShift", v.formant], ["indexRatio", v.index / 100], ["passThrough", 0]];
+        for (const [k, val] of seq) {
+            const r = await client.updateSetting(k, val);
+            if (!r.ok) return { ok: false, error: r.error };
+        }
+        return { ok: true };
     }
 
-    async function setTune(n) {
-        const r = await client.updateSetting("tran", clampTune(n));
+    // Đổi 1 thông số đang chạy (không nạp lại giọng): tune | formant | index | outGain.
+    const PARAM_MAP = {
+        tune: (v) => ["tran", clampTune(v)],
+        formant: (v) => ["formantShift", clampFormant(v)],
+        index: (v) => ["indexRatio", clampIndex(v) / 100],
+        outGain: (v) => ["serverOutputAudioGain", clampGain(v) / 100]
+    };
+    async function setParam(name, value) {
+        if (!Object.prototype.hasOwnProperty.call(PARAM_MAP, name)) return { ok: false, error: "Thông số không hợp lệ." };
+        const [key, val] = PARAM_MAP[name](value);
+        const r = await client.updateSetting(key, val);
         return r.ok ? { ok: true } : { ok: false, error: r.error };
     }
 
@@ -323,7 +431,7 @@ function createController(deps) {
     // Gọi khi thoát Menu: chỉ dọn tiến trình do Menu mở, không dừng luồng của máy chủ do người dùng tự mở.
     function shutdown() { return killChild(); }
 
-    return { status, connect, disconnect, applyMode, setTune, setSpeed, shutdown, isLaunchedByMenu: () => !!child };
+    return { status, connect, disconnect, applyMode, setParam, setSpeed, shutdown, isLaunchedByMenu: () => !!child };
 }
 
 module.exports = {
@@ -333,8 +441,16 @@ module.exports = {
     isValidExePath,
     sanitizeConfig,
     mergeConfig,
+    getActiveVoice,
+    voiceParamPatch,
     DEFAULT_CONFIG,
     clampTune,
+    clampFormant,
+    clampIndex,
+    clampGain,
+    MAX_VOICES,
+    NAME_MAX,
+    GENDERS,
     sanitizeSlot,
     SPEED_PRESETS,
     MODES,

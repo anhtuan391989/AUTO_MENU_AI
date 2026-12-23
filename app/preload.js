@@ -128,7 +128,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     playEffect: (effectId) => ipcRenderer.send("effects-play", effectId),
     onEffectsPlay: (callback) => ipcRenderer.on("effects-play", (event, effectId) => callback(effectId)),
 
-    // ---- AI-VOICE-01: BẢNG AI GIỌNG (cửa sổ riêng, xem app/AiVoiceWindow.js + core/integration/VoiceChangerClient.js) ----
+    // ---- AI-VOICE-02: BẢNG AI GIỌNG (cửa sổ riêng, xem app/AiVoiceWindow.js + core/integration/VoiceChangerClient.js) ----
     toggleAiVoiceWindow: () => ipcRenderer.send("ai-voice-toggle"),
     closeAiVoiceWindow: () => ipcRenderer.send("ai-voice-close"),
     aiVoiceGetConfig: () => ipcRenderer.invoke("ai-voice-get-config"),
@@ -137,7 +137,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     aiVoiceConnect: () => ipcRenderer.invoke("ai-voice-connect"),
     aiVoiceDisconnect: () => ipcRenderer.invoke("ai-voice-disconnect"),
     aiVoiceSetMode: (mode) => ipcRenderer.invoke("ai-voice-set-mode", mode),
-    aiVoiceSetTune: (mode, tune) => ipcRenderer.invoke("ai-voice-set-tune", mode, tune),
+    aiVoiceSetParam: (mode, name, value) => ipcRenderer.invoke("ai-voice-set-param", mode, name, value),
+    aiVoiceSelectVoice: (mode, index) => ipcRenderer.invoke("ai-voice-select-voice", mode, index),
     aiVoiceSetSpeed: (speed) => ipcRenderer.invoke("ai-voice-set-speed", speed),
     aiVoicePickExe: () => ipcRenderer.invoke("ai-voice-pick-exe"),
     aiVoiceOpenWeb: () => ipcRenderer.invoke("ai-voice-open-web"),

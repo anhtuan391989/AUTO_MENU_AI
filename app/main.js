@@ -1672,7 +1672,7 @@ ipcMain.handle("effects-set-aot", (event, enabled) => {
 });
 
 // ================================
-// AI-VOICE-01 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
+// AI-VOICE-02 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
 // (w-okada/Deiteris, chạy máy chủ nội bộ 127.0.0.1:18888). Logic ở core/integration/VoiceChangerClient.js + app/AiVoiceWindow.js.
 // Cấu hình lưu ở app-settings.json > aiVoice (chỉ đổi đúng key này, giữ nguyên mọi key khác). Mỗi kênh chỉ nhận lệnh từ đúng cửa sổ:
 // toggle <- Menu chính; mọi kênh còn lại <- chính Bảng AI. Lỗi ở đây không bao giờ làm Menu dừng.
@@ -1755,15 +1755,40 @@ ipcMain.handle("ai-voice-set-mode", async (event, mode) => {
         return { ...r, applied: true, config: saved.config };
     } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
 });
-ipcMain.handle("ai-voice-set-tune", async (event, mode, tune) => {
+// Đổi 1 thông số: tune | formant | index (của mẫu giọng đang chọn, cần mode male/female) hoặc outGain (chung, mode bỏ trống).
+ipcMain.handle("ai-voice-set-param", async (event, mode, name, value) => {
     if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
     try {
-        if (mode !== "male" && mode !== "female") return { ok: false, error: "Chỉ chỉnh cao độ cho giọng AI." };
-        const saved = aiVoiceSaveConfig(mode === "male" ? { tuneMale: tune } : { tuneFemale: tune });
+        let saved;
+        if (name === "outGain") {
+            saved = aiVoiceSaveConfig({ outGain: value });
+            const st = await aiVoiceController.status();
+            if (!st.up) return { ok: true, applied: false, config: saved.config };
+            const r = await aiVoiceController.setParam("outGain", saved.config.outGain);
+            return { ...r, applied: true, config: saved.config };
+        }
+        const cur = aiVoiceLoadConfig();
+        const pp = AiVoice.voiceParamPatch(cur, mode, name, value);
+        if (!pp) return { ok: false, error: "Thông số không hợp lệ." };
+        saved = aiVoiceSaveConfig(pp.patch);
         const st = await aiVoiceController.status();
-        // chỉ gửi sang bộ đổi giọng khi chế độ đó đang được dùng thật; chế độ khác thì chỉ lưu, lần chọn sau mới áp dụng
+        // chỉ gửi sang bộ đổi giọng khi giọng đó đang được dùng thật; chế độ khác thì chỉ lưu, lần chọn sau mới áp dụng
         if (!st.up || !st.audioRunning || saved.config.mode !== mode || st.passThrough) return { ok: true, applied: false, config: saved.config };
-        const r = await aiVoiceController.setTune(mode === "male" ? saved.config.tuneMale : saved.config.tuneFemale);
+        const r = await aiVoiceController.setParam(name, pp.value);
+        return { ...r, applied: true, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+// Chọn 1 mẫu giọng trong danh sách của một giới => dùng luôn giới đó + mẫu đó.
+ipcMain.handle("ai-voice-select-voice", async (event, mode, index) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (AiVoice.GENDERS.indexOf(mode) < 0) return { ok: false, error: "Chế độ không hợp lệ." };
+        const cur = aiVoiceLoadConfig();
+        if (!Number.isInteger(index) || index < 0 || index >= cur.voices[mode].length) return { ok: false, error: "Mẫu giọng không tồn tại." };
+        const saved = aiVoiceSaveConfig({ mode, active: { [mode]: index } });
+        const st = await aiVoiceController.status();
+        if (!st.up || !st.audioRunning) return { ok: true, applied: false, config: saved.config };
+        const r = await aiVoiceController.applyMode(mode, saved.config);
         return { ...r, applied: true, config: saved.config };
     } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
 });

@@ -1,45 +1,61 @@
 "use strict";
 
 /* ==========================================================
-   AI-VOICE-01 — Logic của cửa sổ "Bảng AI Giọng" (ui/ai-voice.html).
+   AI-VOICE-02 — Logic của cửa sổ "Bảng AI Giọng" (ui/ai-voice.html).
    Chỉ nói chuyện với main.js qua window.electronAPI (xem app/preload.js). Mọi chữ hiển thị đều đặt bằng textContent.
    Trạng thái THẬT lấy từ bộ đổi giọng (hỏi lại mỗi 2 giây), không tự đoán.
+   Mỗi giới có tối đa 4 mẫu giọng; 3 thanh trượt (Cao độ / Chất giọng / Độ giống) chỉnh mẫu đang chọn và nhớ riêng từng mẫu.
    ========================================================== */
 (function () {
     var api = window.electronAPI;
     var $ = function (id) { return document.getElementById(id); };
     var msg = $("avMsg");
+    var MAX_VOICES = 4;
 
     function say(text, ok) {
         msg.textContent = text || "";
         msg.className = "av-msg" + (ok ? " ok" : "");
     }
 
-    var needed = ["aiVoiceGetConfig", "aiVoiceSaveConfig", "aiVoiceStatus", "aiVoiceConnect", "aiVoiceDisconnect", "aiVoiceSetMode", "aiVoiceSetTune", "aiVoiceSetSpeed", "aiVoicePickExe", "aiVoiceOpenWeb", "closeAiVoiceWindow"];
+    var needed = ["aiVoiceGetConfig", "aiVoiceSaveConfig", "aiVoiceStatus", "aiVoiceConnect", "aiVoiceDisconnect", "aiVoiceSetMode", "aiVoiceSetParam", "aiVoiceSelectVoice", "aiVoiceSetSpeed", "aiVoicePickExe", "aiVoiceOpenWeb", "closeAiVoiceWindow"];
     if (!api || needed.some(function (n) { return typeof api[n] !== "function"; })) {
         $("avStatusText").textContent = "Ứng dụng chưa nạp bản mới. Hãy tắt hẳn AUTO MENU AI (kể cả dưới khay hệ thống) rồi mở lại.";
         $("avLed").className = "av-led err";
-        Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { if (b.id !== "avCloseBtn") b.disabled = true; });
+        Array.prototype.forEach.call(document.querySelectorAll("button, input, select"), function (b) { if (b.id !== "avCloseBtn") b.disabled = true; });
         $("avCloseBtn").addEventListener("click", function () { window.close(); });
         return;
     }
 
-    var cfg = { exePath: "", slotMale: null, slotFemale: null, tuneMale: 0, tuneFemale: 12, speed: "balanced", mode: "real" };
+    function dv(g, n) { return { name: "Giọng " + n, slot: null, tune: g === "female" ? 12 : 0, formant: 0, index: 0 }; }
+    var cfg = { exePath: "", speed: "balanced", mode: "real", outGain: 100, voices: { male: [dv("male", 1)], female: [dv("female", 1)] }, active: { male: 0, female: 0 } };
     var st = { up: false, connecting: false };
     var busy = false; // đang chờ kết nối/ngắt
     var lastError = "";
+    var viewGender = "female"; // giới đang xem khi đang ở "Giọng thật"
 
     function modeName(m) { return m === "male" ? "AI Nam" : m === "female" ? "AI Nữ" : "Giọng thật"; }
-    function fmtTune(n) { return (n > 0 ? "+" : "") + n; }
+    function fmtInt(n) { return (n > 0 ? "+" : "") + n; }
+    function fmtFormant(n) { return (n > 0 ? "+" : "") + Number(n).toFixed(1); }
     function baseName(p) { var s = String(p || ""); var i = Math.max(s.lastIndexOf("\\"), s.lastIndexOf("/")); return i >= 0 ? s.slice(i + 1) : s; }
-    function curTune() { return cfg.mode === "male" ? cfg.tuneMale : cfg.mode === "female" ? cfg.tuneFemale : 0; }
+    function aiGender() { return cfg.mode === "male" || cfg.mode === "female" ? cfg.mode : null; }
+    function activeVoice(g) { return cfg.voices[g][cfg.active[g]] || cfg.voices[g][0]; }
+
+    function voiceLabelForSlot(slot) {
+        if (slot === null || slot === undefined) return "";
+        var g = aiGender();
+        if (g && activeVoice(g).slot === slot) return activeVoice(g).name;
+        var hit = "";
+        ["male", "female"].forEach(function (k) {
+            cfg.voices[k].forEach(function (v) { if (!hit && v.slot === slot) hit = v.name; });
+        });
+        return hit;
+    }
 
     function fillSlotSelect(sel, value) {
         var slots = Array.isArray(st.slots) ? st.slots : [];
-        var keep = sel.value;
         sel.textContent = "";
         var o0 = document.createElement("option");
-        o0.value = ""; o0.textContent = "— chưa chọn —";
+        o0.value = ""; o0.textContent = "— chưa gán —";
         sel.appendChild(o0);
         var seen = {};
         slots.forEach(function (s) {
@@ -55,7 +71,76 @@
             sel.appendChild(o1);
         }
         sel.value = value === null || value === undefined ? "" : String(value);
-        if (document.activeElement === sel) sel.value = keep; // đang chọn dở thì không giật
+    }
+
+    // ---- vẽ lại từng phần (chỉ vẽ khi dữ liệu đổi, để không làm mất ô đang gõ / thanh đang kéo) ----
+    var sigVoices = "", sigSetup = "";
+
+    function renderVoices() {
+        var g = aiGender();
+        var show = g || viewGender;
+        var sig = JSON.stringify([g, show, cfg.voices[show].map(function (v) { return [v.name, v.slot]; }), cfg.active[show]]);
+        $("avVoicesLabel").textContent = g ? "Mẫu giọng " + modeName(g) : "Mẫu giọng";
+        $("avVoicesHint").style.display = g ? "none" : "";
+        $("avVoices").style.display = g ? "" : "none";
+        if (sig === sigVoices) return;
+        sigVoices = sig;
+        var box = $("avVoices");
+        box.textContent = "";
+        cfg.voices[show].forEach(function (v, i) {
+            var b = document.createElement("button");
+            b.className = "preset-btn" + (g && cfg.active[show] === i ? " active" : "");
+            b.appendChild(document.createTextNode(v.name));
+            if (v.slot === null) { var sm = document.createElement("small"); sm.textContent = "chưa gán ô giọng"; b.appendChild(sm); }
+            b.addEventListener("click", function () { pickVoice(show, i); });
+            box.appendChild(b);
+        });
+    }
+
+    function setSlider(id, valId, value, text, enabled) {
+        var el = $(id);
+        if (document.activeElement !== el) el.value = String(value);
+        el.disabled = !enabled;
+        $(valId).textContent = text;
+    }
+
+    function renderSliders() {
+        var g = aiGender();
+        var v = g ? activeVoice(g) : null;
+        setSlider("avTune", "avTuneVal", v ? v.tune : 0, v ? fmtInt(v.tune) : "—", !!v);
+        setSlider("avFormant", "avFormantVal", v ? v.formant : 0, v ? fmtFormant(v.formant) : "—", !!v);
+        setSlider("avIndex", "avIndexVal", v ? v.index : 0, v ? v.index + "%" : "—", !!v);
+        setSlider("avGain", "avGainVal", cfg.outGain, cfg.outGain + "%", true);
+    }
+
+    function renderSetup() {
+        var setup = $("avSetup");
+        var sig = JSON.stringify([cfg.voices, st.slots || [], cfg.exePath]);
+        var ae = document.activeElement;
+        var typing = !!ae && setup.contains(ae) && (ae.tagName === "INPUT" || ae.tagName === "SELECT"); // đang gõ tên / chọn ô: không vẽ lại giữa chừng
+        if (sig === sigSetup || typing) return;
+        sigSetup = sig;
+        ["male", "female"].forEach(function (g) {
+            var box = $(g === "male" ? "avListMale" : "avListFemale");
+            box.textContent = "";
+            cfg.voices[g].forEach(function (v, i) {
+                var row = document.createElement("div"); row.className = "av-vrow";
+                var name = document.createElement("input"); name.type = "text"; name.maxLength = 16; name.value = v.name; name.title = "Tên mẫu giọng (tối đa 16 ký tự)";
+                name.addEventListener("change", function () { editVoice(g, i, { name: name.value }); });
+                var sel = document.createElement("select"); sel.title = "Ô giọng trong bộ đổi giọng";
+                fillSlotSelect(sel, v.slot);
+                sel.addEventListener("change", function () { editVoice(g, i, { slot: sel.value === "" ? null : Number(sel.value) }); });
+                var del = document.createElement("button"); del.className = "preset-btn"; del.textContent = "✕"; del.title = "Xoá mẫu giọng này";
+                del.disabled = cfg.voices[g].length <= 1;
+                del.addEventListener("click", function () { removeVoice(g, i); });
+                row.appendChild(name); row.appendChild(sel); row.appendChild(del);
+                box.appendChild(row);
+            });
+            $(g === "male" ? "avAddMale" : "avAddFemale").disabled = cfg.voices[g].length >= MAX_VOICES;
+        });
+        var pathEl = $("avExePath");
+        pathEl.textContent = cfg.exePath ? baseName(cfg.exePath) : "(chưa chọn)";
+        pathEl.title = cfg.exePath || "";
     }
 
     function render() {
@@ -69,32 +154,25 @@
             led.className = "av-led wait"; text.textContent = "Bộ đổi giọng đã mở · chưa bật âm thanh";
         } else {
             led.className = "av-led run";
-            var label = st.passThrough ? "Giọng thật" : (st.slot !== null && st.slot === cfg.slotMale ? "AI Nam" : st.slot !== null && st.slot === cfg.slotFemale ? "AI Nữ" : "AI (ô " + st.slot + ")");
-            text.textContent = "Đang chạy · " + label + (st.passThrough ? "" : " · cao độ " + fmtTune(st.tune === null ? 0 : st.tune)) + (st.chunkMs ? " · " + st.chunkMs + " ms" : "");
+            var label = st.passThrough ? "Giọng thật" : (voiceLabelForSlot(st.slot) || ("AI (ô " + st.slot + ")"));
+            text.textContent = "Đang chạy · " + label + (st.passThrough ? "" : " · cao độ " + fmtInt(st.tune === null || st.tune === undefined ? 0 : st.tune)) + (st.chunkMs ? " · " + st.chunkMs + " ms" : "");
         }
         btn.textContent = connected ? "NGẮT" : "KẾT NỐI";
         btn.disabled = busy || st.connecting;
 
         ["male", "female", "real"].forEach(function (m) {
-            var b = $(m === "male" ? "avModeMale" : m === "female" ? "avModeFemale" : "avModeReal");
-            b.classList.toggle("active", cfg.mode === m);
+            $(m === "male" ? "avModeMale" : m === "female" ? "avModeFemale" : "avModeReal").classList.toggle("active", cfg.mode === m);
         });
         ["fast", "balanced", "quality"].forEach(function (s) {
             $(s === "fast" ? "avSpeedFast" : s === "balanced" ? "avSpeedBalanced" : "avSpeedQuality").classList.toggle("active", cfg.speed === s);
         });
-
-        var isAi = cfg.mode === "male" || cfg.mode === "female";
-        $("avTuneVal").textContent = isAi ? fmtTune(curTune()) : "—";
-        $("avTuneMinus").disabled = !isAi || curTune() <= -12;
-        $("avTunePlus").disabled = !isAi || curTune() >= 12;
-        $("avTuneNote").textContent = isAi ? "Đang chỉnh cho: " + modeName(cfg.mode) + " (nhớ riêng từng giọng)" : "Chọn Nam AI hoặc Nữ AI để chỉnh cao độ";
-
-        fillSlotSelect($("avSlotMale"), cfg.slotMale);
-        fillSlotSelect($("avSlotFemale"), cfg.slotFemale);
-        var pathEl = $("avExePath");
-        pathEl.textContent = cfg.exePath ? baseName(cfg.exePath) : "(chưa chọn)";
-        pathEl.title = cfg.exePath || "";
+        if (aiGender()) viewGender = aiGender();
+        renderVoices();
+        renderSliders();
+        renderSetup();
     }
+
+    function adopt(r) { if (r && r.config) cfg = r.config; }
 
     function handleResult(r, okText) {
         if (r && r.ok) { lastError = ""; say(okText || "", true); return; }
@@ -107,34 +185,53 @@
         return api.aiVoiceStatus().then(function (r) { if (r && r.ok) { st = r; if (r.up) lastError = ""; } render(); }).catch(function () { st = { up: false }; render(); });
     }
 
-    // ---- chọn giọng ----
+    // ---- chọn chế độ ----
     [["avModeMale", "male"], ["avModeFemale", "female"], ["avModeReal", "real"]].forEach(function (p) {
         $(p[0]).addEventListener("click", function () {
             cfg.mode = p[1]; render();
             api.aiVoiceSetMode(p[1]).then(function (r) {
-                if (r && r.config) cfg = r.config;
+                adopt(r);
                 if (r && r.ok && r.applied === false) say("Đã lưu. Sẽ áp dụng khi bấm KẾT NỐI.", true); else handleResult(r, "Đã chọn: " + modeName(p[1]));
                 render(); refreshStatus();
             }).catch(function () { say("Không gửi được lệnh.", false); });
         });
     });
 
-    // ---- cao độ (gộp các lần bấm liên tiếp, 250 ms sau lần cuối mới gửi) ----
-    var tuneTimer = null;
-    function nudge(delta) {
-        if (cfg.mode !== "male" && cfg.mode !== "female") return;
-        var key = cfg.mode === "male" ? "tuneMale" : "tuneFemale";
-        cfg[key] = Math.max(-12, Math.min(12, cfg[key] + delta));
-        render();
-        if (tuneTimer) clearTimeout(tuneTimer);
-        var mode = cfg.mode, val = cfg[key];
-        tuneTimer = setTimeout(function () {
-            tuneTimer = null;
-            api.aiVoiceSetTune(mode, val).then(function (r) { handleResult(r, ""); refreshStatus(); }).catch(function () { say("Không gửi được lệnh.", false); });
-        }, 250);
+    // ---- chọn mẫu giọng ----
+    function pickVoice(g, i) {
+        cfg.mode = g; cfg.active[g] = i; render();
+        api.aiVoiceSelectVoice(g, i).then(function (r) {
+            adopt(r);
+            if (r && r.ok && r.applied === false) say("Đã lưu. Sẽ áp dụng khi bấm KẾT NỐI.", true); else handleResult(r, "Đã chọn: " + activeVoice(g).name);
+            render(); refreshStatus();
+        }).catch(function () { say("Không gửi được lệnh.", false); });
     }
-    $("avTuneMinus").addEventListener("click", function () { nudge(-1); });
-    $("avTunePlus").addEventListener("click", function () { nudge(1); });
+
+    // ---- thanh trượt (gộp khi đang kéo: 200 ms sau lần chỉnh cuối mới gửi) ----
+    var timers = {};
+    function bindSlider(id, name, parse, voiceKey) {
+        var el = $(id);
+        el.addEventListener("input", function () {
+            var val = parse(el.value);
+            var g = aiGender();
+            if (name === "outGain") cfg.outGain = val;
+            else if (g) activeVoice(g)[voiceKey] = val;
+            else return;
+            render();
+            if (timers[name]) clearTimeout(timers[name]);
+            timers[name] = setTimeout(function () {
+                timers[name] = null;
+                api.aiVoiceSetParam(name === "outGain" ? null : g, name, val).then(function (r) {
+                    if (!timers[name]) adopt(r);
+                    handleResult(r, ""); render(); refreshStatus();
+                }).catch(function () { say("Không gửi được lệnh.", false); });
+            }, 200);
+        });
+    }
+    bindSlider("avTune", "tune", function (v) { return Math.round(Number(v)); }, "tune");
+    bindSlider("avFormant", "formant", function (v) { return Math.round(Number(v) * 10) / 10; }, "formant");
+    bindSlider("avIndex", "index", function (v) { return Math.round(Number(v)); }, "index");
+    bindSlider("avGain", "outGain", function (v) { return Math.round(Number(v)); }, "");
 
     // ---- tốc độ ----
     [["avSpeedFast", "fast"], ["avSpeedBalanced", "balanced"], ["avSpeedQuality", "quality"]].forEach(function (p) {
@@ -156,23 +253,36 @@
             .catch(function () { busy = false; say("Không gửi được lệnh.", false); render(); });
     });
 
-    // ---- gán ô giọng / đường dẫn ----
-    function onSlot(selId, key) {
-        $(selId).addEventListener("change", function () {
-            var v = $(selId).value === "" ? null : Number($(selId).value);
-            var patch = {}; patch[key] = v;
-            api.aiVoiceSaveConfig(patch).then(function (r) { if (r && r.config) cfg = r.config; render(); }).catch(function () {});
-        });
+    // ---- Cài đặt: thêm / đổi tên / gán ô / xoá mẫu giọng ----
+    function saveVoices(g, list, active) {
+        var patch = { voices: {} }; patch.voices[g] = list;
+        if (active !== undefined) { patch.active = {}; patch.active[g] = active; }
+        return api.aiVoiceSaveConfig(patch).then(function (r) { adopt(r); sigVoices = ""; sigSetup = ""; render(); return r; });
     }
-    onSlot("avSlotMale", "slotMale");
-    onSlot("avSlotFemale", "slotFemale");
+    function editVoice(g, i, change) {
+        var list = cfg.voices[g].map(function (v, k) { return k === i ? Object.assign({}, v, change) : v; });
+        saveVoices(g, list).then(function (r) { if (!r || !r.ok) handleResult(r, ""); }).catch(function () {});
+    }
+    function removeVoice(g, i) {
+        if (cfg.voices[g].length <= 1) return;
+        var list = cfg.voices[g].filter(function (v, k) { return k !== i; });
+        var a = cfg.active[g];
+        if (i < a) a -= 1;
+        saveVoices(g, list, Math.max(0, Math.min(a, list.length - 1))).catch(function () {});
+    }
+    function addVoice(g) {
+        if (cfg.voices[g].length >= MAX_VOICES) return;
+        saveVoices(g, cfg.voices[g].concat([{}])).catch(function () {});
+    }
+    $("avAddMale").addEventListener("click", function () { addVoice("male"); });
+    $("avAddFemale").addEventListener("click", function () { addVoice("female"); });
 
     $("avPickExe").addEventListener("click", function () {
         api.aiVoicePickExe().then(function (r) {
             if (r && r.canceled) return;
-            if (r && r.config) cfg = r.config;
+            adopt(r);
             handleResult(r, "Đã chọn bộ đổi giọng.");
-            render();
+            sigSetup = ""; render();
         }).catch(function () { say("Không chọn được file.", false); });
     });
     $("avOpenWeb").addEventListener("click", function () {

@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-01 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
+// AI-VOICE-02 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
 // Không cần bộ đổi giọng thật, không cần Electron. Chạy: node tests/unit/VoiceChangerClient.verify.js
 
 const fs = require("fs");
@@ -87,9 +87,9 @@ class FakeChild extends EventEmitter {
     check(VC.sanitizeSlot(0) === 0 && VC.sanitizeSlot(3) === 3 && VC.sanitizeSlot(-1) === null && VC.sanitizeSlot("x") === null && VC.sanitizeSlot(1.5) === null, "sanitizeSlot chỉ nhận số nguyên không âm");
     check(VC.SPEED_PRESETS.fast.chunk * 128 / 48000 * 1000 === 128 && VC.SPEED_PRESETS.quality.chunk === 192 && VC.SPEED_PRESETS.balanced.ms === 256, "preset tốc độ khớp 128/256/512 ms");
 
-    const sum = VC.summarizeInfo({ serverAudioStated: 1, passThrough: false, enableServerAudio: 1, modelSlotIndex: 1, tran: 7, serverReadChunkSize: 96,
+    const sum = VC.summarizeInfo({ serverAudioStated: 1, passThrough: false, enableServerAudio: 1, modelSlotIndex: 1, tran: 7, formantShift: 0.5, indexRatio: 0.35, serverOutputAudioGain: 1.5, serverReadChunkSize: 96,
         modelSlots: [{ slotIndex: 0, voiceChangerType: "RVC", name: "Nam" }, { slotIndex: 1, voiceChangerType: "RVC", name: "" }, { slotIndex: 2, voiceChangerType: null }] });
-    check(sum.audioRunning === true && sum.passThrough === false && sum.slot === 1 && sum.tune === 7 && sum.chunkMs === 256, "summarizeInfo đọc đúng trạng thái");
+    check(sum.audioRunning === true && sum.passThrough === false && sum.slot === 1 && sum.tune === 7 && sum.chunkMs === 256 && sum.formant === 0.5 && sum.index === 35 && sum.outGain === 150, "summarizeInfo đọc đúng trạng thái (kể cả chất giọng, độ giống, âm lượng ra)");
     check(sum.slots.length === 2 && sum.slots[0].name === "Nam" && sum.slots[1].index === 1, "summarizeInfo chỉ liệt kê ô có giọng");
     const sumBad = VC.summarizeInfo(null);
     check(sumBad.audioRunning === false && sumBad.slot === null && sumBad.slots.length === 0, "summarizeInfo(null) không ném lỗi");
@@ -132,16 +132,22 @@ class FakeChild extends EventEmitter {
     // ===== 4. controller: chế độ giọng ====================================
     S.calls.length = 0;
     const ctl = VC.createController({ client, fs, spawn: () => { throw new Error("không được spawn ở bước này"); }, log: () => {} });
-    const cfg = { slotMale: 0, slotFemale: 1, tuneMale: 2, tuneFemale: 12, speed: "fast", exePath: exe.p };
+    const V = (slot, tune, formant, index) => ({ name: "T", slot, tune, formant, index });
+    const cfg = VC.sanitizeConfig({ speed: "fast", exePath: exe.p, outGain: 150, mode: "real", voices: { male: [V(0, 2, 0, 0)], female: [V(1, 12, 0.5, 35), V(2, 7, -1, 80)] }, active: { male: 0, female: 0 } });
 
     let r = await ctl.applyMode("female", cfg);
     check(r.ok === true, "applyMode female ok");
-    check(S.calls.map((c) => c.key).join(",") === "modelSlotIndex,tran,passThrough", "female: ĐỔI Ô GIỌNG TRƯỚC, cao độ SAU, rồi tắt passThrough");
-    check(S.calls[0].val === "1" && S.calls[1].val === "12" && S.calls[2].val === "0", "female: ô 1, cao độ +12, passThrough 0");
+    check(S.calls.map((c) => c.key).join(",") === "modelSlotIndex,tran,formantShift,indexRatio,passThrough", "female: ĐỔI Ô GIỌNG TRƯỚC, rồi cao độ, chất giọng, độ giống, cuối cùng tắt passThrough");
+    check(S.calls[0].val === "1" && S.calls[1].val === "12" && S.calls[2].val === "0.5" && S.calls[3].val === "0.35" && S.calls[4].val === "0", "female: ô 1, +12, chất giọng 0.5, độ giống 0.35, passThrough 0");
     check(S.state.modelSlotIndex === 1 && S.state.tran === 12 && S.state.passThrough === 0, "trạng thái máy chủ sau female đúng");
 
+    // mẫu thứ 2 của giới nữ
     S.calls.length = 0;
-    r = await ctl.applyMode("male", { slotMale: 0, slotFemale: 1, tuneMale: 50, tuneFemale: 0 });
+    r = await ctl.applyMode("female", VC.mergeConfig(cfg, { active: { female: 1 } }));
+    check(r.ok === true && S.calls[0].val === "2" && S.calls[1].val === "7" && S.calls[2].val === "-1" && S.calls[3].val === "0.8", "female mẫu 2: ô 2, +7, chất giọng -1, độ giống 0.8");
+
+    S.calls.length = 0;
+    r = await ctl.applyMode("male", VC.mergeConfig(cfg, { voices: { male: [{ slot: 0, tune: 50 }] } }));
     check(r.ok === true && S.calls[0].val === "0" && S.calls[1].val === "12", "male: ô 0, cao độ bị kẹp về +12");
 
     S.calls.length = 0;
@@ -149,18 +155,44 @@ class FakeChild extends EventEmitter {
     check(r.ok === true && S.calls.length === 1 && S.calls[0].key === "passThrough" && S.calls[0].val === "1", "real: chỉ bật passThrough, KHÔNG dừng âm thanh, không đổi ô giọng");
 
     S.calls.length = 0;
-    r = await ctl.applyMode("female", { slotMale: 0 });
-    check(r.ok === false && S.calls.length === 0, "chưa gán ô giọng => từ chối, không gửi lệnh nào");
+    r = await ctl.applyMode("female", VC.sanitizeConfig({}));
+    check(r.ok === false && S.calls.length === 0 && /chưa gán/.test(r.error), "chưa gán ô giọng => từ chối, không gửi lệnh nào");
     r = await ctl.applyMode("khac", cfg);
     check(r.ok === false && S.calls.length === 0, "chế độ lạ bị từ chối");
 
+    // setParam: chỉ nhận tên trong danh sách, kẹp giá trị, quy đổi % -> 0..1
     S.calls.length = 0;
-    r = await ctl.setTune(-30);
-    check(r.ok === true && S.calls[0].key === "tran" && S.calls[0].val === "-12", "setTune kẹp -12");
+    r = await ctl.setParam("tune", -30);
+    check(r.ok === true && S.calls[0].key === "tran" && S.calls[0].val === "-12", "setParam tune kẹp -12");
+    r = await ctl.setParam("formant", 0.30000000000000004);
+    check(r.ok === true && S.calls[1].key === "formantShift" && S.calls[1].val === "0.3", "setParam formant làm tròn 0.3");
+    r = await ctl.setParam("index", 250);
+    check(r.ok === true && S.calls[2].key === "indexRatio" && S.calls[2].val === "1", "setParam index kẹp 100% => 1");
+    r = await ctl.setParam("outGain", 150);
+    check(r.ok === true && S.calls[3].key === "serverOutputAudioGain" && S.calls[3].val === "1.5", "setParam outGain 150% => 1.5");
+    const nBefore = S.calls.length;
+    r = await ctl.setParam("passThrough", 1);
+    check(r.ok === false && S.calls.length === nBefore, "setParam từ chối tên lạ, không gửi lệnh");
     r = await ctl.setSpeed("quality");
-    check(r.ok === true && S.calls[1].key === "serverReadChunkSize" && S.calls[1].val === "192", "setSpeed quality = 192");
+    check(r.ok === true && S.calls[S.calls.length - 1].key === "serverReadChunkSize" && S.calls[S.calls.length - 1].val === "192", "setSpeed quality = 192");
     r = await ctl.setSpeed("xyz");
     check(r.ok === false, "setSpeed lạ bị từ chối");
+
+    // ===== 4b. hàm thuần của mẫu giọng ====================================
+    const g1 = VC.sanitizeConfig({ voices: { male: [{}, {}, {}, {}, {}, {}] } });
+    check(g1.voices.male.length === VC.MAX_VOICES && VC.MAX_VOICES === 4, "tối đa 4 mẫu giọng mỗi giới");
+    check(VC.sanitizeConfig({ voices: { male: [{ name: "  Rất dài rất dài rất dài rất dài  " }] } }).voices.male[0].name.length <= VC.NAME_MAX, "tên mẫu giọng bị cắt tối đa 16 ký tự");
+    check(VC.sanitizeConfig({ voices: { male: [{ name: "\u0001\u0002  " }] } }).voices.male[0].name === "Giọng 1", "tên toàn ký tự điều khiển => tên mặc định");
+    check(VC.sanitizeSlot(null) === null && VC.sanitizeSlot("") === null && VC.sanitizeSlot(0) === 0, "slot null/rỗng KHÔNG bị hiểu thành ô 0");
+    check(VC.clampFormant(5) === 2 && VC.clampFormant(-5) === -2 && VC.clampFormant(0.14) === 0.1 && VC.clampFormant("x") === 0, "clampFormant -2..2, 1 chữ số thập phân");
+    check(VC.clampIndex(150) === 100 && VC.clampIndex(-1) === 0 && VC.clampGain(500) === 200 && VC.clampGain("x") === 100, "clampIndex 0..100, clampGain 0..200 (rác => 100)");
+    const pp = VC.voiceParamPatch(VC.mergeConfig(cfg, { active: { female: 1 } }), "female", "tune", 3);
+    check(pp && pp.value === 3 && pp.patch.voices.female[1].tune === 3 && pp.patch.voices.female[0].tune === 12, "voiceParamPatch chỉ đổi mẫu đang chọn");
+    check(VC.voiceParamPatch(cfg, "real", "tune", 1) === null && VC.voiceParamPatch(cfg, "male", "slot", 1) === null, "voiceParamPatch từ chối giới/thông số lạ");
+    const mm = VC.mergeConfig(cfg, { voices: { male: [{ slot: 5 }] } });
+    check(mm.voices.male[0].slot === 5 && mm.voices.female.length === 2, "mergeConfig đổi 1 giới, giữ nguyên giới kia");
+    check(VC.mergeConfig(cfg, { active: { female: 9 } }).active.female === 0, "active vượt phạm vi => về 0");
+    check(VC.getActiveVoice(cfg, "female").slot === 1 && VC.getActiveVoice(cfg, "real") === null, "getActiveVoice");
 
     // ===== 5. status =======================================================
     const st = await ctl.status();
@@ -204,7 +236,8 @@ class FakeChild extends EventEmitter {
     check(spawned[0].o.cwd === exe.dir, "chạy trong đúng thư mục của exe");
     check(ctl2.isLaunchedByMenu() === true, "ghi nhận tiến trình do Menu mở");
     const order = lazyServer.calls.map((c) => c.key).join(",");
-    check(order === "serverReadChunkSize,passThrough,enableServerAudio,serverAudioStated", "connect (chế độ real): tốc độ -> passThrough -> chế độ server -> bật âm thanh | thực tế: " + order);
+    check(order === "serverReadChunkSize,serverOutputAudioGain,passThrough,enableServerAudio,serverAudioStated", "connect (chế độ real): tốc độ -> âm lượng ra -> passThrough -> chế độ server -> bật âm thanh | thực tế: " + order);
+    check(lazyServer.calls[1].val === "1.5", "connect: âm lượng ra 150% => 1.5");
     check(lazyServer.calls[0].val === "48", "connect: tốc độ nhanh = 48");
 
     // connect đang chạy + gọi lần 2 cùng lúc
