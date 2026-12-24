@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-02 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
+// AI-VOICE-03 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
 // Không cần bộ đổi giọng thật, không cần Electron. Chạy: node tests/unit/VoiceChangerClient.verify.js
 
 const fs = require("fs");
@@ -193,6 +193,12 @@ class FakeChild extends EventEmitter {
     check(mm.voices.male[0].slot === 5 && mm.voices.female.length === 2, "mergeConfig đổi 1 giới, giữ nguyên giới kia");
     check(VC.mergeConfig(cfg, { active: { female: 9 } }).active.female === 0, "active vượt phạm vi => về 0");
     check(VC.getActiveVoice(cfg, "female").slot === 1 && VC.getActiveVoice(cfg, "real") === null, "getActiveVoice");
+
+    // ===== 4c. tự kết nối khi mở Menu =====================================
+    check(VC.shouldAutoConnect({ autoConnect: true, exePath: exe.p }, fs) === true, "shouldAutoConnect: bật + exe hợp lệ => true");
+    check(VC.shouldAutoConnect({ autoConnect: false, exePath: exe.p }, fs) === false, "shouldAutoConnect: chưa bật => false");
+    check(VC.shouldAutoConnect({ autoConnect: true, exePath: "" }, fs) === false && VC.shouldAutoConnect({ autoConnect: true, exePath: path.join(exe.dir, "khongco.exe") }, fs) === false, "shouldAutoConnect: chưa chọn / exe không tồn tại => false");
+    check(VC.shouldAutoConnect(null, fs) === false, "shouldAutoConnect(null) không ném lỗi");
 
     // ===== 5. status =======================================================
     const st = await ctl.status();

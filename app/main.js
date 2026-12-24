@@ -1672,7 +1672,7 @@ ipcMain.handle("effects-set-aot", (event, enabled) => {
 });
 
 // ================================
-// AI-VOICE-02 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
+// AI-VOICE-03 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
 // (w-okada/Deiteris, chạy máy chủ nội bộ 127.0.0.1:18888). Logic ở core/integration/VoiceChangerClient.js + app/AiVoiceWindow.js.
 // Cấu hình lưu ở app-settings.json > aiVoice (chỉ đổi đúng key này, giữ nguyên mọi key khác). Mỗi kênh chỉ nhận lệnh từ đúng cửa sổ:
 // toggle <- Menu chính; mọi kênh còn lại <- chính Bảng AI. Lỗi ở đây không bao giờ làm Menu dừng.
@@ -1708,7 +1708,11 @@ function aiVoiceSaveConfig(patch) {
     const ok = writeSettingsFile({ ...s, aiVoice: { ...cur, ...next } }); // giữ nguyên position và các key khác
     return { ok, config: next };
 }
-function aiVoiceGuard(event) { return aiVoiceWindow.isFromAi(event.sender); }
+// Nhận lệnh từ đúng 2 cửa sổ: Bảng AI (chuột phải EXPAND) và Cài đặt (tab AI). Cửa sổ khác bị từ chối.
+function aiVoiceGuard(event) {
+    if (aiVoiceWindow.isFromAi(event.sender)) return true;
+    return !!(setupWin && !setupWin.isDestroyed() && event.sender === setupWin.webContents);
+}
 const AI_VOICE_DENIED = { ok: false, error: "Không được phép" };
 
 ipcMain.on("ai-voice-toggle", (event) => {
@@ -1806,7 +1810,7 @@ ipcMain.handle("ai-voice-set-speed", async (event, speed) => {
 ipcMain.handle("ai-voice-pick-exe", async (event) => {
     if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
     try {
-        const win = aiVoiceWindow.getWindow();
+        const win = BrowserWindow.fromWebContents(event.sender) || aiVoiceWindow.getWindow();
         const result = await dialog.showOpenDialog(win || undefined, { properties: ["openFile"], filters: [{ name: "Bộ đổi giọng (MMVCServerSIO.exe)", extensions: ["exe"] }] });
         if (result.canceled || !result.filePaths.length) return { ok: true, canceled: true };
         const v = AI_VOICE_VALID_EXE(result.filePaths[0]);
@@ -1816,6 +1820,28 @@ ipcMain.handle("ai-voice-pick-exe", async (event) => {
     } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
 });
 function AI_VOICE_VALID_EXE(p) { return AiVoice.isValidExePath(p, fs); }
+// Reset mẫu: danh sách mẫu giọng về mặc định; chế độ về Giọng thật (vì mọi mẫu đều chưa gán ô) và áp dụng ngay nếu đang chạy.
+ipcMain.handle("ai-voice-reset-voices", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        const saved = aiVoiceSaveConfig({ ...AiVoice.resetVoicesPatch(), mode: "real" });
+        const st = await aiVoiceController.status();
+        if (!st.up || !st.audioRunning) return { ok: true, applied: false, config: saved.config };
+        const r = await aiVoiceController.applyMode("real", saved.config);
+        return { ...r, applied: true, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+// Tự kết nối khi mở Menu (chỉ khi đã bật trong Cài đặt → AI và đã chọn file engine). Chạy nền, lỗi chỉ ghi log, không ảnh hưởng Menu.
+app.whenReady().then(() => licenseReady).then(() => {
+    if (!licenseManager.isLicensed()) return;
+    setTimeout(() => {
+        try {
+            const cfg = aiVoiceLoadConfig();
+            if (!AiVoice.shouldAutoConnect(cfg, fs)) return;
+            aiVoiceController.connect(cfg).then((r) => { if (!r || !r.ok) console.error("AI-VOICE tự kết nối chưa được: " + ((r && r.error) || "")); }).catch((err) => console.error("AI-VOICE tự kết nối lỗi:", err));
+        } catch (err) { console.error("AI-VOICE tự kết nối lỗi:", err); }
+    }, 4000); // chờ Menu mở xong rồi mới khởi động engine
+}).catch((err) => console.error("AI-VOICE tự kết nối lỗi:", err));
 ipcMain.handle("ai-voice-open-web", async (event) => {
     if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
     try { await shell.openExternal("http://" + AiVoice.HOST + ":" + AiVoice.PORT + "/"); return { ok: true }; } // địa chỉ cố định, không nhận từ cửa sổ

@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-02 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
+// AI-VOICE-03 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
 // (preload.js, main.js, renderer.js, ai-voice.html, aiVoicePanel.js). Chạy: node tests/unit/AiVoiceWindow.verify.js
 
 const fs = require("fs");
@@ -118,14 +118,14 @@ const renderer = read("ui/js/renderer.js");
 const html = read("ui/ai-voice.html");
 const panel = read("ui/js/aiVoicePanel.js");
 
-const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-param", "ai-voice-select-voice", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-open-web"];
+const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-param", "ai-voice-select-voice", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-reset-voices", "ai-voice-open-web"];
 channels.forEach((c) => {
     check(main_js.indexOf('"' + c + '"') >= 0, "main.js có kênh " + c);
     check(preload.indexOf('"' + c + '"') >= 0, "preload.js có kênh " + c);
 });
 // mọi handler của Bảng AI (trừ toggle) phải kiểm tra người gửi
 const handlerBlocks = main_js.split('ipcMain.handle("ai-voice-').slice(1);
-check(handlerBlocks.length === 11 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "11 kênh invoke đều kiểm tra đúng cửa sổ gửi");
+check(handlerBlocks.length === 12 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "12 kênh invoke đều kiểm tra đúng cửa sổ gửi");
 check(/ipcMain\.on\("ai-voice-toggle"[\s\S]{0,200}isFromMain/.test(main_js), "toggle chỉ nhận từ Menu chính");
 check(/ipcMain\.on\("ai-voice-close"[\s\S]{0,200}aiVoiceGuard/.test(main_js), "close chỉ nhận từ Bảng AI");
 check(/openExternal\("http:\/\/" \+ AiVoice\.HOST \+ ":" \+ AiVoice\.PORT \+ "\/"\)/.test(main_js), "mở web chỉ tới địa chỉ cố định 127.0.0.1:18888");
@@ -136,7 +136,7 @@ check(/expandBtn\.addEventListener\("contextmenu"[\s\S]{0,200}preventDefault\(\)
 check(/expandBtn\.addEventListener\("click", \(\) => \{\s*if \(panel\.classList\.contains\("expanded"\)\)/.test(renderer), "renderer: bấm trái EXPAND giữ nguyên");
 
 check(/<script src="js\/aiVoicePanel\.js"><\/script>/.test(html), "HTML nạp aiVoicePanel.js");
-["avLed", "avStatusText", "avConnectBtn", "avModeMale", "avModeFemale", "avModeReal", "avTune", "avTuneVal", "avFormant", "avFormantVal", "avIndex", "avIndexVal", "avGain", "avGainVal", "avVoices", "avVoicesHint", "avAddMale", "avAddFemale", "avListMale", "avListFemale", "avSpeedFast", "avSpeedBalanced", "avSpeedQuality", "avExePath", "avPickExe", "avOpenWeb", "avMsg", "avCloseBtn"].forEach((id) => {
+["avLed", "avStatusText", "avConnectBtn", "avModeMale", "avModeFemale", "avModeReal", "avTune", "avTuneVal", "avFormant", "avFormantVal", "avIndex", "avIndexVal", "avGain", "avGainVal", "avVoices", "avVoicesHint", "avSpeedFast", "avSpeedBalanced", "avSpeedQuality", "avOpenWeb", "avMsg", "avCloseBtn"].forEach((id) => {
     check(html.indexOf('id="' + id + '"') >= 0, "HTML có #" + id);
     check(panel.indexOf('"' + id + '"') >= 0, "aiVoicePanel.js dùng #" + id);
 });
@@ -145,6 +145,32 @@ check(new Set(ids).size === ids.length, "HTML không trùng id");
 check(!/innerHTML/.test(panel), "panel không dùng innerHTML (chống chèn HTML)");
 check(!/<script>[\s\S]*<\/script>/.test(html.replace(/<script src="[^"]+"><\/script>/g, "")), "HTML không có script inline (khớp chính sách an toàn)");
 check(/"files": \[[\s\S]*"ui\/\*\*\/\*"/.test(read("package.json")) || read("package.json").indexOf('"ui/**/*"') >= 0, "file mới nằm trong phạm vi đóng gói (ui/**, app/**, core/**)");
+
+
+// ===== 5. thẻ "Cài đặt giọng AI" trong Setup → AI (AI-VOICE-03) ==========
+const setupHtml = read("ui/setup.html");
+const setupJs = read("ui/js/setupAiVoice.js");
+const asvIds = ["asvCard", "asvExePath", "asvPickExe", "asvOpenWeb", "asvRefresh", "asvAutoConnect", "asvServerPill", "asvModelPill", "asvTunePill", "asvChunkPill", "asvAddMale", "asvAddFemale", "asvListMale", "asvListFemale", "asvSlotTable", "asvReset", "asvMsg"];
+asvIds.forEach((id) => {
+    check(setupHtml.indexOf('id="' + id + '"') >= 0, "setup.html có #" + id);
+    check(setupJs.indexOf('"' + id + '"') >= 0, "setupAiVoice.js dùng #" + id);
+});
+const sIds = (setupHtml.match(/id="[^"]+"/g) || []);
+check(new Set(sIds).size === sIds.length, "setup.html không trùng id sau khi thêm thẻ");
+const panelAi = setupHtml.slice(setupHtml.indexOf('id="panel-ai"'), setupHtml.indexOf('id="panel-audio"'));
+check(panelAi.indexOf('id="asvCard"') > 0, "thẻ nằm trong tab AI (panel-ai)");
+check(/<script src="js\/setupAiVoice\.js"><\/script>/.test(setupHtml), "setup.html nạp setupAiVoice.js");
+check(!/innerHTML/.test(setupJs), "setupAiVoice.js không dùng innerHTML");
+check(/function aiVoiceGuard\(event\) \{[\s\S]{0,400}setupWin\.webContents/.test(main_js), "main.js: kênh ai-voice-* nhận từ Bảng AI và Cài đặt (đúng setupWin.webContents)");
+check(/BrowserWindow\.fromWebContents\(event\.sender\)/.test(main_js), "chọn file engine mở hộp thoại đúng cửa sổ gửi lệnh");
+check(/AiVoice\.shouldAutoConnect\(cfg, fs\)/.test(main_js) && /licenseManager\.isLicensed\(\)/.test(main_js.slice(main_js.indexOf("shouldAutoConnect") - 400, main_js.indexOf("shouldAutoConnect"))), "tự kết nối: chỉ khi đã có license và đã bật + chọn exe");
+check(!/aiVoicePickExe|avPickExe|avSetup/.test(panel + html), "Bảng AI đã gọn: phần cài đặt chuyển sang Setup");
+check(preload.indexOf("aiVoiceResetVoices") >= 0, "preload có aiVoiceResetVoices");
+// cấu hình mới
+check(VC.sanitizeConfig({}).autoConnect === false && VC.sanitizeConfig({ autoConnect: "true" }).autoConnect === false && VC.sanitizeConfig({ autoConnect: true }).autoConnect === true, "autoConnect chỉ nhận true thật, mặc định tắt");
+check(VC.mergeConfig({}, { autoConnect: true }).autoConnect === true, "mergeConfig nhận autoConnect");
+const rv = VC.mergeConfig({ voices: { male: [{ slot: 1 }, {}], female: [{ slot: 2 }] }, active: { male: 1 }, mode: "female", exePath: "x.exe", autoConnect: true, outGain: 120 }, VC.resetVoicesPatch());
+check(rv.voices.male.length === 1 && rv.voices.male[0].slot === null && rv.voices.female.length === 1 && rv.active.male === 0 && rv.exePath === "x.exe" && rv.autoConnect === true && rv.outGain === 120, "resetVoicesPatch chỉ reset mẫu giọng, giữ exePath/tự kết nối/âm lượng");
 
 console.log("AiVoiceWindow: " + pass + " pass, " + fail + " fail");
 process.exit(fail ? 1 : 0);

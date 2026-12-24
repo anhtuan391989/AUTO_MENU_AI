@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="data:,">
     <style>
-        /* AI-VOICE-02 — cửa sổ riêng của Bảng AI Giọng: cùng tông navy + viền cyan với menu chính và Bảng Hiệu Ứng */
+        /* AI-VOICE-03 — cửa sổ riêng của Bảng AI Giọng: cùng tông navy + viền cyan với menu chính và Bảng Hiệu Ứng */
         html, body { width: 100%; height: 100%; margin: 0; background: #010813; }
         body { display: flex; user-select: none; }
         .av-box { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 12px; border: 1px solid rgba(0,180,255,.45); background: linear-gradient(180deg,#03111f,#010813); overflow-y: auto; }
@@ -31,13 +31,8 @@
         .av-tune-note { font-size: 10px; color: #8fa5b8; text-align: center; min-height: 12px; flex: none; }
         .av-speeds { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; flex: none; }
         .av-speeds button { height: auto; min-height: 46px; padding: 6px 2px; font-size: 11px; font-weight: bold; cursor: pointer; line-height: 1.3; }
-        .av-setup { flex: none; border: 1px solid rgba(0,180,255,.45); border-radius: 6px; background: rgba(0,180,255,.06); padding: 6px 10px; }
-        .av-setup summary { cursor: pointer; font-size: 12px; color: var(--cyan); font-weight: bold; }
-        .av-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #cfe3f7; }
-        .av-row > span:first-child { flex: none; width: 74px; }
-        .av-row select { flex: 1; min-width: 0; background: #0b1d30; border: 1px solid #1f3a57; border-radius: 4px; color: #cfe3f7; padding: 4px; }
-        .av-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #8fa5b8; }
-        .av-row button, .av-btn { padding: 5px 8px; font-size: 11px; cursor: pointer; flex: none; }
+        .av-btn { padding: 5px 8px; font-size: 11px; cursor: pointer; flex: none; }
+        .av-foot { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: center; }
         .av-msg { font-size: 11px; color: #ff6b6b; min-height: 14px; line-height: 1.35; flex: none; user-select: text; }
         .av-msg.ok { color: #7fe0a8; }
         .av-voices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
@@ -50,11 +45,6 @@
         .av-sl-head b { color: var(--cyan); }
         .av-sl input[type=range] { width: 100%; margin: 0; accent-color: #00b4ff; cursor: pointer; }
         .av-sl input[type=range]:disabled { opacity: .35; cursor: not-allowed; }
-        .av-vrow { display: grid; grid-template-columns: 1fr 96px 26px; gap: 6px; margin-top: 6px; align-items: center; }
-        .av-vrow input[type=text] { min-width: 0; background: #0b1d30; border: 1px solid #1f3a57; border-radius: 4px; color: #cfe3f7; padding: 4px; font-size: 12px; user-select: text; }
-        .av-vrow select { min-width: 0; width: 100%; background: #0b1d30; border: 1px solid #1f3a57; border-radius: 4px; color: #cfe3f7; padding: 4px; font-size: 11px; }
-        .av-vrow button { padding: 3px 0; font-size: 12px; cursor: pointer; }
-        .av-gt { margin-top: 10px; font-size: 12px; color: var(--cyan); font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
         button:disabled { opacity: .35; cursor: not-allowed; }
     </style>
 </head>
@@ -114,15 +104,10 @@
             <input type="range" id="avGain" min="0" max="200" step="5" value="100">
         </div>
 
-        <details class="av-setup" id="avSetup">
-            <summary>Cài đặt</summary>
-            <div class="av-gt"><span>Giọng Nam AI</span><button class="preset-btn av-btn" id="avAddMale">+ Thêm</button></div>
-            <div id="avListMale"></div>
-            <div class="av-gt"><span>Giọng Nữ AI</span><button class="preset-btn av-btn" id="avAddFemale">+ Thêm</button></div>
-            <div id="avListFemale"></div>
-            <div class="av-row"><span>Bộ đổi giọng</span><span class="av-path" id="avExePath">(chưa chọn)</span><button class="preset-btn" id="avPickExe">Chọn...</button></div>
-            <div class="av-row"><button class="preset-btn av-btn" id="avOpenWeb" title="Mở trang cài đặt của bộ đổi giọng: chọn mic, đầu ra, nạp file giọng">Cài đặt thiết bị / nạp giọng</button></div>
-        </details>
+        <div class="av-foot">
+            <button class="preset-btn av-btn" id="avOpenWeb" title="Mở trang của bộ đổi giọng: chọn mic, đầu ra, nạp file giọng">Cài đặt thiết bị / nạp giọng</button>
+            <div class="av-hint">Thêm / đổi tên / gán ô giọng, chọn file engine: Cài đặt → AI → "Cài đặt giọng AI"</div>
+        </div>
 
         <div class="av-msg" id="avMsg"></div>
     </div>

@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================
-   AI-VOICE-02 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
+   AI-VOICE-03 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
 
    Bộ đổi giọng chạy 1 máy chủ nội bộ tại 127.0.0.1:18888. Module này chỉ gửi lệnh HTTP vào ĐÚNG địa chỉ đó
    (không bao giờ ra Internet), qua 2 đường có sẵn của máy chủ:
@@ -139,6 +139,7 @@ const DEFAULT_CONFIG = {
     speed: "balanced",
     mode: "real",
     outGain: 100,
+    autoConnect: false,
     voices: { male: [defaultVoice("male", 1)], female: [defaultVoice("female", 1)] },
     active: { male: 0, female: 0 }
 };
@@ -153,6 +154,7 @@ function sanitizeConfig(raw) {
         speed: Object.prototype.hasOwnProperty.call(SPEED_PRESETS, r.speed) ? r.speed : DEFAULT_CONFIG.speed,
         mode: MODES.indexOf(r.mode) >= 0 ? r.mode : DEFAULT_CONFIG.mode,
         outGain: r.outGain === undefined ? DEFAULT_CONFIG.outGain : clampGain(r.outGain),
+        autoConnect: r.autoConnect === true,
         voices,
         active: { male: clampActive(ra.male, voices.male.length), female: clampActive(ra.female, voices.female.length) }
     };
@@ -165,12 +167,23 @@ function mergeConfig(current, patch) {
     const p = patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
     const has = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
     const next = Object.assign({}, cur, { voices: Object.assign({}, cur.voices), active: Object.assign({}, cur.active) });
-    ["exePath", "speed", "mode", "outGain"].forEach((k) => { if (has(p, k)) next[k] = p[k]; });
+    ["exePath", "speed", "mode", "outGain", "autoConnect"].forEach((k) => { if (has(p, k)) next[k] = p[k]; });
     GENDERS.forEach((g) => {
         if (has(p.voices, g)) next.voices[g] = p.voices[g];
         if (has(p.active, g)) next.active[g] = p.active[g];
     });
     return sanitizeConfig(next);
+}
+
+// Patch "Reset mẫu": đưa danh sách mẫu giọng về mặc định (mỗi giới 1 mẫu, chưa gán ô). Không đụng exePath, tốc độ, âm lượng, tự kết nối.
+function resetVoicesPatch() {
+    return { voices: { male: [defaultVoice("male", 1)], female: [defaultVoice("female", 1)] }, active: { male: 0, female: 0 } };
+}
+
+// Tự kết nối khi mở Menu: chỉ khi người dùng đã bật VÀ đã chọn đúng file .exe.
+function shouldAutoConnect(cfg, fs) {
+    const c = sanitizeConfig(cfg);
+    return c.autoConnect === true && isValidExePath(c.exePath, fs).ok === true;
 }
 
 // Mẫu giọng đang chọn của 1 giới (null nếu không phải male/female).
@@ -372,7 +385,7 @@ function createController(deps) {
             return r.ok ? { ok: true } : { ok: false, error: r.error };
         }
         const v = getActiveVoice(cfg || {}, mode);
-        if (!v || v.slot === null) return { ok: false, error: "Mẫu giọng \"" + (v ? v.name : "") + "\" chưa gán ô giọng. Mở phần Cài đặt để gán." };
+        if (!v || v.slot === null) return { ok: false, error: "Mẫu giọng \"" + (v ? v.name : "") + "\" chưa gán ô giọng. Mở Cài đặt → AI để gán." };
         // Thứ tự BẮT BUỘC: đổi ô giọng làm máy chủ tự đặt lại cao độ, nên cao độ/chất giọng/độ giống đặt SAU.
         const seq = [["modelSlotIndex", v.slot], ["tran", v.tune], ["formantShift", v.formant], ["indexRatio", v.index / 100], ["passThrough", 0]];
         for (const [k, val] of seq) {
@@ -443,6 +456,8 @@ module.exports = {
     mergeConfig,
     getActiveVoice,
     voiceParamPatch,
+    resetVoicesPatch,
+    shouldAutoConnect,
     DEFAULT_CONFIG,
     clampTune,
     clampFormant,

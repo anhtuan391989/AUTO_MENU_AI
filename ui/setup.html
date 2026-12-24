@@ -158,6 +158,39 @@
                     <button id="openBrowserModal" style="display:none;"></button>
                     <button id="closeBrowserBtn" style="display:none;"></button>
                 </div>
+
+                <!-- AI-VOICE-03 — Cài đặt giọng AI (engine đổi giọng, mẫu giọng Nam/Nữ, bảng ô giọng). Logic: js/setupAiVoice.js. Dùng chung cấu hình app-settings.json > aiVoice với Bảng AI (chuột phải nút EXPAND). -->
+                <div class="panel-card" id="asvCard">
+                    <div class="panel-card-title">🎤 Cài đặt giọng AI <span class="badge badge-live">Bộ đổi giọng AI cục bộ</span></div>
+                    <p class="hint-text">Menu chỉ gửi lệnh; bộ đổi giọng (MMVCServerSIO.exe) chạy riêng trên máy bạn. Khi hát, dùng Bảng AI Giọng: chuột phải nút EXPAND.</p>
+
+                    <div class="group-title" style="margin-top:10px;">Engine đổi giọng (.exe):</div>
+                    <div id="asvExePath" class="status-text" style="margin-bottom:8px;">❌ Chưa thiết lập</div>
+                    <button id="asvPickExe" class="setup-btn">📂 Chọn file engine</button>
+                    <button id="asvOpenWeb" class="setup-btn">🌐 Mở trang cài engine / nạp model</button>
+                    <button id="asvRefresh" class="setup-btn">🔄 Làm mới danh sách ô giọng</button>
+                    <label class="setup-checkbox" style="margin-top:8px;"><input type="checkbox" id="asvAutoConnect"> Tự kết nối khi mở Menu (chờ engine tối đa 90 giây)</label>
+                    <p class="hint-text">Khi thoát Menu, chỉ đóng engine do chính Menu đã mở. Engine bạn tự mở thì giữ nguyên.</p>
+
+                    <div class="group-title" style="margin-top:12px;">Trạng thái engine:</div>
+                    <div class="status-grid">
+                        <div class="status-card"><span class="status-label">Máy chủ 127.0.0.1:18888</span><span class="status-pill status-pill--dim" id="asvServerPill">Đang kiểm tra...</span></div>
+                        <div class="status-card"><span class="status-label">Model đang chạy</span><span class="status-pill status-pill--dim" id="asvModelPill">—</span></div>
+                        <div class="status-card"><span class="status-label">Cao độ</span><span class="status-pill status-pill--dim" id="asvTunePill">—</span></div>
+                        <div class="status-card"><span class="status-label">Cỡ khối (độ trễ khối)</span><span class="status-pill status-pill--dim" id="asvChunkPill">—</span></div>
+                    </div>
+
+                    <div class="group-title" style="margin-top:12px;">Mẫu giọng Nam AI (tối đa 4): <button id="asvAddMale" class="setup-btn" style="float:right;">+ Thêm mẫu</button></div>
+                    <div id="asvListMale" style="margin-top:6px;"></div>
+                    <div class="group-title" style="margin-top:12px;">Mẫu giọng Nữ AI (tối đa 4): <button id="asvAddFemale" class="setup-btn" style="float:right;">+ Thêm mẫu</button></div>
+                    <div id="asvListFemale" style="margin-top:6px;"></div>
+
+                    <div class="group-title" style="margin-top:12px;">Bảng ô giọng (đọc từ engine):</div>
+                    <div id="asvSlotTable" style="margin-top:6px;"></div>
+
+                    <div style="margin-top:12px;"><button id="asvReset" class="setup-btn">♻ Reset mẫu</button></div>
+                    <div class="hint-text" id="asvMsg" style="margin-top:6px; min-height:16px;"></div>
+                </div>
             </section>
 
             <!-- ===================== AUDIO ===================== -->
@@ -914,6 +947,7 @@
     <!-- TASK A55 — load/validate/save thật cho nhóm Startup & Paths (dựa vào
          window.getStartupPaths/setStartupPaths ở js/appSettings.js, phải nạp SAU file đó). -->
     <script src="js/setupStartupPaths.js"></script>
+    <script src="js/setupAiVoice.js"></script>
     <script src="js/micMode.js"></script>
     <!-- TASK A52 — dựng sẵn popup Admin Login + form Đổi Password (window.AdminAuthUI).
          Chưa được gắn vào bất kỳ tab/nút nào ở đây — việc gắn vào tab "AI 🔒" thuộc A53. -->
