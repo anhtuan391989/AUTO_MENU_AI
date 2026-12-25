@@ -1672,14 +1672,16 @@ ipcMain.handle("effects-set-aot", (event, enabled) => {
 });
 
 // ================================
-// AI-VOICE-03 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
+// AI-VOICE-04 — BẢNG AI GIỌNG: cửa sổ riêng (chuột phải vào nút EXPAND để mở/đóng) điều khiển bộ đổi giọng AI
 // (w-okada/Deiteris, chạy máy chủ nội bộ 127.0.0.1:18888). Logic ở core/integration/VoiceChangerClient.js + app/AiVoiceWindow.js.
 // Cấu hình lưu ở app-settings.json > aiVoice (chỉ đổi đúng key này, giữ nguyên mọi key khác). Mỗi kênh chỉ nhận lệnh từ đúng cửa sổ:
 // toggle <- Menu chính; mọi kênh còn lại <- chính Bảng AI. Lỗi ở đây không bao giờ làm Menu dừng.
 // ================================
 const AiVoice = require("../core/integration/VoiceChangerClient");
+const AiVoiceInstaller = require("../core/integration/VoiceEngineInstaller");
 const { createAiVoiceWindowManager } = require("./AiVoiceWindow");
 const aiVoiceController = AiVoice.createController({ log: (m) => console.error(m) });
+const aiVoiceEngineInstaller = AiVoiceInstaller.createInstaller({ log: (m) => console.error(m) });
 const aiVoiceWindow = createAiVoiceWindowManager({
     BrowserWindow,
     screen,
@@ -1842,6 +1844,51 @@ app.whenReady().then(() => licenseReady).then(() => {
         } catch (err) { console.error("AI-VOICE tự kết nối lỗi:", err); }
     }, 4000); // chờ Menu mở xong rồi mới khởi động engine
 }).catch((err) => console.error("AI-VOICE tự kết nối lỗi:", err));
+// Tự tải + cài bộ đổi giọng (bản chính thức, địa chỉ cố định trong VoiceEngineInstaller.js). Người dùng chọn thư mục; cài vào <thư mục>\\VoiceChanger.
+ipcMain.handle("ai-voice-install-engine", async (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (aiVoiceEngineInstaller.isRunning()) return { ok: false, error: "Đang cài, vui lòng chờ." };
+        const win = BrowserWindow.fromWebContents(event.sender) || undefined;
+        const pick = await dialog.showOpenDialog(win, { title: "Chọn thư mục để cài bộ đổi giọng (cần khoảng 1,3 GB trống)", properties: ["openDirectory", "createDirectory"] });
+        if (pick.canceled || !pick.filePaths.length) return { ok: true, canceled: true };
+        const r = await aiVoiceEngineInstaller.install(pick.filePaths[0], (p) => { try { event.sender.send("ai-voice-install-progress", p); } catch (err) { /* cửa sổ đã đóng */ } });
+        if (!r.ok) return r;
+        const v = AI_VOICE_VALID_EXE(r.exePath);
+        if (!v.ok) return { ok: false, error: v.reason };
+        const saved = aiVoiceSaveConfig({ exePath: v.path });
+        return { ok: saved.ok, exePath: v.path, alreadyInstalled: !!r.alreadyInstalled, config: saved.config, error: saved.ok ? undefined : "Đã cài nhưng không lưu được đường dẫn." };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+ipcMain.handle("ai-voice-install-cancel", (event) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try { return { ok: true, cancelled: aiVoiceEngineInstaller.cancel() }; } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
+// Nạp giọng (.pth/.onnx/.safetensors + .index nếu có) vào ô trống của engine rồi gán ô đó cho mẫu giọng (gender, index).
+ipcMain.handle("ai-voice-load-model", async (event, gender, index) => {
+    if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
+    try {
+        if (AiVoice.GENDERS.indexOf(gender) < 0) return { ok: false, error: "Chế độ không hợp lệ." };
+        const cur = aiVoiceLoadConfig();
+        if (!Number.isInteger(index) || index < 0 || index >= cur.voices[gender].length) return { ok: false, error: "Mẫu giọng không tồn tại." };
+        const st = await aiVoiceController.status();
+        if (!st.up) return { ok: false, error: "Bộ đổi giọng chưa chạy. Bấm KẾT NỐI trong Bảng AI (chuột phải nút EXPAND) rồi nạp giọng." };
+        const win = BrowserWindow.fromWebContents(event.sender) || undefined;
+        const pick = await dialog.showOpenDialog(win, {
+            title: "Chọn file giọng (.pth / .onnx / .safetensors), có thể chọn kèm 1 file .index (giữ Ctrl để chọn 2 file)",
+            properties: ["openFile", "multiSelections"],
+            filters: [{ name: "Giọng RVC (.pth .onnx .safetensors .index)", extensions: ["pth", "onnx", "safetensors", "index"] }]
+        });
+        if (pick.canceled || !pick.filePaths.length) return { ok: true, canceled: true };
+        const r = await aiVoiceController.loadModel(pick.filePaths);
+        if (!r.ok) return r;
+        const list = cur.voices[gender].map((v, i) => (i === index ? { ...v, slot: r.slot } : v));
+        const saved = aiVoiceSaveConfig({ voices: { [gender]: list } });
+        let applied = false;
+        if (saved.config.mode === gender && saved.config.active[gender] === index && st.audioRunning) { await aiVoiceController.applyMode(gender, saved.config); applied = true; }
+        return { ok: true, slot: r.slot, name: r.name, hasIndex: r.hasIndex, applied, config: saved.config };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
 ipcMain.handle("ai-voice-open-web", async (event) => {
     if (!aiVoiceGuard(event)) return AI_VOICE_DENIED;
     try { await shell.openExternal("http://" + AiVoice.HOST + ":" + AiVoice.PORT + "/"); return { ok: true }; } // địa chỉ cố định, không nhận từ cửa sổ

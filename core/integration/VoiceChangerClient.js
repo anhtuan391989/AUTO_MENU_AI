@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================
-   AI-VOICE-03 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
+   AI-VOICE-04 — Điều khiển bộ đổi giọng AI (w-okada / bản fork Deiteris, bản DirectML) từ Menu.
 
    Bộ đổi giọng chạy 1 máy chủ nội bộ tại 127.0.0.1:18888. Module này chỉ gửi lệnh HTTP vào ĐÚNG địa chỉ đó
    (không bao giờ ra Internet), qua 2 đường có sẵn của máy chủ:
@@ -25,6 +25,7 @@
 
 const nodeHttp = require("http");
 const nodePath = require("path");
+const nodeFsMod = require("fs");
 
 const HOST = "127.0.0.1";
 const PORT = 18888;
@@ -203,6 +204,49 @@ function voiceParamPatch(cfg, gender, name, value) {
     return { patch: { voices: { [gender]: list } }, value: v };
 }
 
+// ---- Nạp model (.pth/.onnx/.safetensors + .index) vào bộ đổi giọng qua POST /upload_file rồi POST /load_model ----
+const MODEL_EXTS = [".pth", ".onnx", ".safetensors"];
+const INDEX_EXT = ".index";
+const UPLOAD_TIMEOUT_MS = 180000;
+const LOAD_WAIT_MS = 90000;
+const LOAD_POLL_MS = 1000;
+
+// Tên file gửi sang engine: chỉ chữ/số . _ - (engine chỉ lấy tên, không nhận thư mục); giữ nguyên đuôi.
+function safeRemoteName(filePath) {
+    const base = nodePath.basename(String(filePath || ""));
+    const ext = nodePath.extname(base).toLowerCase();
+    const stem = base.slice(0, base.length - ext.length).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._-]+/, "").slice(0, 80) || "model";
+    return stem + ext;
+}
+
+// Từ danh sách file người dùng chọn: đúng 1 file giọng + tối đa 1 file .index.
+function classifyModelFiles(paths, fs) {
+    const f = fs || nodeFsMod;
+    const list = Array.isArray(paths) ? paths.filter((x) => typeof x === "string" && x.trim()) : [];
+    const models = list.filter((x) => MODEL_EXTS.indexOf(nodePath.extname(x).toLowerCase()) >= 0);
+    const indexes = list.filter((x) => nodePath.extname(x).toLowerCase() === INDEX_EXT);
+    if (list.length === 0) return { ok: false, error: "Chưa chọn file giọng." };
+    if (models.length !== 1) return { ok: false, error: "Cần chọn đúng 1 file giọng (.pth, .onnx hoặc .safetensors)." };
+    if (indexes.length > 1) return { ok: false, error: "Chỉ chọn tối đa 1 file .index." };
+    if (list.length !== models.length + indexes.length) return { ok: false, error: "Có file không đúng loại (chỉ nhận .pth, .onnx, .safetensors, .index)." };
+    const check = (p) => { try { const st = f.statSync(p); return st.isFile() && st.size > 0; } catch { return false; } };
+    if (!check(models[0])) return { ok: false, error: "Không đọc được file giọng đã chọn." };
+    if (indexes.length && !check(indexes[0])) return { ok: false, error: "Không đọc được file .index đã chọn." };
+    return { ok: true, modelPath: models[0], indexPath: indexes[0] || null };
+}
+
+function isEmptySlot(s) { return !s || !s.voiceChangerType || s.voiceChangerType === "None"; }
+
+// Ô trống đầu tiên của engine (theo /info). null nếu không đọc được danh sách.
+function pickFreeSlot(info) {
+    const arr = info && Array.isArray(info.modelSlots) ? info.modelSlots : null;
+    if (!arr) return null;
+    for (let i = 0; i < arr.length; i++) {
+        if (isEmptySlot(arr[i])) return Number.isInteger(arr[i] && arr[i].slotIndex) ? arr[i].slotIndex : i;
+    }
+    return arr.length < 1000 ? arr.length : null;
+}
+
 function createClient(opts) {
     const o = opts || {};
     const http = o.http || nodeHttp;
@@ -244,6 +288,38 @@ function createClient(opts) {
         });
     }
 
+    // Gửi 1 file lên /upload_file (multipart, truyền dần từ đĩa để không nạp cả file vào RAM). Engine chỉ lấy phần tên file, không nhận thư mục.
+    function uploadFile(filePath, remoteName, fsMod) {
+        const f = fsMod || nodeFsMod;
+        return new Promise((resolve) => {
+            let done = false;
+            const finish = (v) => { if (!done) { done = true; resolve(v); } };
+            try {
+                const size = f.statSync(filePath).size;
+                const boundary = "----AutoMenuAi" + Date.now().toString(16) + Math.floor(Math.random() * 1e9).toString(16);
+                const head = Buffer.from(
+                    "--" + boundary + "\r\nContent-Disposition: form-data; name=\"filename\"\r\n\r\n" + remoteName + "\r\n" +
+                    "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + remoteName + "\"\r\nContent-Type: application/octet-stream\r\n\r\n", "utf-8");
+                const foot = Buffer.from("\r\n--" + boundary + "--\r\n", "utf-8");
+                const headers = { "Content-Type": "multipart/form-data; boundary=" + boundary, "Content-Length": head.length + size + foot.length };
+                const req = http.request({ host, port, path: "/upload_file", method: "POST", headers, timeout: UPLOAD_TIMEOUT_MS }, (res) => {
+                    res.on("data", () => {});
+                    res.on("end", () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode }));
+                    res.on("error", (e) => finish({ ok: false, error: String((e && e.message) || e) }));
+                });
+                req.on("timeout", () => { try { req.destroy(); } catch { /* bỏ qua */ } finish({ ok: false, error: "timeout" }); });
+                req.on("error", (e) => finish({ ok: false, error: String((e && e.code) || (e && e.message) || e) }));
+                req.write(head);
+                const rs = f.createReadStream(filePath);
+                rs.on("error", (e) => { try { req.destroy(); } catch { /* bỏ qua */ } finish({ ok: false, error: String((e && e.message) || e) }); });
+                rs.on("end", () => { req.write(foot); req.end(); });
+                rs.on("data", (c) => { if (!req.write(c)) { rs.pause(); req.once("drain", () => rs.resume()); } });
+            } catch (e) {
+                finish({ ok: false, error: String((e && e.message) || e) });
+            }
+        });
+    }
+
     async function getInfo() {
         const r = await request("GET", "/info");
         if (!r.ok || !r.json || typeof r.json !== "object") return { ok: false, error: r.error || "no-info" };
@@ -256,7 +332,7 @@ function createClient(opts) {
         return { ok: true, info: r.json };
     }
 
-    return { getInfo, updateSetting, request };
+    return { getInfo, updateSetting, request, uploadFile };
 }
 
 // Rút gọn phần /info Menu cần hiển thị (mọi trường thiếu => null, không ném lỗi).
@@ -266,7 +342,7 @@ function summarizeInfo(info) {
         ? i.modelSlots.map((s, idx) => ({
             index: Number.isInteger(s && s.slotIndex) ? s.slotIndex : idx,
             name: s && typeof s.name === "string" && s.name.trim() ? s.name.trim() : "",
-            filled: !!(s && s.voiceChangerType)
+            filled: !!(s && s.voiceChangerType && s.voiceChangerType !== "None")
         })).filter((s) => s.filled)
         : [];
     const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
@@ -301,6 +377,8 @@ function createController(deps) {
     const log = typeof d.log === "function" ? d.log : () => {};
     const startWaitMs = Number.isFinite(d.startWaitMs) ? d.startWaitMs : START_WAIT_MS;
     const startPollMs = Number.isFinite(d.startPollMs) ? d.startPollMs : START_POLL_MS;
+    const loadWaitMs = Number.isFinite(d.loadWaitMs) ? d.loadWaitMs : LOAD_WAIT_MS;
+    const loadPollMs = Number.isFinite(d.loadPollMs) ? d.loadPollMs : LOAD_POLL_MS;
 
     let child = null; // tiến trình do CHÍNH Menu mở (null = Menu chưa mở gì)
     let connecting = false;
@@ -409,6 +487,40 @@ function createController(deps) {
         return r.ok ? { ok: true } : { ok: false, error: r.error };
     }
 
+    // Nạp giọng vào ô trống của engine: tải file lên -> /load_model -> chờ ô xuất hiện trong /info. Trả { ok, slot, name }.
+    async function loadModel(paths) {
+        const cl = classifyModelFiles(paths, fs);
+        if (!cl.ok) return cl;
+        const gi = await client.getInfo();
+        if (!gi.ok) return { ok: false, error: "Bộ đổi giọng chưa chạy. Bấm KẾT NỐI trước rồi nạp giọng." };
+        const slot = pickFreeSlot(gi.info);
+        if (slot === null) return { ok: false, error: "Bộ đổi giọng không còn ô trống." };
+        const modelName = safeRemoteName(cl.modelPath);
+        const indexName = cl.indexPath ? safeRemoteName(cl.indexPath) : null;
+        let r = await client.uploadFile(cl.modelPath, modelName, fs);
+        if (!r.ok) return { ok: false, error: "Không gửi được file giọng sang bộ đổi giọng (" + (r.error || r.status) + ")." };
+        if (indexName) {
+            r = await client.uploadFile(cl.indexPath, indexName, fs);
+            if (!r.ok) return { ok: false, error: "Không gửi được file .index sang bộ đổi giọng (" + (r.error || r.status) + ")." };
+        }
+        const files = [{ name: modelName, kind: "rvcModel", dir: "" }];
+        if (indexName) files.push({ name: indexName, kind: "rvcIndex", dir: "" });
+        const params = { voiceChangerType: "RVC", slot, isSampleMode: false, sampleId: "", files, params: {} };
+        r = await client.request("POST", "/load_model", { slot, isHalf: "false", params: JSON.stringify(params) });
+        if (!r.ok) return { ok: false, error: "Bộ đổi giọng từ chối nạp giọng (" + (r.error || r.status) + ")." };
+        // engine trả 200 cả khi nạp lỗi, nên phải kiểm tra lại bằng /info
+        const t0 = Date.now();
+        for (;;) {
+            const g = await client.getInfo();
+            if (g.ok && Array.isArray(g.info.modelSlots)) {
+                const s = g.info.modelSlots.find((x, i) => (Number.isInteger(x && x.slotIndex) ? x.slotIndex : i) === slot);
+                if (s && !isEmptySlot(s)) return { ok: true, slot, name: (typeof s.name === "string" && s.name.trim()) || modelName.replace(/\.[^.]+$/, ""), hasIndex: !!indexName };
+            }
+            if (Date.now() - t0 > loadWaitMs) return { ok: false, error: "Đã gửi file nhưng bộ đổi giọng chưa nạp xong (có thể file giọng không hợp lệ). Mở \"Cài đặt thiết bị / nạp giọng\" để xem lỗi." };
+            await sleep(loadPollMs);
+        }
+    }
+
     async function setSpeed(name) {
         const sp = SPEED_PRESETS[name];
         if (!sp) return { ok: false, error: "Tốc độ không hợp lệ." };
@@ -444,7 +556,7 @@ function createController(deps) {
     // Gọi khi thoát Menu: chỉ dọn tiến trình do Menu mở, không dừng luồng của máy chủ do người dùng tự mở.
     function shutdown() { return killChild(); }
 
-    return { status, connect, disconnect, applyMode, setParam, setSpeed, shutdown, isLaunchedByMenu: () => !!child };
+    return { status, connect, disconnect, applyMode, setParam, setSpeed, loadModel, shutdown, isLaunchedByMenu: () => !!child };
 }
 
 module.exports = {
@@ -458,6 +570,9 @@ module.exports = {
     voiceParamPatch,
     resetVoicesPatch,
     shouldAutoConnect,
+    classifyModelFiles,
+    safeRemoteName,
+    pickFreeSlot,
     DEFAULT_CONFIG,
     clampTune,
     clampFormant,

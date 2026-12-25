@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-03 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
+// AI-VOICE-04 — kiểm tra app/AiVoiceWindow.js bằng cửa sổ GIẢ (không cần Electron) + cấu hình + kiểm tra nối dây tĩnh
 // (preload.js, main.js, renderer.js, ai-voice.html, aiVoicePanel.js). Chạy: node tests/unit/AiVoiceWindow.verify.js
 
 const fs = require("fs");
@@ -118,14 +118,14 @@ const renderer = read("ui/js/renderer.js");
 const html = read("ui/ai-voice.html");
 const panel = read("ui/js/aiVoicePanel.js");
 
-const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-param", "ai-voice-select-voice", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-reset-voices", "ai-voice-open-web"];
+const channels = ["ai-voice-toggle", "ai-voice-close", "ai-voice-get-config", "ai-voice-save-config", "ai-voice-status", "ai-voice-connect", "ai-voice-disconnect", "ai-voice-set-mode", "ai-voice-set-param", "ai-voice-select-voice", "ai-voice-set-speed", "ai-voice-pick-exe", "ai-voice-reset-voices", "ai-voice-install-engine", "ai-voice-install-cancel", "ai-voice-load-model", "ai-voice-open-web"];
 channels.forEach((c) => {
     check(main_js.indexOf('"' + c + '"') >= 0, "main.js có kênh " + c);
     check(preload.indexOf('"' + c + '"') >= 0, "preload.js có kênh " + c);
 });
 // mọi handler của Bảng AI (trừ toggle) phải kiểm tra người gửi
 const handlerBlocks = main_js.split('ipcMain.handle("ai-voice-').slice(1);
-check(handlerBlocks.length === 12 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "12 kênh invoke đều kiểm tra đúng cửa sổ gửi");
+check(handlerBlocks.length === 15 && handlerBlocks.every((b) => /aiVoiceGuard\(event\)/.test(b.slice(0, 220))), "15 kênh invoke đều kiểm tra đúng cửa sổ gửi");
 check(/ipcMain\.on\("ai-voice-toggle"[\s\S]{0,200}isFromMain/.test(main_js), "toggle chỉ nhận từ Menu chính");
 check(/ipcMain\.on\("ai-voice-close"[\s\S]{0,200}aiVoiceGuard/.test(main_js), "close chỉ nhận từ Bảng AI");
 check(/openExternal\("http:\/\/" \+ AiVoice\.HOST \+ ":" \+ AiVoice\.PORT \+ "\/"\)/.test(main_js), "mở web chỉ tới địa chỉ cố định 127.0.0.1:18888");
@@ -147,10 +147,10 @@ check(!/<script>[\s\S]*<\/script>/.test(html.replace(/<script src="[^"]+"><\/scr
 check(/"files": \[[\s\S]*"ui\/\*\*\/\*"/.test(read("package.json")) || read("package.json").indexOf('"ui/**/*"') >= 0, "file mới nằm trong phạm vi đóng gói (ui/**, app/**, core/**)");
 
 
-// ===== 5. thẻ "Cài đặt giọng AI" trong Setup → AI (AI-VOICE-03) ==========
+// ===== 5. thẻ "Cài đặt giọng AI" trong Setup → AI (AI-VOICE-04) ==========
 const setupHtml = read("ui/setup.html");
 const setupJs = read("ui/js/setupAiVoice.js");
-const asvIds = ["asvCard", "asvExePath", "asvPickExe", "asvOpenWeb", "asvRefresh", "asvAutoConnect", "asvServerPill", "asvModelPill", "asvTunePill", "asvChunkPill", "asvAddMale", "asvAddFemale", "asvListMale", "asvListFemale", "asvSlotTable", "asvReset", "asvMsg"];
+const asvIds = ["asvCard", "asvExePath", "asvPickExe", "asvOpenWeb", "asvRefresh", "asvAutoConnect", "asvServerPill", "asvModelPill", "asvTunePill", "asvChunkPill", "asvAddMale", "asvAddFemale", "asvListMale", "asvListFemale", "asvSlotTable", "asvReset", "asvMsg", "asvInstall", "asvInstallCancel", "asvInstallProg"];
 asvIds.forEach((id) => {
     check(setupHtml.indexOf('id="' + id + '"') >= 0, "setup.html có #" + id);
     check(setupJs.indexOf('"' + id + '"') >= 0, "setupAiVoice.js dùng #" + id);
@@ -171,6 +171,16 @@ check(VC.sanitizeConfig({}).autoConnect === false && VC.sanitizeConfig({ autoCon
 check(VC.mergeConfig({}, { autoConnect: true }).autoConnect === true, "mergeConfig nhận autoConnect");
 const rv = VC.mergeConfig({ voices: { male: [{ slot: 1 }, {}], female: [{ slot: 2 }] }, active: { male: 1 }, mode: "female", exePath: "x.exe", autoConnect: true, outGain: 120 }, VC.resetVoicesPatch());
 check(rv.voices.male.length === 1 && rv.voices.male[0].slot === null && rv.voices.female.length === 1 && rv.active.male === 0 && rv.exePath === "x.exe" && rv.autoConnect === true && rv.outGain === 120, "resetVoicesPatch chỉ reset mẫu giọng, giữ exePath/tự kết nối/âm lượng");
+
+// ===== 6. tự tải/cài engine + nạp giọng (AI-VOICE-04) ====================
+check(/require\("\.\.\/core\/integration\/VoiceEngineInstaller"\)/.test(main_js), "main.js nạp VoiceEngineInstaller");
+check(/ai-voice-install-engine"[\s\S]{0,1200}showOpenDialog\(win, \{ title: "Chọn thư mục[\s\S]{0,200}openDirectory/.test(main_js), "cài engine: người dùng tự chọn thư mục cài");
+check(!/ai-voice-install-engine", async \(event, [a-z]/i.test(main_js), "cài engine: KHÔNG nhận địa chỉ/đường dẫn từ cửa sổ giao diện");
+check(/ai-voice-load-model", async \(event, gender, index\)/.test(main_js) && /GENDERS\.indexOf\(gender\) < 0/.test(main_js), "nạp giọng: kiểm tra giới + chỉ số mẫu");
+check(/event\.sender\.send\("ai-voice-install-progress"/.test(main_js) && preload.indexOf('"ai-voice-install-progress"') >= 0, "tiến độ cài gửi đúng cửa sổ yêu cầu");
+["aiVoiceInstallEngine", "aiVoiceInstallCancel", "aiVoiceLoadModel", "onAiVoiceInstallProgress"].forEach((n) => check(preload.indexOf(n) >= 0 && setupJs.indexOf(n) >= 0, "preload + setupAiVoice.js có " + n));
+check(setupHtml.indexOf("276 MB") >= 0 && setupHtml.indexOf("SHA-256") >= 0, "Setup ghi rõ dung lượng và kiểm tra SHA-256 trước khi tải");
+check(setupJs.indexOf("asv-load") >= 0 && /📥 Nạp/.test(setupJs), "mỗi mẫu giọng có nút Nạp");
 
 console.log("AiVoiceWindow: " + pass + " pass, " + fail + " fail");
 process.exit(fail ? 1 : 0);

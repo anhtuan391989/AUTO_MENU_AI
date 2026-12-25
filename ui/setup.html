@@ -166,6 +166,10 @@
 
                     <div class="group-title" style="margin-top:10px;">Engine đổi giọng (.exe):</div>
                     <div id="asvExePath" class="status-text" style="margin-bottom:8px;">❌ Chưa thiết lập</div>
+                    <button id="asvInstall" class="setup-btn">⬇ Tải và cài bộ đổi giọng (~276 MB)</button>
+                    <button id="asvInstallCancel" class="setup-btn" style="display:none;">✖ Huỷ cài</button>
+                    <div class="hint-text" id="asvInstallProg" style="min-height:16px; margin:4px 0 8px;"></div>
+                    <p class="hint-text">Tự tải bản chính thức (b2332, DirectML) từ GitHub của tác giả, có kiểm tra mã SHA-256; cần khoảng 1,3 GB trống. Đã có sẵn bộ đổi giọng thì dùng nút bên dưới.</p>
                     <button id="asvPickExe" class="setup-btn">📂 Chọn file engine</button>
                     <button id="asvOpenWeb" class="setup-btn">🌐 Mở trang cài engine / nạp model</button>
                     <button id="asvRefresh" class="setup-btn">🔄 Làm mới danh sách ô giọng</button>
@@ -180,6 +184,7 @@
                         <div class="status-card"><span class="status-label">Cỡ khối (độ trễ khối)</span><span class="status-pill status-pill--dim" id="asvChunkPill">—</span></div>
                     </div>
 
+                    <p class="hint-text" style="margin-top:12px;">Nạp giọng: bấm <strong>📥 Nạp</strong> ở một mẫu, chọn file giọng .pth (giữ Ctrl để chọn thêm file .index nếu có). Menu tự đưa vào ô trống của engine và gán cho mẫu đó. Chỉ nạp giọng bạn có quyền sử dụng. Cần bấm KẾT NỐI trước.</p>
                     <div class="group-title" style="margin-top:12px;">Mẫu giọng Nam AI (tối đa 4): <button id="asvAddMale" class="setup-btn" style="float:right;">+ Thêm mẫu</button></div>
                     <div id="asvListMale" style="margin-top:6px;"></div>
                     <div class="group-title" style="margin-top:12px;">Mẫu giọng Nữ AI (tối đa 4): <button id="asvAddFemale" class="setup-btn" style="float:right;">+ Thêm mẫu</button></div>

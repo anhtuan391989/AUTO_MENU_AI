@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================
-   AI-VOICE-03 — Thẻ "Cài đặt giọng AI" trong Setup → tab AI (ui/setup.html, #asvCard).
+   AI-VOICE-04 — Thẻ "Cài đặt giọng AI" trong Setup → tab AI (ui/setup.html, #asvCard).
    Chỉ nói chuyện với main.js qua window.electronAPI (app/preload.js). Mọi chữ hiển thị đặt bằng textContent.
    Dùng CHUNG cấu hình app-settings.json > aiVoice với Bảng AI Giọng (chuột phải nút EXPAND):
    đổi ở đây thì Bảng AI tự cập nhật (và ngược lại) sau tối đa ~2 giây.
@@ -13,7 +13,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var MAX_VOICES = 4;
 
-    var needed = ["aiVoiceGetConfig", "aiVoiceSaveConfig", "aiVoiceStatus", "aiVoicePickExe", "aiVoiceOpenWeb", "aiVoiceResetVoices"];
+    var needed = ["aiVoiceGetConfig", "aiVoiceSaveConfig", "aiVoiceStatus", "aiVoicePickExe", "aiVoiceOpenWeb", "aiVoiceResetVoices", "aiVoiceInstallEngine", "aiVoiceInstallCancel", "aiVoiceLoadModel", "onAiVoiceInstallProgress"];
     if (!api || needed.some(function (n) { return typeof api[n] !== "function"; })) {
         $("asvMsg").textContent = "Ứng dụng chưa nạp bản mới. Hãy tắt hẳn AUTO MENU AI (kể cả dưới khay hệ thống) rồi mở lại.";
         Array.prototype.forEach.call(root.querySelectorAll("button, input, select"), function (b) { b.disabled = true; });
@@ -25,6 +25,7 @@
     var st = { up: false };
     var sigLists = "", sigTable = "";
     var resetArmed = null;
+    var loading = false;
 
     function say(text, ok) {
         var el = $("asvMsg");
@@ -95,16 +96,19 @@
             box.textContent = "";
             cfg.voices[g].forEach(function (v, i) {
                 var row = document.createElement("div");
-                row.style.cssText = "display:grid; grid-template-columns:1fr 170px 34px; gap:6px; margin-bottom:6px; align-items:center;";
+                row.style.cssText = "display:grid; grid-template-columns:1fr 150px 74px 34px; gap:6px; margin-bottom:6px; align-items:center;";
                 var name = document.createElement("input"); name.type = "text"; name.maxLength = 16; name.value = v.name; name.title = "Tên mẫu giọng (tối đa 16 ký tự)";
                 name.addEventListener("change", function () { editVoice(g, i, { name: name.value }); });
                 var sel = document.createElement("select"); sel.title = "Ô giọng trong bộ đổi giọng";
                 fillSlotSelect(sel, v.slot);
                 sel.addEventListener("change", function () { editVoice(g, i, { slot: sel.value === "" ? null : Number(sel.value) }); });
+                var load = document.createElement("button"); load.className = "setup-btn asv-load"; load.textContent = "📥 Nạp"; load.title = "Nạp file giọng (.pth) vào engine và gán cho mẫu này";
+                load.disabled = loading;
+                load.addEventListener("click", function () { loadModel(g, i); });
                 var del = document.createElement("button"); del.className = "setup-btn"; del.textContent = "✕"; del.title = "Xoá mẫu giọng này";
                 del.disabled = cfg.voices[g].length <= 1;
                 del.addEventListener("click", function () { removeVoice(g, i); });
-                row.appendChild(name); row.appendChild(sel); row.appendChild(del);
+                row.appendChild(name); row.appendChild(sel); row.appendChild(load); row.appendChild(del);
                 box.appendChild(row);
             });
             $(g === "male" ? "asvAddMale" : "asvAddFemale").disabled = cfg.voices[g].length >= MAX_VOICES;
@@ -227,6 +231,48 @@
             render();
         }).catch(function () { inflight--; say("Không lưu được.", false); });
     });
+
+    // ---- Nạp giọng vào engine ----
+    function loadModel(g, i) {
+        if (loading) return;
+        loading = true; resetSigs(); renderLists();
+        say("Đang nạp giọng... chọn file trong hộp thoại, rồi chờ (có thể mất vài chục giây).", true);
+        inflight++;
+        api.aiVoiceLoadModel(g, i).then(function (r) {
+            inflight--; loading = false;
+            if (r && r.canceled) { say("", true); }
+            else if (r && r.ok) { adopt(r); say("Đã nạp giọng \"" + r.name + "\" vào ô " + r.slot + (r.hasIndex ? " (kèm .index)" : "") + " và gán cho mẫu này.", true); }
+            else say((r && r.error) || "Không nạp được giọng.", false);
+            resetSigs(); render(); refresh();
+        }).catch(function () { inflight--; loading = false; say("Không nạp được giọng.", false); resetSigs(); render(); });
+    }
+
+    // ---- Tự tải + cài bộ đổi giọng ----
+    var installing = false;
+    function setInstallUi(on) {
+        installing = on;
+        $("asvInstall").disabled = on;
+        $("asvInstallCancel").style.display = on ? "" : "none";
+    }
+    function mb(n) { return Math.round(n / 1048576); }
+    api.onAiVoiceInstallProgress(function (p) {
+        if (!p || !installing) return;
+        var t = p.text || "";
+        if (p.phase === "download" && p.total) t = "Đang tải: " + Math.min(100, Math.floor((p.received / p.total) * 100)) + "% (" + mb(p.received) + "/" + mb(p.total) + " MB)";
+        $("asvInstallProg").textContent = t;
+    });
+    $("asvInstall").addEventListener("click", function () {
+        if (installing) return;
+        setInstallUi(true); $("asvInstallProg").textContent = "Chọn thư mục để cài..."; say("");
+        api.aiVoiceInstallEngine().then(function (r) {
+            setInstallUi(false);
+            if (r && r.canceled) { $("asvInstallProg").textContent = ""; return; }
+            if (r && r.ok) { adopt(r); $("asvInstallProg").textContent = r.alreadyInstalled ? "Đã có sẵn bộ đổi giọng ở thư mục đó, đã chọn làm engine." : "Đã cài xong và chọn làm engine."; say("Xong. Giờ bấm KẾT NỐI trong Bảng AI Giọng.", true); }
+            else { $("asvInstallProg").textContent = ""; say((r && r.error) || "Không cài được.", false); }
+            resetSigs(); render();
+        }).catch(function () { setInstallUi(false); $("asvInstallProg").textContent = ""; say("Không cài được.", false); });
+    });
+    $("asvInstallCancel").addEventListener("click", function () { api.aiVoiceInstallCancel().catch(function () {}); $("asvInstallProg").textContent = "Đang huỷ..."; });
 
     // Reset mẫu: bấm 2 lần (lần 2 trong 4 giây) để tránh xoá nhầm
     $("asvReset").addEventListener("click", function () {

@@ -1,6 +1,6 @@
 "use strict";
 
-// AI-VOICE-03 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
+// AI-VOICE-04 — kiểm tra core/integration/VoiceChangerClient.js bằng MÁY CHỦ GIẢ (http thật trên 127.0.0.1, cổng ngẫu nhiên).
 // Không cần bộ đổi giọng thật, không cần Electron. Chạy: node tests/unit/VoiceChangerClient.verify.js
 
 const fs = require("fs");
@@ -286,6 +286,79 @@ class FakeChild extends EventEmitter {
     const ctlF = VC.createController({ client: VC.createClient({ port: F.port }), fs, log: () => {} });
     cx = await ctlF.connect(cfg);
     check(cx.ok === false && cx.needDevices === true && /Cài đặt thiết bị/.test(cx.error), "bật âm thanh thất bại => hướng dẫn chọn thiết bị (needDevices)");
+
+    // ===== 9. nạp giọng: tải file lên + /load_model ==========================
+    check(VC.safeRemoteName("C:\\Giọng Của Tôi\\Nữ Đẹp (v2).PTH") === "Nu_Dep_v2_.pth" || /^[A-Za-z0-9._-]+\.pth$/.test(VC.safeRemoteName("C:\\x\\Nữ Đẹp (v2).PTH")), "safeRemoteName: bỏ dấu/ký tự lạ, giữ đuôi (chữ thường)");
+    check(VC.safeRemoteName("///") === "model" && VC.safeRemoteName("a/../b.index") === "b.index", "safeRemoteName: không cho thư mục / tên rỗng");
+    const mdir = fs.mkdtempSync(path.join(os.tmpdir(), "aivoice-model-"));
+    const pth = path.join(mdir, "Nữ Ngọt.pth"), idx = path.join(mdir, "added.index"), junk = path.join(mdir, "a.txt");
+    const pthBytes = Buffer.alloc(300000, 7); pthBytes.write("ĐẦU-CUỐI", 100, "utf-8");
+    fs.writeFileSync(pth, pthBytes); fs.writeFileSync(idx, "index-bytes"); fs.writeFileSync(junk, "x");
+    check(VC.classifyModelFiles([pth, idx], fs).ok === true && VC.classifyModelFiles([pth], fs).indexPath === null, "classify: 1 giọng (+ 1 index) hợp lệ");
+    check(VC.classifyModelFiles([], fs).ok === false && VC.classifyModelFiles([idx], fs).ok === false && VC.classifyModelFiles([pth, junk], fs).ok === false && VC.classifyModelFiles([pth, pth.replace(".pth", "2.pth")], fs).ok === false, "classify: thiếu giọng / file lạ / 2 file giọng => từ chối");
+    check(VC.classifyModelFiles([path.join(mdir, "khongco.pth")], fs).ok === false, "classify: file không tồn tại => từ chối");
+    check(VC.pickFreeSlot({ modelSlots: [{ voiceChangerType: "RVC" }, { voiceChangerType: null }, { voiceChangerType: null }] }) === 1 && VC.pickFreeSlot({ modelSlots: [{ voiceChangerType: "RVC" }, { voiceChangerType: "None" }] }) === 1 && VC.pickFreeSlot({ modelSlots: [{ voiceChangerType: "RVC" }] }) === 1 && VC.pickFreeSlot({}) === null, "pickFreeSlot: ô trống đầu tiên; hết ô thì ô kế; không có danh sách => null");
+
+    function makeLoaderServer(o) {
+        const opt = o || {};
+        const rec = { uploads: [], loads: [], order: [] };
+        const slots = [{ slotIndex: 0, voiceChangerType: "RVC", name: "Cu" }, { slotIndex: 1, voiceChangerType: null, name: "" }, { slotIndex: 2, voiceChangerType: null, name: "" }];
+        const server = http.createServer((req, res) => {
+            const chunks = [];
+            req.on("data", (c) => chunks.push(c));
+            req.on("end", () => {
+                const body = Buffer.concat(chunks);
+                if (req.method === "GET" && req.url === "/info") { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ status: "OK", modelSlots: slots })); return; }
+                if (req.url === "/upload_file") {
+                    const ct = req.headers["content-type"] || "";
+                    const b = (ct.match(/boundary=(.+)$/) || [])[1];
+                    const parts = body.toString("latin1").split("--" + b).filter((x) => /Content-Disposition/.test(x));
+                    const rec1 = { ctLen: Number(req.headers["content-length"]), bodyLen: body.length };
+                    parts.forEach((part) => {
+                        const name = (part.match(/name="([^"]+)"/) || [])[1];
+                        const data = part.slice(part.indexOf("\r\n\r\n") + 4, part.length - 2);
+                        if (name === "filename") rec1.filename = Buffer.from(data, "latin1").toString("utf-8");
+                        if (name === "file") { rec1.file = Buffer.from(data, "latin1"); rec1.fileFilename = (part.match(/filename="([^"]*)"/) || [])[1]; }
+                    });
+                    rec.uploads.push(rec1); rec.order.push("upload");
+                    res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ status: "OK" })); return;
+                }
+                if (req.url === "/load_model") {
+                    const p = new URLSearchParams(body.toString("utf-8"));
+                    const params = JSON.parse(p.get("params"));
+                    rec.loads.push({ slot: p.get("slot"), isHalf: p.get("isHalf"), params }); rec.order.push("load");
+                    if (!opt.neverFill) setTimeout(() => { slots[Number(p.get("slot"))] = { slotIndex: Number(p.get("slot")), voiceChangerType: "RVC", name: opt.slotName || "Nu_Ngot" }; }, opt.fillDelay || 120);
+                    res.setHeader("Content-Type", "application/json"); res.end("null"); return;
+                }
+                res.statusCode = 404; res.end("{}");
+            });
+        });
+        return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, port: server.address().port, rec })));
+    }
+    const L = await makeLoaderServer();
+    const ctlL = VC.createController({ client: VC.createClient({ port: L.port }), fs, loadPollMs: 40, loadWaitMs: 4000, log: () => {} });
+    let lr = await ctlL.loadModel([pth, idx]);
+    check(lr.ok === true && lr.slot === 1 && lr.name === "Nu_Ngot" && lr.hasIndex === true, "loadModel: nạp vào ô trống đầu tiên (1), trả tên model từ engine | " + JSON.stringify(lr));
+    check(L.rec.order.join(",") === "upload,upload,load", "loadModel: tải giọng -> tải index -> /load_model");
+    const u0 = L.rec.uploads[0];
+    check(u0.filename === u0.fileFilename && /^[A-Za-z0-9._-]+\.pth$/.test(u0.filename) && u0.file.equals(pthBytes), "upload: tên file an toàn, nội dung đúng từng byte (300 KB), Content-Length khớp");
+    check(u0.ctLen === u0.bodyLen, "upload: Content-Length đúng bằng dung lượng thực gửi");
+    check(L.rec.uploads[1].filename.endsWith(".index") && L.rec.uploads[1].file.toString() === "index-bytes", "upload index đúng");
+    const ld = L.rec.loads[0];
+    check(ld.slot === "1" && ld.isHalf === "false" && ld.params.voiceChangerType === "RVC" && ld.params.slot === 1 && ld.params.isSampleMode === false && ld.params.sampleId === "", "load_model: slot, isHalf, voiceChangerType RVC, không phải chế độ mẫu");
+    check(ld.params.files.length === 2 && ld.params.files[0].kind === "rvcModel" && ld.params.files[0].dir === "" && ld.params.files[1].kind === "rvcIndex" && ld.params.files[0].name === u0.filename, "load_model: danh sách file đúng kind/dir/tên đã tải");
+    await closeServer(L);
+
+    const L2 = await makeLoaderServer({ neverFill: true });
+    const ctlL2 = VC.createController({ client: VC.createClient({ port: L2.port }), fs, loadPollMs: 30, loadWaitMs: 300, log: () => {} });
+    lr = await ctlL2.loadModel([pth]);
+    check(lr.ok === false && /chưa nạp xong/.test(lr.error) && L2.rec.loads[0].params.files.length === 1, "engine không nạp (trả 200 nhưng ô vẫn trống) => báo lỗi, chỉ gửi file giọng");
+    await closeServer(L2);
+    lr = await VC.createController({ client: deadClient, fs, log: () => {} }).loadModel([pth]);
+    check(lr.ok === false && /chưa chạy/.test(lr.error), "engine chưa chạy => báo bấm KẾT NỐI trước");
+    lr = await ctlL.loadModel([junk]);
+    check(lr.ok === false, "file sai loại => từ chối trước khi gửi");
+    fs.rmSync(mdir, { recursive: true, force: true });
 
     // ===== dọn ===========================================================
     await closeServer(S); await closeServer(fakeSrv); await closeServer(F);
