@@ -27,7 +27,7 @@ function rig(opts = {}) {
     };
     return r;
 }
-const SIL = () => -80, MUS = () => -25, NOISE = (t) => -62 + 4 * Math.sin(t * 7);
+const SIL = () => -80, MUS = () => -25, NOISE = (t) => -74 + 4 * Math.sin(t * 7);
 (async () => {
     console.log('=== FxAutoA01 (synthetic) ===');
     let r = rig(); await r.run(10, SIL);
@@ -40,11 +40,11 @@ const SIL = () => -80, MUS = () => -25, NOISE = (t) => -62 + 4 * Math.sin(t * 7)
     await r.run(10, SIL); ok(r.calls.length === 2 && r.calls[1].target === false, `5. Im lặng ≥1 s → OFF đúng 1 lần (${r.calls.length})`);
     await r.run(20, SIL); ok(r.calls.length === 2, '   im lặng tiếp → không gửi lặp');
     await r.run(5, MUS); ok(r.calls.length === 3 && r.calls[2].target === true, '6. Nhạc phát lại → ON');
-    // 7. dao động quanh ngưỡng: -48 (giữa off -52 và on -45) → trạng thái không đổi
+    // 7. dao động quanh ngưỡng: -64 (giữa off -68 và on -60) → trạng thái không đổi
     r = rig(); await r.run(5, SIL); await r.run(10, MUS); const n0 = r.calls.length;
-    await r.run(40, (t) => -48.5 + 3 * Math.sin(t * 9)); ok(r.calls.length === n0, `7. Dao động quanh ngưỡng (trong dải hysteresis) → không bật/tắt (${r.calls.length - n0} lệnh thêm)`);
-    r = rig(); await r.run(60, (t) => -48.5 + 3 * Math.sin(t * 9)); ok(r.calls.length === 0, '   từ im lặng, dao động trong dải hysteresis → không bật');
-    r = rig(); await r.run(60, NOISE); ok(r.calls.length === 0, '8. Nhiễu nền -62±4 dBFS → không chuyển trạng thái giả');
+    await r.run(40, (t) => -64 + 3 * Math.sin(t * 9)); ok(r.calls.length === n0, `7. Dao động quanh ngưỡng (trong dải hysteresis) → không bật/tắt (${r.calls.length - n0} lệnh thêm)`);
+    r = rig(); await r.run(60, (t) => -64 + 3 * Math.sin(t * 9)); ok(r.calls.length === 0, '   từ im lặng, dao động trong dải hysteresis → không bật');
+    r = rig(); await r.run(60, NOISE); ok(r.calls.length === 0, '8. Nhiễu nền -74±4 dBFS → không chuyển trạng thái giả');
     r = rig(); await r.run(5, SIL); await r.run(10, MUS); const spike = r.calls.length;
     await r.run(15, (t) => (Math.floor(t * 2) % 5 === 0 && (t * 1000 % 100) < 16 ? -30 : -80)); ok(r.calls.length <= spike + 1 && r.calls.length >= spike, `xung lẻ xen im lặng: OFF tối đa 1 lần, không dao động (${r.calls.length - spike} lệnh thêm)`);
     // 9. lỗi MIDI

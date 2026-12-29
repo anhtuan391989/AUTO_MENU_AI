@@ -82,8 +82,9 @@ const OLD = (L) => L.dbfs, NEW = (L) => L.dbfsFloat;
     ok(tOn !== null && tOn <= 1000 && r.fx === true, `7. (mới) nhạc quay lại → BẬT sau ${tOn} ms (≤ 1000)`);
     // 8. Nhạc nhỏ nhưng thật (-35 dBFS) vẫn giữ FX BẬT (không tắt nhầm) ; -55 dBFS (dưới ngưỡng tắt) → tắt
     r = rig(NEW); await r.run(3, 'noise', -76); await r.run(5, 'sine', -30); ok(r.fx === true, '8a. Nhạc -30 dBFS → BẬT');
-    await r.run(20, 'sine', -48); ok(r.fx === true, '8b. Nhạc nhỏ -48 dBFS (trong dải trễ -52…-45) → giữ nguyên BẬT, không chập chờn');
-    await r.run(3, 'sine', -60); ok(r.fx === false, '8c. Xuống -60 dBFS (< ngưỡng tắt -52) → TẮT');
+    await r.run(20, 'sine', -55); ok(r.fx === true, '8b. Nhạc nhỏ -55 dBFS (FX-QUIET-MUSIC-01) → vẫn BẬT');
+    await r.run(20, 'sine', -64); ok(r.fx === true, '8b2. -64 dBFS (trong dải trễ -68…-60) → giữ nguyên BẬT, không chập chờn');
+    await r.run(3, 'sine', -74); ok(r.fx === false, '8c. Xuống -74 dBFS (< ngưỡng tắt -68) → TẮT');
     // 9. Mic: Auto FX không có đường nhận mức mic → mic to không đổi gì
     r = rig(NEW); await r.run(3, 'noise', -76); /* mic -10 dBFS không được nạp vào controller */ await r.run(30, 'noise', -76);
     ok(r.fx === false && r.calls.length === 0, '9. Mic hoạt động (không nạp vào controller) + hệ thống im lặng → FX không bật');
