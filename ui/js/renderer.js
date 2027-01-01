@@ -2738,6 +2738,7 @@ function dispatchNowPlayingPayload(payload) {
     }
 
     if (__songChangedTune) __tuneOnSongChange(payload); // TUNE-ON-LOCK-01: chạy SAU khi AI/Database đã được reset cho bài mới
+    if (__songChangedTune && typeof __toneMemoryOnSong === "function") __toneMemoryOnSong(payload); // TONE-MEMORY-01
 
 }
 
@@ -2868,6 +2869,11 @@ function __holdManualKey(reason) {
 }
 // Đổi bài: trả Key tay + Mod tay về tự động (cancelManualOverride() đã tắt cờ Manual ngay trước đó).
 function __releaseManualKeyForNewSong() {
+    // TONE-MEMORY-01: đổi bài phải về tone gốc, kể cả phần AI đã tự dịch ở bài trước (đặt 0 TRƯỚC khi tắt MOD tay).
+    if (typeof aiSemitoneOffset !== "undefined" && aiSemitoneOffset !== 0) {
+        aiSemitoneOffset = 0;
+        if (!isManualOverrideActive()) sendToneTarget(0);
+    }
     keySource.manual.selectedKey = null;
     if (keySelector) keySelector.value = "AI Key Detect";
     if (typeof isManualOverrideActive === "function" && isManualOverrideActive() && typeof turnManualOverrideOff === "function") turnManualOverrideOff();
@@ -3233,7 +3239,7 @@ function turnManualOverrideOff() {
     // MANUAL-KEY-MOD-RESTORE-01: trả SoundShifter về 0 (đúng phần đã dịch tay) TRƯỚC khi tắt nguồn, để lần bật MOD sau không mang theo tone cũ.
     // MOD-MIDI-RESET-01: MOD OFF -> SoundShifter về mặc định bằng lệnh TUYỆT ĐỐI (Semitones 0 rồi Bypass BẬT), không dùng độ lệch tương đối nữa.
     manualToneOffset = 0; manualToneSet = false; soundShifterApplied = 0;
-    Promise.all([
+    window.__modOffDone = Promise.all([ // TONE-MEMORY-01: cho phần "nhớ tone" đợi trả xong rồi mới áp lại
         resetSoundShifterToDefault(),
         sendToneTarget(aiSemitoneOffset), // TASK AI-ALG-04 (D8): aiSemitoneOffset là TUYỆT ĐỐI so với Key gốc -> đưa Auto-Tune về đúng offset, không gửi tương đối sai
     ]).then(([shifterResult, autotuneResult]) => {
@@ -5077,3 +5083,121 @@ try { if (__akTempOn() || __comboOn()) __akLoadEngine(); } catch (e) { /* bỏ q
 })();
 // KEY-SERVER-SENT-NOTE-01 end
 
+// TONE-MEMORY-01 begin
+// Nhớ tăng/giảm tone theo TỪNG BÀI, lưu trong file cài đặt của RIÊNG MÁY NÀY (không gửi lên Server).
+// Bấm SET -> nhớ (SET về 0 -> quên). Phát lại bài đó: Menu tự bật MOD và SET (MOD vẫn tự tắt sau 5 phút như cũ).
+// Chuột phải nút MOD ON/OFF -> bỏ tích "Tự áp dụng" (mặc định BẬT) thì chỉ chọn sẵn tone, người dùng bấm SET.
+const TONE_MEMORY_MAX = 2000;       // quá số này thì bỏ bài lâu nhất không SET
+const TONE_MEMORY_DELAY_MS = 2000;  // đợi bài ổn định (bỏ qua bấm chuyển bài liên tục)
+let __toneMemorySong = "";          // bài đang phát ("" = không có)
+let __toneMemoryTimer = null;
+
+function toneMemorySongId(payload) {
+    const clean = (v) => String(v || "").normalize("NFC").toLowerCase()
+        .replace(/\s*-\s*youtube(\s+music)?\s*$/, "").replace(/\s+/g, " ").trim();
+    const title = clean(payload && payload.title);
+    return title ? title + "|" + clean(payload.artist) : "";
+}
+function toneMemoryGet(id) {
+    const all = getSetting("songToneMemory", null);
+    const v = all && id ? all[id] : 0;
+    return Number.isInteger(v) && v >= -10 && v <= 10 ? v : 0;
+}
+function toneMemoryPut(id, tone) {
+    if (!id) return;
+    const all = { ...(getSetting("songToneMemory", null) || {}) };
+    delete all[id]; // xoá rồi thêm lại để bài vừa SET nằm cuối danh sách
+    if (tone) all[id] = tone;
+    const ids = Object.keys(all);
+    ids.slice(0, Math.max(0, ids.length - TONE_MEMORY_MAX)).forEach((k) => delete all[k]);
+    setSetting("songToneMemory", all);
+}
+function toneMemoryAutoOn() { return getSetting("toneMemoryAuto", true) === true; } // mặc định BẬT: tự động hoàn toàn
+function toneMemoryLabel(tone) { return (tone > 0 ? "+" : "") + tone; }
+
+async function toneMemoryApply(id) {
+    try { await window.__modOffDone; } catch (e) { /* lỗi trả quyền đã được báo ở ô MOD */ }
+    if (id !== __toneMemorySong || manualToneSet) return; // đã đổi bài, hoặc người dùng đã tự SET
+    const tone = toneMemoryGet(id);
+    if (!tone) return;
+    if (__serverTimelinePlan) return; // bài có đoạn đổi tone từ Server: giữ nguyên chức năng cũ, không tự chen vào
+    const select = document.getElementById("toneSelector");
+    if (toneMemoryAutoOn()) {
+        if (!isManualOverrideActive()) document.getElementById("modPowerBtn")?.click();
+        if (select) select.value = toneMemoryLabel(tone);
+        document.getElementById("applyToneBtn")?.click();
+        return;
+    }
+    if (select && isManualOverrideActive()) select.value = toneMemoryLabel(tone);
+    const status = document.getElementById("modStatus");
+    if (status) status.textContent = "NHỚ " + toneMemoryLabel(tone);
+}
+
+function __toneMemoryOnSong(payload) {
+    __toneMemorySong = toneMemorySongId(payload);
+    clearTimeout(__toneMemoryTimer);
+    const id = __toneMemorySong;
+    if (id && toneMemoryGet(id)) __toneMemoryTimer = setTimeout(() => toneMemoryApply(id), TONE_MEMORY_DELAY_MS);
+}
+
+function initToneMemory() {
+    const power = document.getElementById("modPowerBtn");
+    const apply = document.getElementById("applyToneBtn");
+    if (!power || !apply || document.getElementById("toneMemoryCard")) return;
+
+    apply.addEventListener("click", () => { // chạy SAU handler SET gốc
+        if (!isManualOverrideActive()) return;
+        const tone = parseInt(document.getElementById("toneSelector")?.value, 10) || 0;
+        toneMemoryPut(__toneMemorySong, tone);
+    });
+    power.addEventListener("click", () => { // bật MOD tay: chọn sẵn tone đã nhớ (chưa gửi)
+        const tone = toneMemoryGet(__toneMemorySong);
+        const select = document.getElementById("toneSelector");
+        if (tone && select && isManualOverrideActive()) select.value = toneMemoryLabel(tone);
+    });
+
+    const card = document.createElement("div");
+    card.id = "toneMemoryCard";
+    card.style.cssText = "position:fixed;display:none;z-index:3000;background:#081523;border:1px solid #1f3a57;border-radius:8px;padding:8px 12px;color:#cfe3f7;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5);";
+    const label = document.createElement("label");
+    label.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
+    const auto = document.createElement("input");
+    auto.type = "checkbox";
+    auto.id = "toneMemoryAutoChk";
+    const text = document.createElement("span");
+    text.textContent = " Tự áp dụng tone đã nhớ";
+    label.appendChild(auto);
+    label.appendChild(text);
+    const forget = document.createElement("button");
+    forget.type = "button";
+    forget.id = "toneMemoryForgetBtn";
+    forget.textContent = "Quên tone bài này";
+    forget.style.cssText = "display:block;margin-top:8px;width:100%;cursor:pointer;";
+    card.appendChild(label);
+    card.appendChild(forget);
+    document.body.appendChild(card);
+
+    const popup = createPopupAutoHide(card, () => { card.style.display = "none"; });
+    const hide = () => { card.style.display = "none"; popup.disarm(); };
+    auto.addEventListener("change", () => setSetting("toneMemoryAuto", auto.checked));
+    forget.addEventListener("click", () => { toneMemoryPut(__toneMemorySong, 0); hide(); });
+    power.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if (card.style.display !== "none") { hide(); return; }
+        auto.checked = toneMemoryAutoOn();
+        forget.disabled = !toneMemoryGet(__toneMemorySong);
+        card.style.display = "block";
+        const r = power.getBoundingClientRect();
+        const w = card.offsetWidth, h = card.offsetHeight;
+        card.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + "px";
+        card.style.top = (r.top - h - 6 < 4 ? r.bottom + 6 : r.top - h - 6) + "px";
+        popup.arm();
+    });
+    document.addEventListener("mousedown", (e) => {
+        if (card.contains(e.target) || (e.target && e.target.closest && e.target.closest("#modPowerBtn"))) return;
+        hide();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+}
+initToneMemory();
+// TONE-MEMORY-01 end

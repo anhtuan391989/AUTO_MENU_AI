@@ -196,6 +196,8 @@
     ["Đang tắt SoundShifter & trả quyền cho AI...", "Turning off SoundShifter & handing control back to AI..."],
     ["⚠️ Lỗi trả quyền cho AI — kiểm tra Auto-Tune/SoundShifter", "⚠️ Error handing control back to AI — check Auto-Tune/SoundShifter"],
     ["⚠️ Lỗi bật SoundShifter", "⚠️ SoundShifter enable error"],
+    ["Tự áp dụng tone đã nhớ", "Auto apply remembered tone"],
+    ["Quên tone bài này", "Forget this song's tone"],
     ["⚠️ Lỗi gửi Mod (AI)", "⚠️ MOD send error (AI)"],
     ["AI Dò Key: ĐANG NGHE", "AI Detect: LISTENING"],
     ["THỜI LƯỢNG BÀI", "SONG DURATION"],
