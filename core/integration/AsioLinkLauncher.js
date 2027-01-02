@@ -160,6 +160,9 @@ const AMWIN_CS = [
   'public static string ClickAt(string re, double fx, double fy){ int n; IntPtr hh=Pick(re,out n); if(hh==IntPtr.Zero) return "NOWIN"; PT p=PanelPt(hh,fx,fy); Click(p.X,p.Y); return p.X+","+p.Y; }',
   'public static string Mark(string re, double fx, double fy){ int n; IntPtr hh=Pick(re,out n); if(hh==IntPtr.Zero) return "NOWIN"; PT p=PanelPt(hh,fx,fy); IntPtr dc=GetDC(IntPtr.Zero); uint c=GetPixel(dc,p.X,p.Y); ReleaseDC(IntPtr.Zero,dc); return (int)(c&255)+","+(int)((c>>8)&255)+","+(int)((c>>16)&255); }',
   'public static bool HasDlg(){ int n; return Pick("^Select ASIO Driver$",out n)!=IntPtr.Zero; }',
+ 'public static string RetryDlg(){ return FindRetry(true); }',
+  'public static string SeeRetryDlg(){ return FindRetry(false); }',
+  'static string FindRetry(bool click){ string res="NF"; EnumWindows(delegate(IntPtr h, IntPtr l){ if(ClassOf(h)!="#32770" || !IsWindowVisible(h)) return true; string t=Title(h); if(t==null || t.IndexOf("Studio Pro")<0) return true; IntPtr b=Child(h,"BUTTON","Retry"); if(b==IntPtr.Zero) return true; if(click) PostMessage(b,0xF5,IntPtr.Zero,IntPtr.Zero); res="OK:"+t; return false; }, IntPtr.Zero); return res; }',
   'public static string Choose(string name){ int n; IntPtr d=Pick("^Select ASIO Driver$",out n); if(d==IntPtr.Zero) return "NODLG"; IntPtr cb=Child(d,"COMBOBOX",null); if(cb==IntPtr.Zero) return "NOCOMBO";',
   ' string chosen=name; long r=0;',
   ' if(string.IsNullOrEmpty(name)){ int cnt=(int)SendMessage(cb,0x146,IntPtr.Zero,IntPtr.Zero); int cur=(int)SendMessage(cb,0x147,IntPtr.Zero,IntPtr.Zero); List<string> items=new List<string>();',
@@ -254,6 +257,76 @@ async function pickDriver(name, deps) {
       });
     });
   } catch (e) { return { ok: false, reason: 'pick-error', message: String((e && e.message) || e) }; }
+}
+
+// ---- ASIO-LINK-06 — Tự bấm "Retry" trong hộp lỗi của DAW ("The audio device Link Pro could not be initialized") ----
+// Hộp lỗi là MessageBox Windows chuẩn (class #32770, tiêu đề chứa "Studio Pro", có nút Retry/Cancel):
+// tìm nút Retry và gửi BM_CLICK (0xF5). KHÔNG bấm chuột mù, không đụng hộp thoại của app khác.
+const RETRY_PS = [
+  "$ErrorActionPreference='Stop'",
+  "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8",
+  "try {",
+  "Add-Type -TypeDefinition '" + AMWIN_CS + "'",
+  "[AmWin]::RetryDlg()",
+  "} catch { 'ERR:'+$_.Exception.Message }"
+].join('\n');
+const CHECK_PS = RETRY_PS.replace('[AmWin]::RetryDlg()', '[AmWin]::SeeRetryDlg()'); // chỉ nhìn hộp lỗi, KHÔNG bấm
+function parseRetryOutput(out) {
+  const t = String(out || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
+  if (/^OK:/.test(t)) return { clicked: true };
+  if (/^NF/.test(t)) return { clicked: false };
+  return { clicked: false, error: t || 'Không có kết quả từ PowerShell.' };
+}
+function retryOnce(deps, script) {
+  return new Promise((resolve) => {
+    try {
+      runPs(script || RETRY_PS, deps, 15000, (err, stdout) => {
+        if (err && !stdout) { resolve({ clicked: false, error: 'Không chạy được PowerShell: ' + ((err && err.message) || err) }); return; }
+        resolve(parseRetryOutput(stdout));
+      });
+    } catch (e) { resolve({ clicked: false, error: String((e && e.message) || e) }); }
+  });
+}
+// ---- ASIO-LINK-06 — 1 NÚT TỰ SỬA TOÀN BỘ: chọn driver (Pick driver -> OK) rồi tự bấm Retry hộp lỗi của DAW,
+// lặp đến khi hộp lỗi biến mất (audio chạy lại) hoặc hết số lần thử. Không bao giờ throw: luôn trả { ok, message, ... }.
+const AFTER_PICK_WAIT_MS = 4000; // chờ DAW phản ứng sau khi OK (hộp lỗi có thể xuất hiện trễ)
+const AFTER_RETRY_WAIT_MS = 3000; // chờ DAW khởi tạo lại audio sau mỗi lần Retry
+const RETRY_MAX = 5;
+async function autoFix(name, deps) {
+  try {
+    if (!isWin(deps)) return { ok: false, reason: 'not-windows', message: 'Chỉ chạy được trên Windows.' };
+    const sleep = (deps && deps.sleep) || ((ms) => new Promise((r) => setTimeout(r, ms)));
+    const steps = [];
+    const picked = await pickDriver(name, deps);
+    steps.push('driver: ' + (picked.ok ? picked.message : 'LỖI — ' + picked.message));
+    if (!picked.ok) return { ok: false, reason: 'pick-failed', message: 'Chưa chọn được driver nên dừng: ' + (picked.message || '') };
+    await sleep((deps && deps.afterPickMs) != null ? deps.afterPickMs : AFTER_PICK_WAIT_MS);
+    const max = (deps && deps.retryMax) != null ? deps.retryMax : RETRY_MAX;
+    let clicks = 0;
+    // Không kiểm tra được hộp lỗi thì KHÔNG được báo thành công
+    const checkFailed = (err) => ({ ok: false, reason: 'retry-error', clicks, message: 'Đã chọn driver nhưng không kiểm tra được hộp lỗi của DAW (' + err + '). Hãy nhìn DAW: nếu còn hộp lỗi thì bấm Retry bằng tay.' });
+    for (let i = 0; i <= max; i++) {
+      // vòng cuối (i === max) chỉ nhìn xem lần Retry thứ max đã sửa xong chưa
+      const r = await retryOnce(deps, i < max ? RETRY_PS : CHECK_PS);
+      if (r.error) return checkFailed(r.error);
+      if (!r.clicked) {
+        return {
+          ok: true, clicks,
+          message: (clicks
+            ? 'Đã chọn driver và bấm Retry ' + clicks + ' lần — hộp lỗi đã hết, audio chạy lại.'
+            : 'Đã chọn driver xong. Không thấy hộp lỗi của DAW — audio có vẻ đã chạy.')
+            + ' Nếu vẫn chưa có tiếng: bấm "Khởi động lại + mở bảng" rồi bấm lại nút này.'
+        };
+      }
+      if (i === max) break;
+      clicks++;
+      await sleep((deps && deps.afterRetryMs) != null ? deps.afterRetryMs : AFTER_RETRY_WAIT_MS);
+    }
+    return {
+      ok: false, reason: 'still-failing', clicks,
+      message: 'Đã chọn driver và bấm Retry ' + clicks + ' lần nhưng hộp lỗi vẫn còn. Hãy: (1) tắt phần mềm khác đang giữ card (ASIO4ALL/OBS/Zoom...), (2) bấm "Khởi động lại + mở bảng", (3) bấm lại nút này.'
+    };
+  } catch (e) { return { ok: false, reason: 'error', message: String((e && e.message) || e) }; }
 }
 
 // ---- Liệt kê card âm thanh ASIO có trên máy (Registry HKLM\SOFTWARE\ASIO, cả WOW6432Node) để chọn ngay trong Setup ----
@@ -354,4 +427,4 @@ async function restart(p, deps) {
   } catch (e) { return { ok: false, reason: 'error', message: String((e && e.message) || e) }; }
 }
 
-module.exports = { runPs, validate, open, restart, killByName, showPanel, pollShow, parseTrayOutput, pickDriver, listDrivers, parseRegDrivers, pickPs, parsePickOutput, safeDriverName, DEFAULT_DRIVER, TRAY_PS, PROTECTED };
+module.exports = { runPs, validate, open, restart, killByName, showPanel, pollShow, parseTrayOutput, pickDriver, listDrivers, parseRegDrivers, pickPs, parsePickOutput, safeDriverName, DEFAULT_DRIVER, TRAY_PS, PROTECTED, RETRY_PS, CHECK_PS, retryOnce, parseRetryOutput, autoFix };

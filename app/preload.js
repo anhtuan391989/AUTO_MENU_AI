@@ -215,6 +215,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     asioLinkRestart: () => ipcRenderer.invoke("asio-link-restart"),
     asioLinkDrivers: () => ipcRenderer.invoke("asio-link-drivers"), // ASIO-LINK-05: danh sách card ASIO trong máy
     asioLinkPick: () => ipcRenderer.invoke("asio-link-pick"), // ASIO-LINK-04: tự bấm Pick driver + chọn driver + OK
+    asioLinkAutoFix: () => ipcRenderer.invoke("asio-link-autofix"), // ASIO-LINK-06: 1 nút tự sửa toàn bộ (Pick driver -> OK -> tự bấm Retry hộp lỗi DAW -> lặp tới khi hết)
     asioLinkShow: () => ipcRenderer.invoke("asio-link-show"), // ASIO-LINK-02: bấm icon ASIO Link Pro ở khay để hiện bảng
     adminAuthChangePassword: (currentPassword, newPassword) =>
         ipcRenderer.invoke("admin-auth-change-password", { currentPassword, newPassword }),

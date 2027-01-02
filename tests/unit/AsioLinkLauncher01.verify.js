@@ -132,5 +132,48 @@ function deps(o) {
   ok((await L.listDrivers({ platform: 'linux' })).ok === false, 'listDrivers: không phải Windows -> từ chối');
   const { execSync } = require('child_process'); let h = ''; try { h = execSync('git diff --name-only -- ui/setup.html ui/index.html ui/css', { cwd: ROOT }).toString().trim(); } catch (e) { /* */ }
   ok(h === '', 'KHÔNG sửa HTML/CSS');
+  // ---- ASIO-LINK-06: 1 nút tự sửa toàn bộ (Pick driver + Retry hộp lỗi DAW) ----
+  const RP = L.RETRY_PS;
+  ok(/\[AmWin\]::RetryDlg\(\)/.test(RP) && /Add-Type/.test(RP) && /\[AmWin\]::RetryDlg\(\)/.test(RP), 'RETRY_PS: gọi RetryDlg trong script PowerShell chạy bằng file tạm');
+  const CS = L.TRAY_PS; // AMWIN_CS được nhúng trong TRAY_PS
+  ok(/RetryDlg\(\)/.test(CS) && /0xF5/.test(CS) && /"BUTTON","Retry"/.test(CS) && /"\\#32770"|"\#32770"/.test(CS), 'AMWIN_CS: RetryDlg tìm hộp #32770 tiêu đề chứa "Studio Pro", bấm nút Retry bằng BM_CLICK');
+  ok(L.parseRetryOutput('OK:Studio Pro').clicked === true && L.parseRetryOutput('NF').clicked === false && L.parseRetryOutput('ERR:x').error, 'parseRetryOutput: OK / NF / lỗi');
+  // autoFix với PowerShell giả: trình tự output = showPanel -> pick -> các lần Retry
+  function adeps(psOutputs, o) {
+    o = o || {}; const log = []; let i = 0;
+    const d = deps(o); d.afterShowMs = 0; d.afterPickMs = 0; d.afterRetryMs = 0;
+    d.execFile = (cmd, args, opt, cb) => {
+      let script = null; if (cmd === 'powershell.exe' && args.includes('-File')) { try { script = require('fs').readFileSync(args[args.indexOf('-File') + 1], 'utf8').replace(/^\uFEFF/, ''); } catch (e) { /* */ } }
+      log.push([cmd, script]);
+      if (cmd === 'powershell.exe') { const out = psOutputs[Math.min(i++, psOutputs.length - 1)]; setImmediate(() => cb(null, out, '')); }
+      else setImmediate(() => cb(null, '', ''));
+    };
+    d.alog = log; return d;
+  }
+  let ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'NF']);
+  let af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === true && af.clicks === 0 && ad.alog.length === 3, 'autoFix: chọn driver xong, không thấy hộp lỗi -> báo audio đã chạy (3 lần PowerShell)');
+  ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'OK:Studio Pro', 'OK:Studio Pro', 'NF']);
+  af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === true && af.clicks === 2 && /2 lần/.test(af.message), 'autoFix: hộp lỗi xuất hiện -> tự bấm Retry 2 lần -> hết lỗi -> báo thành công');
+  ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'OK:Studio Pro']);
+  af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === false && af.reason === 'still-failing' && af.clicks === 5 && /Khởi động lại/.test(af.message), 'autoFix: lỗi dai dẳng -> hết 5 lần Retry -> báo dừng kèm hướng dẫn, không treo máy');
+  ad = adeps(['NOTFOUND']);
+  af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === false && af.reason === 'pick-failed', 'autoFix: không mở được bảng -> dừng, không bấm Retry mù');
+  af = await L.autoFix('Focusrite USB', { platform: 'linux' });
+  ok(af.ok === false && af.reason === 'not-windows', 'autoFix: không phải Windows -> từ chối');
+  ok(/asio-link-autofix/.test(main) && /autoFix\(st && st\.asioDriverName\)/.test(main) && /asioLinkAutoFix:/.test(pre) && /id="asioLinkAutoFix"/.test(st), 'main/preload/Setup nối đủ kênh asio-link-autofix + nút 1 nút');
+  ad = adeps(['OK:window:x', 'OK:picked', 'ERR:Access denied']);
+  af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === false && af.reason === 'retry-error' && /Access denied/.test(af.message), 'autoFix: bước Retry bị lỗi -> KHÔNG báo thành công giả');
+  ad = adeps(['OK:window:x', 'OK:picked', 'OK:a', 'OK:a', 'OK:a', 'OK:a', 'OK:a', 'NF']);
+  af = await L.autoFix('Focusrite USB', ad);
+  ok(af.ok === true && af.clicks === 5, 'autoFix: lần Retry thứ 5 sửa xong -> báo thành công');
+  ad = adeps(['OK:window:x', 'OK:picked', 'OK:a']);
+  af = await L.autoFix('Focusrite USB', ad);
+  const scripts = ad.alog.filter((x) => x[0] === 'powershell.exe').map((x) => x[1] || '');
+  ok(scripts.filter((x) => /\[AmWin\]::RetryDlg\(\)/.test(x)).length === 5 && /\[AmWin\]::SeeRetryDlg\(\)/.test(scripts[scripts.length - 1]), 'autoFix: bấm Retry tối đa 5 lần, lần kiểm tra cuối chỉ nhìn, không bấm');
   console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
 })();

@@ -94,6 +94,7 @@
             '<div class="panel-card-title">🔊 ASIO Link Pro (khi chọn sai driver / mất tiếng)</div>'
             + '<div id="asioLinkPath" class="status-text" style="margin-bottom:8px;word-break:break-all;">❌ Chưa chọn file ASIO Link Pro</div>'
             + '<div class="row-buttons">'
+            + '<button id="asioLinkAutoFix" class="setup-btn" style="background:rgba(0,210,255,0.16);border-color:#00d2ff;font-weight:bold;">🚑 TỰ SỬA TOÀN BỘ 1 NÚT (chọn driver + Retry)</button>'
             + '<button id="asioLinkShow" class="setup-btn">🪟 Mở bảng ASIO Link Pro (bảng xanh ở khay)</button>'
             + '<button id="asioLinkPick" class="setup-btn">🎛 Tự chọn driver (Pick driver → OK)</button>'
             + '<button id="asioLinkBrowse" class="setup-btn">📂 Chọn file chạy ASIO Link Pro (.exe)</button>'
@@ -107,7 +108,7 @@
             + '0) Bấm <b>Mở bảng ASIO Link Pro</b>: app tự bấm icon bảng xanh ở khay (icon có chữ "…2.4.2.0 - Studio Pro.exe", chỉ có khi Studio One đang chạy). Nút "Chạy chương trình / Khởi động lại" dành cho ASIO Link Pro Tool (icon tím).<br>'
             + '1) Trong ASIO Link Pro bấm <b>Pick driver</b> → chọn <b>Focusrite USB ASIO</b> (không chọn ASIO4ALL) → OK; bật <b>Enable multi-clients</b>.<br>'
             + '2) Nếu vẫn lỗi: tắt phần mềm khác đang giữ Focusrite (ASIO4ALL, OBS...), rồi bấm <b>Khởi động lại ASIO Link Pro</b> ở đây.<br>'
-            + '3) Quay lại Studio One bấm <b>Retry</b>.'
+            + '3) Quay lại Studio One bấm <b>Retry</b> — hoặc bấm luôn nút <b>🚑 TỰ SỬA TOÀN BỘ 1 NÚT</b> ở trên: app tự chọn driver rồi tự bấm Retry hộp lỗi tới khi hết (ASIO-LINK-06).'
             + '</div>';
         panel.appendChild(card);
         const $ = (id) => document.getElementById(id);
@@ -151,6 +152,7 @@
         fillDrivers([]); scanDrivers(true);
         sel.addEventListener("change", () => { try { setSetting("asioDriverName", sel.value || ""); msg(sel.value ? 'Đã lưu card: "' + sel.value + '".' : "Đã lưu: tự chọn card đang dùng.", true); } catch (e) { /* bỏ qua */ } });
         $("asioDriverScan").addEventListener("click", () => scanDrivers(false));
+        $("asioLinkAutoFix").addEventListener("click", () => { try { setSetting("asioDriverName", sel.value || ""); } catch (e) { /* bỏ qua */ } setTimeout(() => run("asioLinkAutoFix", "🚑 Đang tự sửa: mở bảng → Pick driver → chọn card → OK → tự bấm Retry (có thể mất ~30 giây, đừng đụng chuột)"), 150); });
         $("asioLinkPick").addEventListener("click", () => { try { setSetting("asioDriverName", sel.value || ""); } catch (e) { /* bỏ qua */ } setTimeout(() => run("asioLinkPick", "Đang bấm Pick driver và chọn driver"), 150); });
         $("asioLinkShow").addEventListener("click", () => run("asioLinkShow", "Đang bấm icon bảng xanh ASIO Link Pro ở khay"));
         $("asioLinkOpen").addEventListener("click", () => run("asioLinkOpen", "Đang chạy ASIO Link Pro"));

@@ -1,0 +1,213 @@
+diff --git a/app/main.js b/app/main.js
+index da75676..013399c 100644
+--- a/app/main.js
++++ b/app/main.js
+@@ -1621,6 +1621,9 @@ function __asioLinkRun(kind, event) {
+         if (kind === "pick") { // ASIO-LINK-04: bấm Pick driver -> chọn driver theo tên (setting asioDriverName, mặc định Focusrite USB) -> OK
+             return AsioLinkLauncher.pickDriver(st && st.asioDriverName).then((r) => { console.log("[AsioLink] pick ->", r && r.ok ? "OK" : (r && r.reason), r && r.message); return r; });
+         }
++        if (kind === "autofix") { // ASIO-LINK-06: 1 nút tự sửa toàn bộ — mở bảng -> Pick driver -> OK -> tự bấm Retry hộp lỗi của DAW -> lặp tới khi hết lỗi
++            return AsioLinkLauncher.autoFix(st && st.asioDriverName).then((r) => { console.log("[AsioLink] autofix ->", r && r.ok ? "OK" : (r && r.reason), r && r.message); return r; });
++        }
+         const run = kind === "restart" ? AsioLinkLauncher.restart(p, { showAfter: true }) // chạy lại xong tự bấm icon khay để hiện bảng
+             : kind === "show" ? AsioLinkLauncher.showPanel() // ASIO-LINK-03: chỉ bấm chuột trái đúng icon BẢNG XANH ở khay (tooltip "...2.4.2.0 - Studio Pro.exe"); KHÔNG chạy chương trình, KHÔNG bấm icon Tool tím
+             : AsioLinkLauncher.open(p);
+@@ -1634,6 +1637,7 @@ ipcMain.handle("asio-link-open", (event) => __asioLinkRun("open", event));
+ ipcMain.handle("asio-link-restart", (event) => __asioLinkRun("restart", event));
+ ipcMain.handle("asio-link-show", (event) => __asioLinkRun("show", event));
+ ipcMain.handle("asio-link-pick", (event) => __asioLinkRun("pick", event));
++ipcMain.handle("asio-link-autofix", (event) => __asioLinkRun("autofix", event)); // ASIO-LINK-06
+ ipcMain.handle("asio-link-drivers", (event) => __asioLinkRun("drivers", event));
+ ipcMain.handle("tools-daw-show", (event) => new Promise((resolve) => {
+     try { getDawTray().note("tools-daw-show", fromSetupWindow(event)); if (!fromSetupWindow(event)) { resolve(DENIED); return; } getDawTray().show(resolve); } // A101: có vết khi lệnh tới main
+diff --git a/app/preload.js b/app/preload.js
+index 3ac6413..a4b32a1 100644
+--- a/app/preload.js
++++ b/app/preload.js
+@@ -215,6 +215,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
+     asioLinkRestart: () => ipcRenderer.invoke("asio-link-restart"),
+     asioLinkDrivers: () => ipcRenderer.invoke("asio-link-drivers"), // ASIO-LINK-05: danh sách card ASIO trong máy
+     asioLinkPick: () => ipcRenderer.invoke("asio-link-pick"), // ASIO-LINK-04: tự bấm Pick driver + chọn driver + OK
++    asioLinkAutoFix: () => ipcRenderer.invoke("asio-link-autofix"), // ASIO-LINK-06: 1 nút tự sửa toàn bộ (Pick driver -> OK -> tự bấm Retry hộp lỗi DAW -> lặp tới khi hết)
+     asioLinkShow: () => ipcRenderer.invoke("asio-link-show"), // ASIO-LINK-02: bấm icon ASIO Link Pro ở khay để hiện bảng
+     adminAuthChangePassword: (currentPassword, newPassword) =>
+         ipcRenderer.invoke("admin-auth-change-password", { currentPassword, newPassword }),
+diff --git a/core/integration/AsioLinkLauncher.js b/core/integration/AsioLinkLauncher.js
+index 1b88c46..c35e152 100644
+--- a/core/integration/AsioLinkLauncher.js
++++ b/core/integration/AsioLinkLauncher.js
+@@ -160,6 +160,9 @@ const AMWIN_CS = [
+   'public static string ClickAt(string re, double fx, double fy){ int n; IntPtr hh=Pick(re,out n); if(hh==IntPtr.Zero) return "NOWIN"; PT p=PanelPt(hh,fx,fy); Click(p.X,p.Y); return p.X+","+p.Y; }',
+   'public static string Mark(string re, double fx, double fy){ int n; IntPtr hh=Pick(re,out n); if(hh==IntPtr.Zero) return "NOWIN"; PT p=PanelPt(hh,fx,fy); IntPtr dc=GetDC(IntPtr.Zero); uint c=GetPixel(dc,p.X,p.Y); ReleaseDC(IntPtr.Zero,dc); return (int)(c&255)+","+(int)((c>>8)&255)+","+(int)((c>>16)&255); }',
+   'public static bool HasDlg(){ int n; return Pick("^Select ASIO Driver$",out n)!=IntPtr.Zero; }',
++ 'public static string RetryDlg(){ return FindRetry(true); }',
++  'public static string SeeRetryDlg(){ return FindRetry(false); }',
++  'static string FindRetry(bool click){ string res="NF"; EnumWindows(delegate(IntPtr h, IntPtr l){ if(ClassOf(h)!="#32770" || !IsWindowVisible(h)) return true; string t=Title(h); if(t==null || t.IndexOf("Studio Pro")<0) return true; IntPtr b=Child(h,"BUTTON","Retry"); if(b==IntPtr.Zero) return true; if(click) PostMessage(b,0xF5,IntPtr.Zero,IntPtr.Zero); res="OK:"+t; return false; }, IntPtr.Zero); return res; }',
+   'public static string Choose(string name){ int n; IntPtr d=Pick("^Select ASIO Driver$",out n); if(d==IntPtr.Zero) return "NODLG"; IntPtr cb=Child(d,"COMBOBOX",null); if(cb==IntPtr.Zero) return "NOCOMBO";',
+   ' string chosen=name; long r=0;',
+   ' if(string.IsNullOrEmpty(name)){ int cnt=(int)SendMessage(cb,0x146,IntPtr.Zero,IntPtr.Zero); int cur=(int)SendMessage(cb,0x147,IntPtr.Zero,IntPtr.Zero); List<string> items=new List<string>();',
+@@ -256,6 +259,76 @@ async function pickDriver(name, deps) {
+   } catch (e) { return { ok: false, reason: 'pick-error', message: String((e && e.message) || e) }; }
+ }
+ 
++// ---- ASIO-LINK-06 — Tự bấm "Retry" trong hộp lỗi của DAW ("The audio device Link Pro could not be initialized") ----
++// Hộp lỗi là MessageBox Windows chuẩn (class #32770, tiêu đề chứa "Studio Pro", có nút Retry/Cancel):
++// tìm nút Retry và gửi BM_CLICK (0xF5). KHÔNG bấm chuột mù, không đụng hộp thoại của app khác.
++const RETRY_PS = [
++  "$ErrorActionPreference='Stop'",
++  "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8",
++  "try {",
++  "Add-Type -TypeDefinition '" + AMWIN_CS + "'",
++  "[AmWin]::RetryDlg()",
++  "} catch { 'ERR:'+$_.Exception.Message }"
++].join('\n');
++const CHECK_PS = RETRY_PS.replace('[AmWin]::RetryDlg()', '[AmWin]::SeeRetryDlg()'); // chỉ nhìn hộp lỗi, KHÔNG bấm
++function parseRetryOutput(out) {
++  const t = String(out || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
++  if (/^OK:/.test(t)) return { clicked: true };
++  if (/^NF/.test(t)) return { clicked: false };
++  return { clicked: false, error: t || 'Không có kết quả từ PowerShell.' };
++}
++function retryOnce(deps, script) {
++  return new Promise((resolve) => {
++    try {
++      runPs(script || RETRY_PS, deps, 15000, (err, stdout) => {
++        if (err && !stdout) { resolve({ clicked: false, error: 'Không chạy được PowerShell: ' + ((err && err.message) || err) }); return; }
++        resolve(parseRetryOutput(stdout));
++      });
++    } catch (e) { resolve({ clicked: false, error: String((e && e.message) || e) }); }
++  });
++}
++// ---- ASIO-LINK-06 — 1 NÚT TỰ SỬA TOÀN BỘ: chọn driver (Pick driver -> OK) rồi tự bấm Retry hộp lỗi của DAW,
++// lặp đến khi hộp lỗi biến mất (audio chạy lại) hoặc hết số lần thử. Không bao giờ throw: luôn trả { ok, message, ... }.
++const AFTER_PICK_WAIT_MS = 4000; // chờ DAW phản ứng sau khi OK (hộp lỗi có thể xuất hiện trễ)
++const AFTER_RETRY_WAIT_MS = 3000; // chờ DAW khởi tạo lại audio sau mỗi lần Retry
++const RETRY_MAX = 5;
++async function autoFix(name, deps) {
++  try {
++    if (!isWin(deps)) return { ok: false, reason: 'not-windows', message: 'Chỉ chạy được trên Windows.' };
++    const sleep = (deps && deps.sleep) || ((ms) => new Promise((r) => setTimeout(r, ms)));
++    const steps = [];
++    const picked = await pickDriver(name, deps);
++    steps.push('driver: ' + (picked.ok ? picked.message : 'LỖI — ' + picked.message));
++    if (!picked.ok) return { ok: false, reason: 'pick-failed', message: 'Chưa chọn được driver nên dừng: ' + (picked.message || '') };
++    await sleep((deps && deps.afterPickMs) != null ? deps.afterPickMs : AFTER_PICK_WAIT_MS);
++    const max = (deps && deps.retryMax) != null ? deps.retryMax : RETRY_MAX;
++    let clicks = 0;
++    // Không kiểm tra được hộp lỗi thì KHÔNG được báo thành công
++    const checkFailed = (err) => ({ ok: false, reason: 'retry-error', clicks, message: 'Đã chọn driver nhưng không kiểm tra được hộp lỗi của DAW (' + err + '). Hãy nhìn DAW: nếu còn hộp lỗi thì bấm Retry bằng tay.' });
++    for (let i = 0; i <= max; i++) {
++      // vòng cuối (i === max) chỉ nhìn xem lần Retry thứ max đã sửa xong chưa
++      const r = await retryOnce(deps, i < max ? RETRY_PS : CHECK_PS);
++      if (r.error) return checkFailed(r.error);
++      if (!r.clicked) {
++        return {
++          ok: true, clicks,
++          message: (clicks
++            ? 'Đã chọn driver và bấm Retry ' + clicks + ' lần — hộp lỗi đã hết, audio chạy lại.'
++            : 'Đã chọn driver xong. Không thấy hộp lỗi của DAW — audio có vẻ đã chạy.')
++            + ' Nếu vẫn chưa có tiếng: bấm "Khởi động lại + mở bảng" rồi bấm lại nút này.'
++        };
++      }
++      if (i === max) break;
++      clicks++;
++      await sleep((deps && deps.afterRetryMs) != null ? deps.afterRetryMs : AFTER_RETRY_WAIT_MS);
++    }
++    return {
++      ok: false, reason: 'still-failing', clicks,
++      message: 'Đã chọn driver và bấm Retry ' + clicks + ' lần nhưng hộp lỗi vẫn còn. Hãy: (1) tắt phần mềm khác đang giữ card (ASIO4ALL/OBS/Zoom...), (2) bấm "Khởi động lại + mở bảng", (3) bấm lại nút này.'
++    };
++  } catch (e) { return { ok: false, reason: 'error', message: String((e && e.message) || e) }; }
++}
++
+ // ---- Liệt kê card âm thanh ASIO có trên máy (Registry HKLM\SOFTWARE\ASIO, cả WOW6432Node) để chọn ngay trong Setup ----
+ const VIRTUAL_RE = /ASIO4ALL|ASIO Link|Waves|SoundGrid|Voicemeeter|VB-Audio|Virtual|Generic Low|FL Studio/i;
+ function parseRegDrivers(text) {
+@@ -354,4 +427,4 @@ async function restart(p, deps) {
+   } catch (e) { return { ok: false, reason: 'error', message: String((e && e.message) || e) }; }
+ }
+ 
+-module.exports = { runPs, validate, open, restart, killByName, showPanel, pollShow, parseTrayOutput, pickDriver, listDrivers, parseRegDrivers, pickPs, parsePickOutput, safeDriverName, DEFAULT_DRIVER, TRAY_PS, PROTECTED };
++module.exports = { runPs, validate, open, restart, killByName, showPanel, pollShow, parseTrayOutput, pickDriver, listDrivers, parseRegDrivers, pickPs, parsePickOutput, safeDriverName, DEFAULT_DRIVER, TRAY_PS, PROTECTED, RETRY_PS, CHECK_PS, retryOnce, parseRetryOutput, autoFix };
+diff --git a/tests/unit/AsioLinkLauncher01.verify.js b/tests/unit/AsioLinkLauncher01.verify.js
+index 0946bd2..c547b7b 100644
+--- a/tests/unit/AsioLinkLauncher01.verify.js
++++ b/tests/unit/AsioLinkLauncher01.verify.js
+@@ -132,5 +132,48 @@ function deps(o) {
+   ok((await L.listDrivers({ platform: 'linux' })).ok === false, 'listDrivers: không phải Windows -> từ chối');
+   const { execSync } = require('child_process'); let h = ''; try { h = execSync('git diff --name-only -- ui/setup.html ui/index.html ui/css', { cwd: ROOT }).toString().trim(); } catch (e) { /* */ }
+   ok(h === '', 'KHÔNG sửa HTML/CSS');
++  // ---- ASIO-LINK-06: 1 nút tự sửa toàn bộ (Pick driver + Retry hộp lỗi DAW) ----
++  const RP = L.RETRY_PS;
++  ok(/\[AmWin\]::RetryDlg\(\)/.test(RP) && /Add-Type/.test(RP) && /\[AmWin\]::RetryDlg\(\)/.test(RP), 'RETRY_PS: gọi RetryDlg trong script PowerShell chạy bằng file tạm');
++  const CS = L.TRAY_PS; // AMWIN_CS được nhúng trong TRAY_PS
++  ok(/RetryDlg\(\)/.test(CS) && /0xF5/.test(CS) && /"BUTTON","Retry"/.test(CS) && /"\\#32770"|"\#32770"/.test(CS), 'AMWIN_CS: RetryDlg tìm hộp #32770 tiêu đề chứa "Studio Pro", bấm nút Retry bằng BM_CLICK');
++  ok(L.parseRetryOutput('OK:Studio Pro').clicked === true && L.parseRetryOutput('NF').clicked === false && L.parseRetryOutput('ERR:x').error, 'parseRetryOutput: OK / NF / lỗi');
++  // autoFix với PowerShell giả: trình tự output = showPanel -> pick -> các lần Retry
++  function adeps(psOutputs, o) {
++    o = o || {}; const log = []; let i = 0;
++    const d = deps(o); d.afterShowMs = 0; d.afterPickMs = 0; d.afterRetryMs = 0;
++    d.execFile = (cmd, args, opt, cb) => {
++      let script = null; if (cmd === 'powershell.exe' && args.includes('-File')) { try { script = require('fs').readFileSync(args[args.indexOf('-File') + 1], 'utf8').replace(/^\uFEFF/, ''); } catch (e) { /* */ } }
++      log.push([cmd, script]);
++      if (cmd === 'powershell.exe') { const out = psOutputs[Math.min(i++, psOutputs.length - 1)]; setImmediate(() => cb(null, out, '')); }
++      else setImmediate(() => cb(null, '', ''));
++    };
++    d.alog = log; return d;
++  }
++  let ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'NF']);
++  let af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === true && af.clicks === 0 && ad.alog.length === 3, 'autoFix: chọn driver xong, không thấy hộp lỗi -> báo audio đã chạy (3 lần PowerShell)');
++  ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'OK:Studio Pro', 'OK:Studio Pro', 'NF']);
++  af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === true && af.clicks === 2 && /2 lần/.test(af.message), 'autoFix: hộp lỗi xuất hiện -> tự bấm Retry 2 lần -> hết lỗi -> báo thành công');
++  ad = adeps(['OK:window:x', 'OK:Đã chọn driver "Focusrite USB ASIO" và bấm OK.', 'OK:Studio Pro']);
++  af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === false && af.reason === 'still-failing' && af.clicks === 5 && /Khởi động lại/.test(af.message), 'autoFix: lỗi dai dẳng -> hết 5 lần Retry -> báo dừng kèm hướng dẫn, không treo máy');
++  ad = adeps(['NOTFOUND']);
++  af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === false && af.reason === 'pick-failed', 'autoFix: không mở được bảng -> dừng, không bấm Retry mù');
++  af = await L.autoFix('Focusrite USB', { platform: 'linux' });
++  ok(af.ok === false && af.reason === 'not-windows', 'autoFix: không phải Windows -> từ chối');
++  ok(/asio-link-autofix/.test(main) && /autoFix\(st && st\.asioDriverName\)/.test(main) && /asioLinkAutoFix:/.test(pre) && /id="asioLinkAutoFix"/.test(st), 'main/preload/Setup nối đủ kênh asio-link-autofix + nút 1 nút');
++  ad = adeps(['OK:window:x', 'OK:picked', 'ERR:Access denied']);
++  af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === false && af.reason === 'retry-error' && /Access denied/.test(af.message), 'autoFix: bước Retry bị lỗi -> KHÔNG báo thành công giả');
++  ad = adeps(['OK:window:x', 'OK:picked', 'OK:a', 'OK:a', 'OK:a', 'OK:a', 'OK:a', 'NF']);
++  af = await L.autoFix('Focusrite USB', ad);
++  ok(af.ok === true && af.clicks === 5, 'autoFix: lần Retry thứ 5 sửa xong -> báo thành công');
++  ad = adeps(['OK:window:x', 'OK:picked', 'OK:a']);
++  af = await L.autoFix('Focusrite USB', ad);
++  const scripts = ad.alog.filter((x) => x[0] === 'powershell.exe').map((x) => x[1] || '');
++  ok(scripts.filter((x) => /\[AmWin\]::RetryDlg\(\)/.test(x)).length === 5 && /\[AmWin\]::SeeRetryDlg\(\)/.test(scripts[scripts.length - 1]), 'autoFix: bấm Retry tối đa 5 lần, lần kiểm tra cuối chỉ nhìn, không bấm');
+   console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
+ })();
+diff --git a/ui/js/setupTools.js b/ui/js/setupTools.js
+index 74668df..9f47aca 100644
+--- a/ui/js/setupTools.js
++++ b/ui/js/setupTools.js
+@@ -94,6 +94,7 @@
+             '<div class="panel-card-title">🔊 ASIO Link Pro (khi chọn sai driver / mất tiếng)</div>'
+             + '<div id="asioLinkPath" class="status-text" style="margin-bottom:8px;word-break:break-all;">❌ Chưa chọn file ASIO Link Pro</div>'
+             + '<div class="row-buttons">'
++            + '<button id="asioLinkAutoFix" class="setup-btn" style="background:rgba(0,210,255,0.16);border-color:#00d2ff;font-weight:bold;">🚑 TỰ SỬA TOÀN BỘ 1 NÚT (chọn driver + Retry)</button>'
+             + '<button id="asioLinkShow" class="setup-btn">🪟 Mở bảng ASIO Link Pro (bảng xanh ở khay)</button>'
+             + '<button id="asioLinkPick" class="setup-btn">🎛 Tự chọn driver (Pick driver → OK)</button>'
+             + '<button id="asioLinkBrowse" class="setup-btn">📂 Chọn file chạy ASIO Link Pro (.exe)</button>'
+@@ -107,7 +108,7 @@
+             + '0) Bấm <b>Mở bảng ASIO Link Pro</b>: app tự bấm icon bảng xanh ở khay (icon có chữ "…2.4.2.0 - Studio Pro.exe", chỉ có khi Studio One đang chạy). Nút "Chạy chương trình / Khởi động lại" dành cho ASIO Link Pro Tool (icon tím).<br>'
+             + '1) Trong ASIO Link Pro bấm <b>Pick driver</b> → chọn <b>Focusrite USB ASIO</b> (không chọn ASIO4ALL) → OK; bật <b>Enable multi-clients</b>.<br>'
+             + '2) Nếu vẫn lỗi: tắt phần mềm khác đang giữ Focusrite (ASIO4ALL, OBS...), rồi bấm <b>Khởi động lại ASIO Link Pro</b> ở đây.<br>'
+-            + '3) Quay lại Studio One bấm <b>Retry</b>.'
++            + '3) Quay lại Studio One bấm <b>Retry</b> — hoặc bấm luôn nút <b>🚑 TỰ SỬA TOÀN BỘ 1 NÚT</b> ở trên: app tự chọn driver rồi tự bấm Retry hộp lỗi tới khi hết (ASIO-LINK-06).'
+             + '</div>';
+         panel.appendChild(card);
+         const $ = (id) => document.getElementById(id);
+@@ -151,6 +152,7 @@
+         fillDrivers([]); scanDrivers(true);
+         sel.addEventListener("change", () => { try { setSetting("asioDriverName", sel.value || ""); msg(sel.value ? 'Đã lưu card: "' + sel.value + '".' : "Đã lưu: tự chọn card đang dùng.", true); } catch (e) { /* bỏ qua */ } });
+         $("asioDriverScan").addEventListener("click", () => scanDrivers(false));
++        $("asioLinkAutoFix").addEventListener("click", () => { try { setSetting("asioDriverName", sel.value || ""); } catch (e) { /* bỏ qua */ } setTimeout(() => run("asioLinkAutoFix", "🚑 Đang tự sửa: mở bảng → Pick driver → chọn card → OK → tự bấm Retry (có thể mất ~30 giây, đừng đụng chuột)"), 150); });
+         $("asioLinkPick").addEventListener("click", () => { try { setSetting("asioDriverName", sel.value || ""); } catch (e) { /* bỏ qua */ } setTimeout(() => run("asioLinkPick", "Đang bấm Pick driver và chọn driver"), 150); });
+         $("asioLinkShow").addEventListener("click", () => run("asioLinkShow", "Đang bấm icon bảng xanh ASIO Link Pro ở khay"));
+         $("asioLinkOpen").addEventListener("click", () => run("asioLinkOpen", "Đang chạy ASIO Link Pro"));

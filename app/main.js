@@ -1621,6 +1621,9 @@ function __asioLinkRun(kind, event) {
         if (kind === "pick") { // ASIO-LINK-04: bấm Pick driver -> chọn driver theo tên (setting asioDriverName, mặc định Focusrite USB) -> OK
             return AsioLinkLauncher.pickDriver(st && st.asioDriverName).then((r) => { console.log("[AsioLink] pick ->", r && r.ok ? "OK" : (r && r.reason), r && r.message); return r; });
         }
+        if (kind === "autofix") { // ASIO-LINK-06: 1 nút tự sửa toàn bộ — mở bảng -> Pick driver -> OK -> tự bấm Retry hộp lỗi của DAW -> lặp tới khi hết lỗi
+            return AsioLinkLauncher.autoFix(st && st.asioDriverName).then((r) => { console.log("[AsioLink] autofix ->", r && r.ok ? "OK" : (r && r.reason), r && r.message); return r; });
+        }
         const run = kind === "restart" ? AsioLinkLauncher.restart(p, { showAfter: true }) // chạy lại xong tự bấm icon khay để hiện bảng
             : kind === "show" ? AsioLinkLauncher.showPanel() // ASIO-LINK-03: chỉ bấm chuột trái đúng icon BẢNG XANH ở khay (tooltip "...2.4.2.0 - Studio Pro.exe"); KHÔNG chạy chương trình, KHÔNG bấm icon Tool tím
             : AsioLinkLauncher.open(p);
@@ -1634,6 +1637,7 @@ ipcMain.handle("asio-link-open", (event) => __asioLinkRun("open", event));
 ipcMain.handle("asio-link-restart", (event) => __asioLinkRun("restart", event));
 ipcMain.handle("asio-link-show", (event) => __asioLinkRun("show", event));
 ipcMain.handle("asio-link-pick", (event) => __asioLinkRun("pick", event));
+ipcMain.handle("asio-link-autofix", (event) => __asioLinkRun("autofix", event)); // ASIO-LINK-06
 ipcMain.handle("asio-link-drivers", (event) => __asioLinkRun("drivers", event));
 ipcMain.handle("tools-daw-show", (event) => new Promise((resolve) => {
     try { getDawTray().note("tools-daw-show", fromSetupWindow(event)); if (!fromSetupWindow(event)) { resolve(DENIED); return; } getDawTray().show(resolve); } // A101: có vết khi lệnh tới main
