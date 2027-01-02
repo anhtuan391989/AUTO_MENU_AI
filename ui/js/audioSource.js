@@ -415,8 +415,8 @@
        "đã xác nhận". Tham số mặc định là GIÁ TRỊ KHỞI ĐẦU CHƯA hiệu chuẩn trên nguồn nhạc thật.
        --------------------------------------------------------- */
     const FX_AUTO_DEFAULTS = Object.freeze({
-        onDbfs: -60,            // trên ngưỡng này = "có tín hiệu hữu ích" (dBFS RMS). FX-QUIET-MUSIC-01: -45 -> -60 để nhạc nhỏ vẫn BẬT vang
-        offDbfs: -68,           // dưới ngưỡng này = "im lặng" (hysteresis 8 dB). FX-QUIET-MUSIC-01: -52 -> -68, nhạc nhỏ không còn bị tắt vang; nền nhiễu máy Khói (log) đa số dưới -70
+        onDbfs: -65,            // trên ngưỡng này = "có tín hiệu hữu ích" (dBFS RMS). FX-QUIET-MUSIC-02: -45 -> -60 -> -65 để nhạc nhỏ vẫn BẬT vang
+        offDbfs: -72,           // dưới ngưỡng này = "im lặng" (hysteresis 7 dB). FX-QUIET-MUSIC-02: -52 -> -68 -> -72, nhạc nhỏ không còn bị tắt vang; nền nhiễu máy Khói (log) đa số dưới -71
         // MENU-FX-FIX: YÊU CẦU CỦA KHÓI — nhạc xuất hiện => FX BẬT trong ≤ 1 s; im lặng liên tục 1 s => TẮT.
         // (Trước đây 800 ms/6000 ms + tick 500 ms => bật trễ tới ~1,3 s và tắt sau 6 s.) Ngưỡng dBFS: xem FX-QUIET-MUSIC-01 ở trên.
         // Bật: cửa sổ 500 ms + chu kỳ tick 100 ms (renderer) => tối đa ≈ 0,5–0,7 s. Tắt: cửa sổ 1000 ms => ≈ 1,0–1,15 s.
